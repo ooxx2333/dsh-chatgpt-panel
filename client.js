@@ -1,0 +1,671 @@
+window.__ModuleLoader__.load({
+  id: '@local/dsh-chatgpt-panel',
+  factory(require) {
+    const React = require('react');
+    const h = React.createElement;
+
+    /** Dictionary namespace owned by this plugin. */
+    const NS = 'chatgptPanel';
+    /** The id shared by the sidebar entry and the main panel it opens. */
+    const PANEL_ID = 'chatgpt';
+    /** Host route that owns the Windows proxy setting and the PAC server. */
+    const STATUS = '/plugins/dsh-chatgpt-panel/status';
+    /** The local smart proxy plugin's own route, read for the current exit node. */
+    const PROXY_STATUS = '/plugins/dsh-proxy-router/status';
+    /** How long the Browser tab may take to attach after the conversation returns. */
+    const ATTACH_RETRY_MS = 150;
+    const ATTACH_ATTEMPTS = 8;
+
+    const zh = {
+      panel: 'ChatGPT',
+      title: 'ChatGPT',
+      subtitle: 'chatgpt.com',
+      checking: '正在检测智能代理…',
+      needProxy: '打开 ChatGPT 需要先接到本地智能代理。',
+      needProxyHint:
+        '启用后只把 chatgpt.com / openai.com 等 OpenAI 域名交给 127.0.0.1 的代理，其他网站仍然直连；随时可以点「恢复系统代理」撤回。',
+      coreDown: '代理内核没有运行，ChatGPT 打开后会连不上。',
+      coreDownHint: '先在 设置 → 插件 → 智能代理 里刷新订阅或启动内核，再回来点「重新检测」。',
+      pacOn: '智能代理已接入',
+      pacOff: '智能代理未接入',
+      coreUp: '代理内核运行中',
+      coreDownPill: '代理内核未运行',
+      exit: '当前出口',
+      autoMode: '自动选速',
+      pinnedMode: '已固定',
+      enableOpen: '启用智能代理并打开',
+      openNow: '打开 ChatGPT',
+      restoring: '正在恢复…',
+      restore: '恢复系统代理',
+      recheck: '重新检测',
+      enabling: '正在接通…',
+      openExternal: '在系统浏览器中打开',
+      failTitle: '没能打开 DSH 内置浏览器。',
+      failHint: '先在左侧打开一个对话，再点 ChatGPT；也可以改用系统浏览器。',
+      statusDown: '没能读到插件的代理状态。',
+      retry: '重试',
+      restored: '已恢复系统代理设置',
+      enabled: '已接入智能代理',
+      loginHint:
+        '登录推荐邮箱 + 密码。想用 Google / Apple 账号登录，需要先打内置浏览器补丁（见安装说明）：打完第三方登录弹窗能正常打开，登录态也会跨重启保留；没打补丁时弹窗会被拦掉，登录状态也只活到本次运行结束。',
+      routeHint: '代理节点由「智能代理」插件管理，可在 设置 → 插件 里换节点或刷新订阅。',
+      scopeLabel: '代理范围',
+      scopeOpenai: '仅 OpenAI 站点',
+      scopeAll: '全部网站',
+      scopeOpenaiHint: '只把列出的域名交给代理，其他网站直连。',
+      scopeAllHint: '所有网站都交给代理，代理自己会让国内站点直连。',
+      detectTitle: '外网检测',
+      detectPlaceholder: 'example.com 或完整网址',
+      detect: '检测',
+      detecting: '检测中…',
+      detectHint: '会同时试直连和智能代理，结果出来你再决定。',
+      rowDirect: '直连',
+      rowProxy: '智能代理',
+      verdictProxy: '直连不通，走智能代理可以访问。',
+      verdictBoth: '直连和智能代理都能访问。',
+      verdictDirect: '只有直连能访问，走智能代理反而不行。',
+      verdictNone: '两条路都不通：站点本身打不开，或要求人机验证。',
+      alreadyCovered: '这个站点已经在代理范围里了。',
+      addHost: '只让此站走代理',
+      useAll: '全部走智能代理',
+      keepDirect: '保持直连',
+      addedHost: '已加入代理名单',
+      coveredHosts: '额外代理名单',
+      none: '暂无',
+    };
+
+    const en = {
+      panel: 'ChatGPT',
+      title: 'ChatGPT',
+      subtitle: 'chatgpt.com',
+      checking: 'Checking the local smart proxy…',
+      needProxy: 'ChatGPT has to reach the local smart proxy first.',
+      needProxyHint:
+        'Enabling routes only OpenAI hosts (chatgpt.com, openai.com, …) through the local proxy on 127.0.0.1; every other site stays direct. Undo at any time with "Restore system proxy".',
+      coreDown: 'The proxy kernel is not running, so ChatGPT will not load.',
+      coreDownHint: 'Open Settings → Plugins → Smart proxy, refresh the subscription or start the kernel, then check again.',
+      pacOn: 'Smart proxy connected',
+      pacOff: 'Smart proxy not connected',
+      coreUp: 'Proxy kernel running',
+      coreDownPill: 'Proxy kernel down',
+      exit: 'Exit node',
+      autoMode: 'auto',
+      pinnedMode: 'pinned',
+      enableOpen: 'Connect proxy and open',
+      openNow: 'Open ChatGPT',
+      restoring: 'Restoring…',
+      restore: 'Restore system proxy',
+      recheck: 'Check again',
+      enabling: 'Connecting…',
+      openExternal: 'Open in system browser',
+      failTitle: 'Could not open the DSH Browser tab.',
+      failHint: 'Open a conversation on the left first, then click ChatGPT again. You can also use the system browser.',
+      statusDown: 'Could not read the plugin proxy status.',
+      retry: 'Retry',
+      restored: 'System proxy setting restored',
+      enabled: 'Smart proxy connected',
+      loginHint:
+        'Sign in with email + password. Google / Apple sign-in needs the built-in browser patch (see the install notes): with it the popup really opens and the session survives restarts; without it the popup is blocked and the session only lives as long as this DSH run.',
+      routeHint: 'Nodes are managed by the Smart proxy plugin: Settings → Plugins.',
+      scopeLabel: 'Proxy scope',
+      scopeOpenai: 'OpenAI sites only',
+      scopeAll: 'Every site',
+      scopeOpenaiHint: 'Only the listed hosts use the proxy; everything else stays direct.',
+      scopeAllHint: 'Every host goes to the proxy, which keeps Chinese sites direct on its own.',
+      detectTitle: 'Reachability check',
+      detectPlaceholder: 'example.com or a full URL',
+      detect: 'Check',
+      detecting: 'Checking…',
+      detectHint: 'Tests the direct route and the proxy at the same time, then you decide.',
+      rowDirect: 'Direct',
+      rowProxy: 'Proxy',
+      verdictProxy: 'Direct fails; the proxy works.',
+      verdictBoth: 'Both the direct route and the proxy work.',
+      verdictDirect: 'Only the direct route works; the proxy fails.',
+      verdictNone: 'Neither route works: the site is down or wants a human check.',
+      alreadyCovered: 'This host is already inside the proxy scope.',
+      addHost: 'Proxy this host only',
+      useAll: 'Proxy everything',
+      keepDirect: 'Keep direct',
+      addedHost: 'Added to the proxy list',
+      coveredHosts: 'Extra proxy hosts',
+      none: 'none',
+    };
+
+    const ink = 'var(--dsw-alias-text-primary, #1f2328)';
+    const dim = 'var(--dsw-alias-text-secondary, #6b7280)';
+    const line = 'var(--dsw-alias-border-subtle, rgba(0,0,0,0.12))';
+    const raised = 'var(--dsw-alias-surface-raised, #fff)';
+    const sunken = 'var(--dsw-alias-surface-sunken, rgba(0,0,0,0.035))';
+    const accent = 'var(--dsw-alias-brand-primary, #3b6ef5)';
+    const good = 'var(--dsw-alias-status-success, #1a7f37)';
+    const warn = 'var(--dsw-alias-status-warning, #b8860b)';
+    const bad = 'var(--dsw-alias-status-danger, #cf222e)';
+
+    function pill(text, color) {
+      return h(
+        'span',
+        {
+          style: {
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '2px 9px',
+            borderRadius: 999,
+            fontSize: 12,
+            color,
+            border: '1px solid currentColor',
+            background: 'color-mix(in srgb, currentColor 12%, transparent)',
+            whiteSpace: 'nowrap',
+          },
+        },
+        text,
+      );
+    }
+
+    function button(label, onClick, options) {
+      const { disabled = false, primary = false, title } = options || {};
+      return h(
+        'button',
+        {
+          type: 'button',
+          onClick,
+          disabled,
+          title,
+          style: {
+            padding: primary ? '7px 15px' : '5px 12px',
+            fontSize: primary ? 13 : 12.5,
+            fontWeight: primary ? 600 : 400,
+            borderRadius: 8,
+            cursor: disabled ? 'default' : 'pointer',
+            color: primary ? raised : ink,
+            background: primary ? accent : raised,
+            border: '1px solid ' + (primary ? accent : line),
+            opacity: disabled ? 0.55 : 1,
+          },
+        },
+        label,
+      );
+    }
+
+    /** A selectable chip, used for the two proxy scopes. */
+    function chip(label, active, onClick, disabled) {
+      return h(
+        'button',
+        {
+          type: 'button',
+          onClick,
+          disabled,
+          style: {
+            padding: '4px 12px',
+            fontSize: 12.5,
+            borderRadius: 999,
+            cursor: disabled ? 'default' : 'pointer',
+            color: active ? raised : ink,
+            background: active ? accent : raised,
+            border: '1px solid ' + (active ? accent : line),
+            opacity: disabled ? 0.55 : 1,
+          },
+        },
+        label,
+      );
+    }
+
+    /** The ChatGPT-ish knot mark, drawn as one continuous stroke. */
+    function PanelIcon(props) {
+      const size = typeof props.size === 'number' && props.size > 0 ? props.size : 18;
+      return h(
+        'svg',
+        {
+          viewBox: '0 0 24 24',
+          width: size,
+          height: size,
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.5,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          'aria-hidden': 'true',
+          focusable: 'false',
+          style: { display: 'block', color: 'inherit' },
+        },
+        h('path', { d: 'M12 3.2a8.8 8.8 0 1 1-4.4 16.6' }),
+        h('path', { d: 'M12 3.2a8.8 8.8 0 1 0 4.4 16.6' }),
+        h('path', { d: 'M7.6 19.8 4.2 21l1.1-3.6' }),
+        h('path', { d: 'M9.4 9.6h5.2M12 9.6V15' }),
+      );
+    }
+
+    /** Read a client service defensively; a missing one must not throw. */
+    function service(ctx, name) {
+      try {
+        return typeof ctx.get === 'function' ? ctx.get(name) : undefined;
+      } catch (error) {
+        return undefined;
+      }
+    }
+
+    async function readJson(url, timeoutMs) {
+      const signal = timeoutMs && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined;
+      const response = await fetch(url, { headers: { accept: 'application/json' }, signal });
+      return response.json();
+    }
+
+    /**
+     * The Browser tab this plugin opened, so a second click reveals it instead of
+     * stacking another multi-instance Browser tab.
+     */
+    let chatgptTabId = null;
+
+    /**
+     * The first time the card finds the proxy already connected it hands the site to
+     * the Browser tab and gets out of the way. Later visits keep the card on screen,
+     * because that is where the scope switch and the reachability check live.
+     */
+    let autoOpenedOnce = false;
+
+    /**
+     * The ChatGPT entry's main panel. It has no page of its own: it makes sure the
+     * loopback PAC is what Windows hands Chromium, then hands chatgpt.com to DSH's
+     * Browser tab (a leased Electron webview, so no iframe restrictions) and gets
+     * out of the way.
+     */
+    function createChatgptPanel(ctx, fallbackTranslate) {
+      return function ChatgptPanel(props) {
+        const translate = typeof props.t === 'function' ? props.t : fallbackTranslate;
+        const t = (key) => {
+          const text = translate(key);
+          return typeof text === 'string' && text !== '' ? text : key;
+        };
+
+        const [status, setStatus] = React.useState(null);
+        const [proxy, setProxy] = React.useState(null);
+        const [fail, setFail] = React.useState('');
+        const [error, setError] = React.useState('');
+        const [busy, setBusy] = React.useState('');
+        const [notice, setNotice] = React.useState('');
+        const [handedOff, setHandedOff] = React.useState(false);
+        const [target, setTarget] = React.useState('');
+        const [probe, setProbe] = React.useState(null);
+        const [probing, setProbing] = React.useState(false);
+
+        const load = React.useCallback(async () => {
+          try {
+            const next = await readJson(STATUS, 8000);
+            if (next && next.ok === false) {
+              setError(String(next.error || 'status unavailable'));
+              setStatus(null);
+              return;
+            }
+            setError('');
+            setStatus(next);
+          } catch (cause) {
+            setError(String((cause && cause.message) || cause));
+            setStatus(null);
+          }
+          try {
+            setProxy(await readJson(PROXY_STATUS, 4000));
+          } catch (cause) {
+            setProxy(null);
+          }
+        }, []);
+
+        React.useEffect(() => {
+          void load();
+        }, [load]);
+
+        const openBrowserTab = React.useCallback((site) => {
+          const layout = service(ctx, 'layout');
+          const sidebar = service(ctx, 'sidebarRight');
+          if (layout === undefined || typeof layout.selectPanel !== 'function') {
+            setFail('the layout service is unavailable');
+            return false;
+          }
+          if (sidebar === undefined || typeof sidebar.openTab !== 'function') {
+            setFail('the right-sidebar browser is unavailable');
+            return false;
+          }
+          try {
+            // The Browser tab needs an on-screen Session, and a global panel hides
+            // it; return to the conversation before opening the tab.
+            layout.selectPanel(null);
+          } catch (cause) {
+            setFail('cannot return to the conversation: ' + ((cause && cause.message) || String(cause)));
+            return false;
+          }
+
+          const snapshotTabs = () => {
+            try {
+              return typeof sidebar.openTabs?.getSnapshot === 'function' ? sidebar.openTabs.getSnapshot() : [];
+            } catch (cause) {
+              return [];
+            }
+          };
+          const snapshotSession = () => {
+            try {
+              return typeof sidebar.mounted?.getSnapshot === 'function' ? sidebar.mounted.getSnapshot() : undefined;
+            } catch (cause) {
+              return undefined;
+            }
+          };
+
+          const existing = chatgptTabId === null ? undefined : snapshotTabs().find((tab) => tab.tabId === chatgptTabId);
+          if (existing !== undefined && existing.sessionId === snapshotSession()) {
+            try {
+              if (typeof sidebar.isExpanded === 'function' && !sidebar.isExpanded()) sidebar.toggleExpanded();
+              sidebar.focus(chatgptTabId);
+              setHandedOff(true);
+              return true;
+            } catch (cause) {
+              /* fall through and open a fresh browser tab */
+            }
+          }
+          chatgptTabId = null;
+
+          let attempts = 0;
+          const open = () => {
+            attempts += 1;
+            const before = new Set(snapshotTabs().map((tab) => tab.tabId));
+            try {
+              sidebar.openTab('browser', { params: { url: site } });
+            } catch (cause) {
+              if (attempts < ATTACH_ATTEMPTS) {
+                window.setTimeout(open, ATTACH_RETRY_MS);
+                return;
+              }
+              setFail('the Browser tab did not attach: ' + ((cause && cause.message) || String(cause)));
+              return;
+            }
+            const remember = () => {
+              const created = snapshotTabs().find((tab) => tab.kind === 'browser' && !before.has(tab.tabId));
+              if (created !== undefined) chatgptTabId = created.tabId;
+            };
+            remember();
+            window.setTimeout(remember, 0);
+            setHandedOff(true);
+          };
+          open();
+          return true;
+        }, [ctx]);
+
+        const ready = status !== null && status.pac?.enabled === true && status.proxy?.running === true;
+
+        // The first visit that finds the proxy already connected hands the site over;
+        // after that the card stays, because it owns the scope switch and the check.
+        React.useEffect(() => {
+          if (!ready || handedOff || autoOpenedOnce || fail !== '') return;
+          autoOpenedOnce = true;
+          openBrowserTab(status.site);
+        }, [ready, handedOff, fail, openBrowserTab, status]);
+
+        const act = async (label, params, success) => {
+          setBusy(label);
+          setError('');
+          setNotice('');
+          try {
+            const next = await readJson(STATUS + (params ? '?' + new URLSearchParams(params).toString() : ''), 30000);
+            if (next && next.ok === false) {
+              setError(String(next.error || 'operation failed'));
+              return false;
+            }
+            setStatus(next);
+            if (success) setNotice(success(next));
+            return true;
+          } catch (cause) {
+            setError(String((cause && cause.message) || cause));
+            return false;
+          } finally {
+            setBusy('');
+          }
+        };
+
+        const enableAndOpen = async () => {
+          const ok = await act('enable', { action: 'enable' }, () => t('enabled'));
+          if (!ok) return;
+          // Chromium notices the registry change on its own; a fresh tab picks up
+          // the new PAC anyway, so do not block the hand-off on a timer.
+          try {
+            const next = await readJson(STATUS, 8000);
+            if (next && next.ok !== false) {
+              setStatus(next);
+              if (next.pac?.enabled === true) openBrowserTab(next.site);
+            }
+          } catch (cause) {
+            /* the card keeps the enable result and the retry button */
+          }
+        };
+
+        const restore = () => act('disable', { action: 'disable' }, () => t('restored'));
+        const recheck = () => act('recheck', { action: 'snapshot' });
+
+        /** Ask the host to test the direct route and the proxy for one address. */
+        const runProbe = async () => {
+          const input = target.trim() === '' ? status.site : target.trim();
+          setProbing(true);
+          setError('');
+          setNotice('');
+          setProbe(null);
+          try {
+            const next = await readJson(STATUS + '?action=probe&url=' + encodeURIComponent(input), 45000);
+            if (next && next.ok === false) {
+              setError(String(next.error || 'probe failed'));
+              return;
+            }
+            setProbe(next.probe || null);
+            setStatus(next);
+          } catch (cause) {
+            setError(String((cause && cause.message) || cause));
+          } finally {
+            setProbing(false);
+          }
+        };
+
+        const switchScope = (mode) =>
+          act('scope', { action: 'scope', mode }, () => (mode === 'all' ? t('scopeAll') : t('scopeOpenai')));
+
+        const addProbedHost = async () => {
+          if (!probe || !probe.host) return;
+          await act('add', { action: 'add', domain: probe.host }, () => t('addedHost'));
+        };
+
+        // Nothing to hand over and nothing to show yet is not a failure; a status
+        // read that errored out is, and must not leave a blank panel behind.
+        const blocked = fail !== '' ? fail : status === null && error !== '' ? error : '';
+
+        if (blocked !== '') {
+          return h(
+            'div',
+            { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', padding: 24, color: ink } },
+            h(
+              'div',
+              {
+                style: {
+                  width: 'min(440px, 100%)',
+                  padding: '22px 24px',
+                  borderRadius: 16,
+                  border: '1px solid ' + line,
+                  background: raised,
+                  boxShadow: '0 10px 30px rgba(0,0,0,.08)',
+                },
+              },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 } },
+                h('span', { style: { display: 'flex', width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, background: sunken, color: accent } },
+                  h(PanelIcon, { size: 22 })),
+                h('div', null,
+                  h('div', { style: { fontSize: 16, fontWeight: 600, lineHeight: '22px' } }, t('title')),
+                  h('div', { style: { fontSize: 12, color: dim } }, t('subtitle')))),
+              h('p', { style: { margin: '14px 0 0', fontSize: 13, lineHeight: '20px' } }, fail !== '' ? t('failTitle') : t('statusDown')),
+              h('p', { style: { margin: '8px 0 0', fontSize: 12, lineHeight: '18px', color: dim } }, t('failHint')),
+              h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: bad, wordBreak: 'break-word' } }, blocked),
+              h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 } },
+                button(t('retry'), () => { setFail(''); void load(); }, { primary: true }),
+                h('a', {
+                  href: (status && status.site) || 'https://chatgpt.com/',
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                  style: { padding: '5px 12px', fontSize: 12.5, borderRadius: 8, border: '1px solid ' + line, color: ink, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', background: raised },
+                }, t('openExternal'))),
+            ),
+          );
+        }
+
+        // Still loading: nothing to paint yet.
+        if (status === null) return null;
+
+        const proxyState = proxy && proxy.ok !== false ? proxy : null;
+        const pacEnabled = status.pac?.enabled === true;
+        const coreRunning = status.proxy?.running === true;
+        const exitNode = proxyState && proxyState.current ? proxyState.current : '';
+        const message = pacEnabled ? (coreRunning ? '' : t('coreDown')) : t('needProxy');
+        const hint = pacEnabled ? (coreRunning ? '' : t('coreDownHint')) : t('needProxyHint');
+
+        return h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: 0, overflow: 'auto', padding: 24, color: ink } },
+          h(
+            'div',
+            {
+              style: {
+                width: 'min(480px, 100%)',
+                padding: '22px 24px',
+                borderRadius: 16,
+                border: '1px solid ' + line,
+                background: raised,
+                boxShadow: '0 10px 30px rgba(0,0,0,.08)',
+              },
+            },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 } },
+              h('span', { style: { display: 'flex', width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, background: sunken, color: accent } },
+                h(PanelIcon, { size: 22 })),
+              h('div', null,
+                h('div', { style: { fontSize: 16, fontWeight: 600, lineHeight: '22px' } }, t('title')),
+                h('div', { style: { fontSize: 12, color: dim } }, t('subtitle')))),
+
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              pill(pacEnabled ? t('pacOn') : t('pacOff'), pacEnabled ? good : dim),
+              pill(coreRunning ? t('coreUp') : t('coreDownPill'), coreRunning ? good : bad),
+              proxyState && proxyState.port ? h('span', { style: { fontSize: 12, color: dim } }, '127.0.0.1:' + proxyState.port) : null),
+
+            exitNode
+              ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 12, fontSize: 13 } },
+                  h('span', { style: { color: dim } }, t('exit') + '：'),
+                  h('strong', null, exitNode),
+                  pill(proxyState && proxyState.mode === 'pinned' ? t('pinnedMode') : t('autoMode'), accent))
+              : null,
+
+            message
+              ? h('p', { style: { margin: '14px 0 0', fontSize: 13, lineHeight: '20px' } }, message)
+              : null,
+            hint
+              ? h('p', { style: { margin: '6px 0 0', fontSize: 12, lineHeight: '18px', color: dim } }, hint)
+              : null,
+
+            error
+              ? h('p', { role: 'alert', style: { margin: '12px 0 0', fontSize: 12.5, lineHeight: '18px', color: bad, wordBreak: 'break-word' } }, error)
+              : notice
+                ? h('p', { role: 'status', style: { margin: '12px 0 0', fontSize: 12.5, lineHeight: '18px', color: warn } }, notice)
+                : null,
+
+            h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
+              h('div', { style: { fontSize: 12, color: dim, marginBottom: 8 } }, t('scopeLabel')),
+              h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+                chip(t('scopeOpenai'), status.scope !== 'all', () => switchScope('openai'), busy !== ''),
+                chip(t('scopeAll'), status.scope === 'all', () => switchScope('all'), busy !== '')),
+              h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
+                status.scope === 'all' ? t('scopeAllHint') : t('scopeOpenaiHint')),
+              status.hosts !== undefined && status.hosts.length > 0
+                ? h('p', { style: { margin: '6px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
+                    t('coveredHosts') + '：' + status.hosts.join('、'))
+                : null),
+
+            h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
+              h('div', { style: { fontSize: 12, color: dim, marginBottom: 8 } }, t('detectTitle')),
+              h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+                h('input', {
+                  type: 'text',
+                  value: target,
+                  placeholder: t('detectPlaceholder'),
+                  onChange: (event) => setTarget(event.target.value),
+                  onKeyDown: (event) => {
+                    if (event.key === 'Enter') void runProbe();
+                  },
+                  style: {
+                    flex: '1 1 200px',
+                    minWidth: 150,
+                    padding: '6px 10px',
+                    fontSize: 12.5,
+                    borderRadius: 8,
+                    border: '1px solid ' + line,
+                    background: raised,
+                    color: ink,
+                    outline: 'none',
+                  },
+                }),
+                button(probing ? t('detecting') : t('detect'), runProbe, { disabled: probing || busy !== '' })),
+              h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } }, t('detectHint')),
+              probe
+                ? h('div', { style: { marginTop: 10, padding: '10px 12px', borderRadius: 10, background: sunken } },
+                    h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+                      probe.host ? h('span', { style: { fontSize: 12, color: dim } }, probe.host) : null,
+                      pill(t('rowDirect') + ' ' + (probe.direct?.status || '000'), probe.direct?.ok === true ? good : bad),
+                      pill(t('rowProxy') + ' ' + (probe.proxy?.status || '000'), probe.proxy?.ok === true ? good : bad)),
+                    h('p', { style: { margin: '8px 0 0', fontSize: 12.5, lineHeight: '19px' } },
+                      probe.verdict === 'proxy'
+                        ? t('verdictProxy')
+                        : probe.verdict === 'both'
+                          ? t('verdictBoth')
+                          : probe.verdict === 'direct'
+                            ? t('verdictDirect')
+                            : t('verdictNone')),
+                    probe.covered === true
+                      ? h('p', { style: { margin: '6px 0 0', fontSize: 11.5, color: good } }, t('alreadyCovered'))
+                      : null,
+                    h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 } },
+                      probe.covered === true ? null : button(t('addHost'), addProbedHost, { disabled: busy !== '' }),
+                      status.scope === 'all' ? null : button(t('useAll'), () => switchScope('all'), { disabled: busy !== '' }),
+                      button(t('keepDirect'), () => setProbe(null), { disabled: busy !== '' })))
+                : null),
+
+            h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 } },
+              pacEnabled
+                ? button(busy === 'enable' ? t('enabling') : t('openNow'), () => openBrowserTab(status.site), { primary: true, disabled: busy !== '' })
+                : button(busy === 'enable' ? t('enabling') : t('enableOpen'), enableAndOpen, { primary: true, disabled: busy !== '' }),
+              pacEnabled
+                ? button(busy === 'disable' ? t('restoring') : t('restore'), restore, { disabled: busy !== '' })
+                : null,
+              button(t('recheck'), recheck, { disabled: busy !== '' }),
+              h('a', {
+                href: status.site,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                style: { padding: '5px 12px', fontSize: 12.5, borderRadius: 8, border: '1px solid ' + line, color: ink, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', background: raised },
+              }, t('openExternal'))),
+
+            h('p', { style: { margin: '16px 0 0', paddingTop: 12, borderTop: '1px solid ' + line, fontSize: 11.5, lineHeight: '17px', color: dim } }, t('loginHint')),
+            h('p', { style: { margin: '6px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } }, t('routeHint')),
+          ),
+        );
+      };
+    }
+
+    /** Contribute the ChatGPT entry to the sidebar with the panel it opens. */
+    function apply(ctx) {
+      ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'chatgpt-panel: dictionaries');
+      const t = ctx.locale.bind(NS);
+      const ChatgptPanel = createChatgptPanel(ctx, t);
+
+      ctx.slots.inject('main', () =>
+        ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, ChatgptPanel),
+      );
+
+      ctx.slots.inject('sidebar.panellist', () =>
+        ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 22, label: () => t('panel') }, PanelIcon),
+      );
+    }
+
+    return {
+      inject: ['slots', 'locale'],
+      apply,
+    };
+  },
+});

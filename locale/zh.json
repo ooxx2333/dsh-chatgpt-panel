@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "title": "ChatGPT",
+    "description": "在左侧栏新增 ChatGPT 入口；点一下就在 DSH 内置浏览器里打开 chatgpt.com 并接到本地智能代理。支持「只代理 OpenAI 域名 / 全部外网走代理」两种范围，可先对外网站点做直连与代理的对比检测，再决定是否纳入代理。",
+    "detail": "docs/DETAIL.md"
+  },
+  "panel": "ChatGPT",
+  "title": "ChatGPT",
+  "subtitle": "chatgpt.com",
+  "needProxy": "打开 ChatGPT 需要先接到本地智能代理。",
+  "needProxyHint": "启用后只把 OpenAI 域名（含 Google / Apple 登录域）交给 127.0.0.1 的代理，其他网站仍然直连；也可以切「全部网站」。随时可以点「恢复系统代理」撤回。",
+  "coreDown": "代理内核没有运行，ChatGPT 打开后会连不上。",
+  "coreDownHint": "先在 设置 → 插件 → 智能代理 里刷新订阅或启动内核，再回来点「重新检测」。",
+  "pacOn": "智能代理已接入",
+  "pacOff": "智能代理未接入",
+  "coreUp": "代理内核运行中",
+  "coreDownPill": "代理内核未运行",
+  "exit": "当前出口",
+  "enableOpen": "启用智能代理并打开",
+  "openNow": "打开 ChatGPT",
+  "restore": "恢复系统代理",
+  "recheck": "重新检测",
+  "openExternal": "在系统浏览器中打开",
+  "failTitle": "没能打开 DSH 内置浏览器。"
+}

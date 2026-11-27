@@ -1,0 +1,102 @@
+# dsh-chatgpt-panel
+
+在 DSH 左侧栏加一个 **ChatGPT** 入口：点一下就在 DSH 内置 Browser tab 里打开 <https://chatgpt.com/>，并且只把需要外网的站点交给本地智能代理（默认 `127.0.0.1:7891`），其余照常直连。
+
+灵感与实现骨架来自 `dsh-wwai-panel`（右侧内置浏览器开 top-level 页面），差别在于 ChatGPT 在国内网络下必须走代理，而 DSH 的 Browser tab 没有任何 per-tab 代理旋钮。
+
+## 它做了什么
+
+1. **让 webview 走代理。** 插件在 `127.0.0.1:17891` 起一个极小的 PAC 服务，点「启用」时把 Windows 的 `AutoConfigURL` 指向它；命中名单的域名 → `PROXY 127.0.0.1:7891`，其余 → `DIRECT`。撤回时把 `AutoConfigURL / ProxyEnable / ProxyServer` 恢复原样。
+2. **两种代理范围**（面板上随时切，浏览器会自动重新拉取 PAC）：
+   - **只代理外网站点**（默认，`mode: 'openai'`）：内置 OpenAI 域名 + **第三方登录域**（Google / Apple）+ 你自己加的域名；
+   - **全部外网走智能代理**（`mode: 'all'`）：除 `localhost / 127.0.0.1 / 无点主机名` 外全部交给 7891，由 mihomo 自己按 `GEOIP,CN` 分流。
+
+   Chromium 拿到 PAC 脚本后会一直用缓存，只有 URL 变化才重取；所以 PAC 地址带 `?v=<revision>`，每次切范围/改名单都会把 `AutoConfigURL` 重写成新版本号，切换立即生效。
+3. **外网检测 + 由你决定。** 输入任意地址，插件同时做两次测量（直连 `--noproxy '*'` 与经 7891），给出 `直连可达 / 只有代理可达 / 都可达 / 都不可达` 的判定，然后你可以点「只让此站走代理」「全部走智能代理」或「保持直连」。
+4. **修补 DSH 内置浏览器的两个硬限制**（改的是安装目录里的 `resources/app.asar`，见下文「关于 app.asar 补丁」）：第三方登录弹窗（`window.open`）可以打开；内置浏览器的 Cookie/登录态改为 `persist:` 分区，**跨重启保留**。
+
+## 目录
+
+```
+index.js            宿主半：PAC 服务、注册表开关、检测/名单/范围、/plugins/dsh-chatgpt-panel/status 路由
+client.js           面板半：侧栏入口、自动开 Browser tab、状态卡片、范围切换、外网检测
+cordis.patch.yml    把插件插进 profile 的 bundle 树
+locale/zh.json      插件卡元信息（中文）
+locale/en.json      插件卡元信息（英文）
+icon.svg            侧栏图标
+docs/DETAIL.md      设计与限制细节、补丁说明
+```
+
+## 安装
+
+```powershell
+# 1) profile 的 package.json 里加依赖与 bundle 条目（本机已加过则跳过）
+#    "@local/dsh-chatgpt-panel": "link:C:/Users/01993245/Documents/deepseek-harness/default-workspace/dsh-chatgpt-panel"
+#    dsh.profile.bundles 里加 "@local/dsh-chatgpt-panel"
+
+# 2) 装依赖
+& 'C:\Users\01993245\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe' `
+  'C:\Users\01993245\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\pnpm\bin\pnpm.mjs' `
+  install --dir 'C:\Users\01993245\.dsh\profiles\desktop'
+
+# 3) 重启 DeepSeek Harness
+```
+
+重启后左侧栏出现 **ChatGPT**；点它 → 若代理未接入，卡片上点「启用智能代理并打开」。
+
+## 使用前提
+
+- 智能代理插件的内核在跑（`proxy_status` 里 `running: true`，端口 7891）。
+- 想让第三方登录（Google / Apple）可用，需要下文的 asar 补丁已生效；没打补丁时请用 **邮箱 + 密码** 登录。
+
+## 关于 app.asar 补丁
+
+DSH 内置浏览器的两处行为写死在主进程 `resources/app.asar/lib/main.js` 里，插件层无法覆盖：
+
+| 原行为 | 补丁后 |
+| --- | --- |
+| `setWindowOpenHandler` 一律 `{ action: 'deny' }`，只把 URL 转发成新 Browser tab | 通过 `allowedNavigation` 校验的 `window.open` 直接 `{ action: 'allow' }`，弹窗内再套一层同样的安全守卫 |
+| `partition = 'dsh-sidebar-browser-<randomUUID>'`，每次启动全新分区 | `partition = 'persist:dsh-sidebar-browser-<FNV-1a(workspace)>'`，同 workspace 跨重启复用 |
+
+补丁做法：不动 209 MB 数据区，只把 `lib/main.js` 标记为 `unpacked`，新文件写到 `resources/app.asar.unpacked/lib/main.js`，并把 asar 头整体后移 16 字节。原文件已备份为 `resources/app.asar.original.bak`。
+
+- 打补丁：`node __asar-patch.js`（工作区根目录，走 `ELECTRON_RUN_AS_NODE`）。
+- 撤销补丁：跑 `__restore-dsh-asar.ps1`（把备份拷回 `app.asar`，删掉 `app.asar.unpacked/lib/main.js`）。**先关掉 DSH 再跑。**
+- 升级 DeepSeek Harness 会覆盖这两处，需要重新打补丁。
+
+## 更新记录
+
+- **1.2.0**：PAC 地址带 `?v=<revision>`，切范围/改名单后浏览器立刻重取脚本（1.1.0 之前只改服务端文本，Chromium 用缓存，等于没切）；内置名单补上 Google / Apple 登录域（`accounts.google.com`、`gstatic.com`、`googleusercontent.com` 等），「只代理外网站点」模式下 Google 账号登录不再报 `ERR_CONNECTION_TIMED_OUT`。
+- **1.1.0**：新增「全部外网走智能代理」范围与「外网检测」；交付补丁脚本与安装说明。
+- **1.0.0**：首个版本，PAC 接管 Browser tab 的代理，`window.open` 补丁与登录态持久化。
+
+## 回滚
+
+- 代理侧：面板里点「恢复系统代理」；或跑 `__pac-off.mjs`；或手动删掉 `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings\AutoConfigURL`。
+- 补丁侧：关掉 DSH → 跑 `__restore-dsh-asar.ps1` → 启动 DSH。
+- 插件侧：从 profile `package.json` 删掉依赖与 bundle 条目 → 重启 DSH。
+
+细节、验证记录与已知限制见 [docs/DETAIL.md](docs/DETAIL.md)。
+
+## 仓库结构
+
+```
+index.js client.js cordis.patch.yml package.json icon.svg   ← 插件本体
+locale/ docs/                                               ← 文案与实现细节
+安装说明.md                                                   ← 上手步骤（桌面用户看这个）
+交付说明.md                                                   ← 换机 / 撤销 / 验证记录
+tools/
+  __asar-patch.js         生成补丁版 app.asar：只把 lib/main.js 标记 unpacked 再整体后移头部，209 MB 数据区一个字节都不动
+  __asar-apply.ps1        一键打补丁：备份 → 生成 → 安装 → 四项校验（关掉 DSH 再跑，默认 D:\DEEPSEEK HARNESS）
+  __restore-dsh-asar.ps1  一键还原到原厂字节
+  __pac-off.mjs           代理侧应急恢复：按 state.json 里的备份把 AutoConfigURL / ProxyEnable / ProxyServer 写回
+```
+
+`tools/__asar-patch.js` 要用 Electron 自己跑（asar 读写走它自己的 fs 实现）：
+
+```powershell
+$env:ELECTRON_RUN_AS_NODE = '1'
+& 'D:\DEEPSEEK HARNESS\DeepSeek Harness.exe' tools\__asar-patch.js
+```
+
+两个 `.ps1` 用 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...` 跑（本机没有 `pwsh`，脚本带 UTF-8 BOM，避免 PowerShell 5.1 把中文读成 GBK）。

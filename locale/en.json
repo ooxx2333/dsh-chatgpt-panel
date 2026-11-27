@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "title": "ChatGPT",
+    "description": "Adds a ChatGPT entry to the left sidebar that opens chatgpt.com in DSH's built-in Browser tab through the local smart proxy. Two proxy scopes (OpenAI hosts only / all external sites) plus a direct-vs-proxy check so you decide which sites get routed.",
+    "detail": "docs/DETAIL.md"
+  },
+  "panel": "ChatGPT",
+  "title": "ChatGPT",
+  "subtitle": "chatgpt.com",
+  "needProxy": "ChatGPT has to reach the local smart proxy first.",
+  "needProxyHint": "Enabling routes OpenAI hosts (plus the Google / Apple sign-in hosts) through the local proxy on 127.0.0.1; every other site stays direct, and you can switch to \"all sites\" instead. Undo any time with \"Restore system proxy\".",
+  "coreDown": "The proxy kernel is not running, so ChatGPT will not load.",
+  "coreDownHint": "Open Settings → Plugins → Smart proxy, refresh the subscription or start the kernel, then check again.",
+  "pacOn": "Smart proxy connected",
+  "pacOff": "Smart proxy not connected",
+  "coreUp": "Proxy kernel running",
+  "coreDownPill": "Proxy kernel down",
+  "exit": "Exit node",
+  "enableOpen": "Connect proxy and open",
+  "openNow": "Open ChatGPT",
+  "restore": "Restore system proxy",
+  "recheck": "Check again",
+  "openExternal": "Open in system browser",
+  "failTitle": "Could not open the DSH Browser tab."
+}

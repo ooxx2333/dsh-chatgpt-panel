@@ -1,0 +1,37 @@
+{
+  "name": "@local/dsh-chatgpt-panel",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Adds a ChatGPT entry to the left sidebar that opens chatgpt.com in DSH's built-in Browser tab through the local smart proxy. Two proxy scopes (OpenAI hosts / all external sites) plus a direct-vs-proxy check before you decide.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "安装说明.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

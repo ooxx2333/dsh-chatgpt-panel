@@ -1,0 +1,14 @@
+# 依赖/构建产物
+node_modules/
+dist/
+*.tgz
+.asar-work/
+
+# 临时产物
+*.log
+*.tmp
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini

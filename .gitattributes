@@ -1,0 +1,6 @@
+# 统一换行，避免 Windows 上 checkout 出来 CRLF 后 `node --check` 报奇怪的错
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.zip binary
+*.asar binary

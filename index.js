@@ -1,0 +1,599 @@
+/**
+ * Host half of the ChatGPT panel bundle.
+ *
+ * DSH's built-in Browser tab is a leased Electron <webview>: it renders the real
+ * top-level page (so `X-Frame-Options` never matters), but the main process never
+ * calls `session.setProxy`, so that tab follows Chromium's *system* proxy. A
+ * Client plugin runs in the renderer and cannot reach `session` either.
+ *
+ * So this bundle wires the tab to the local smart proxy (dsh-proxy-router, mihomo
+ * on 127.0.0.1:7891) through the only knob every Chromium network stack honours:
+ * the Windows auto-config (PAC) script. The script is scoped — only OpenAI-owned
+ * hosts take the proxy, everything else stays DIRECT — and it is served from a
+ * loopback port so it is always reachable while DSH runs.
+ *
+ * Enabling rewrites HKCU\...\Internet Settings\AutoConfigURL; the previous value
+ * (normally none) is saved first and restored when the panel is switched off, the
+ * bundle is unloaded, or the Host exits, so nothing is left behind.
+ */
+import { createServer } from 'node:http'
+import { execFile, execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { connect } from 'node:net'
+
+const REG_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
+const ROUTE = '/plugins/dsh-chatgpt-panel/status'
+const PAC_PATH = '/proxy.pac'
+
+const STATE_DIR = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'chatgpt-panel')
+const STATE_PATH = join(STATE_DIR, 'state.json')
+
+const DEFAULTS = {
+  /** Opened top-level in DSH's Browser tab. */
+  site: 'https://chatgpt.com/',
+  /** Where dsh-proxy-router's mihomo kernel listens (mixed HTTP/SOCKS). */
+  proxyHost: '127.0.0.1',
+  proxyPort: 7891,
+  /** Loopback port that serves the PAC script; must stay stable across restarts. */
+  pacPort: 17891,
+  /**
+   * How much of the network the PAC script hands to the proxy:
+   *   'openai' — only the OpenAI-owned hosts below plus any user-added hosts;
+   *   'all'    — every host, letting mihomo apply its own GEOIP,CN split so
+   *              Chinese sites still go direct while foreign ones take the proxy.
+   */
+  mode: 'openai',
+  /**
+   * Hosts routed through the proxy. Matched as exact name or dot-suffix, so
+   * "openai.com" also covers "auth.openai.com" and never matches "notopenai.com".
+   */
+  domains: [
+    'chatgpt.com',
+    'chat.com',
+    'openai.com',
+    'oaistatic.com',
+    'oaiusercontent.com',
+    'openai.org',
+    'sora.com',
+    'chatgpt.livekit.cloud',
+    /**
+     * Third-party sign-in. ChatGPT's "Continue with Google" popup lives on
+     * accounts.google.com, which does not answer at all on this network, so the
+     * targeted scope has to carry Google's sign-in hosts as well or the popup
+     * dies with ERR_CONNECTION_TIMED_OUT. Apple and Microsoft sign-in already
+     * work directly and stay out of the list.
+     */
+    'accounts.google.com',
+    'accounts.youtube.com',
+    'apis.google.com',
+    'gstatic.com',
+    'googleusercontent.com',
+    'idmsa.apple.com',
+    'appleid.apple.com',
+  ],
+}
+
+/** PowerShell that pokes WinINET so non-Chromium apps re-read the settings. */
+const NOTIFY_SCRIPT = [
+  'Add-Type -Namespace DshProxy -Name WinInet -MemberDefinition',
+  '\'[DllImport("wininet.dll", SetLastError=true)] public static extern bool InternetSetOption(IntPtr h, int o, IntPtr b, int l);\';',
+  '[void][DshProxy.WinInet]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0);',
+  '[void][DshProxy.WinInet]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0)',
+].join(' ')
+
+function readState() {
+  try {
+    const parsed = JSON.parse(readFileSync(STATE_PATH, 'utf8'))
+    return parsed !== null && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeState(patch) {
+  const next = { ...readState(), ...patch }
+  mkdirSync(STATE_DIR, { recursive: true })
+  writeFileSync(STATE_PATH, JSON.stringify(next, null, 2))
+  return next
+}
+
+function reg(args) {
+  try {
+    const out = execFileSync('reg.exe', args, { encoding: 'utf8', windowsHide: true, timeout: 8000 })
+    return { ok: true, out: out ?? '', error: '' }
+  } catch (error) {
+    const stderr = error?.stderr === undefined ? '' : String(error.stderr)
+    return { ok: false, out: '', error: stderr.trim() || String(error?.message ?? error) }
+  }
+}
+
+/** Read the whole Internet Settings key into { name: { type, value } }. */
+function readSettings() {
+  const result = reg(['query', REG_KEY])
+  const map = {}
+  if (!result.ok) return map
+  for (const line of result.out.split(/\r?\n/)) {
+    const match = /^ {4}(\S+) {2,}(REG_[A-Z_]+) {2,}(.*)$/.exec(line)
+    if (match !== null) map[match[1]] = { type: match[2], value: match[3] }
+  }
+  return map
+}
+
+function setRegValue(name, value) {
+  return reg(['add', REG_KEY, '/v', name, '/t', 'REG_SZ', '/d', String(value), '/f'])
+}
+
+function deleteRegValue(name) {
+  return reg(['delete', REG_KEY, '/v', name, '/f'])
+}
+
+function notifyWinInet() {
+  try {
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', NOTIFY_SCRIPT], {
+      windowsHide: true,
+      timeout: 8000,
+    })
+  } catch {
+    /* best effort: Chromium watches the registry key itself */
+  }
+}
+
+function notifyWinInetLater() {
+  try {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', NOTIFY_SCRIPT], {
+      windowsHide: true,
+      timeout: 8000,
+    }, () => {})
+  } catch {
+    /* best effort */
+  }
+}
+
+/** The stable part of our auto-config URL. */
+function pacBaseOf(config) {
+  return `http://127.0.0.1:${config.pacPort}${PAC_PATH}`
+}
+
+/**
+ * Chromium downloads a PAC script once and keeps it for the lifetime of the
+ * network context; it only fetches again when the auto-config URL itself
+ * changes. The scope therefore rides along as a revision in the query string,
+ * so switching the scope takes effect without restarting the browser.
+ */
+function pacUrlOf(config, state) {
+  const rev = Number(state?.rev)
+  return `${pacBaseOf(config)}?v=${Number.isFinite(rev) && rev > 0 ? Math.trunc(rev) : 0}`
+}
+
+/** Is this auto-config value one of ours (any revision)? */
+function isPacUrl(config, value) {
+  return typeof value === 'string' && value.startsWith(pacBaseOf(config))
+}
+
+/** The proxy scope: 'openai' = listed hosts only, 'all' = everything. */
+function pacModeOf(state) {
+  return state.mode === 'all' ? 'all' : 'openai'
+}
+
+/** Built-in OpenAI hosts plus whatever the user added from the panel. */
+function listHosts(config, state) {
+  const extra = Array.isArray(state.hosts) ? state.hosts : []
+  const seen = new Set()
+  const out = []
+  for (const candidate of [...config.domains, ...extra]) {
+    const name = String(candidate ?? '').trim().toLowerCase()
+    if (name === '' || seen.has(name)) continue
+    seen.add(name)
+    out.push(name)
+  }
+  return out
+}
+
+function pacText(config, state) {
+  const mode = pacModeOf(state)
+  const viaProxy = `PROXY ${config.proxyHost}:${config.proxyPort}; DIRECT`
+  const lines = [
+    '// Served by @local/dsh-chatgpt-panel.',
+    mode === 'all'
+      ? '// Every host takes the local smart proxy; the proxy keeps Chinese traffic direct itself.'
+      : '// Listed hosts take the local smart proxy; every other host stays direct.',
+    'function FindProxyForURL(url, host) {',
+    `  var viaProxy = ${JSON.stringify(viaProxy)};`,
+    '  host = String(host || "").toLowerCase();',
+    '  if (host === "localhost" || host === "127.0.0.1" || host === "::1") return "DIRECT";',
+  ]
+  if (mode === 'all') {
+    lines.push('  if (isPlainHostName(host)) return "DIRECT";')
+    lines.push('  return viaProxy;')
+  } else {
+    const names = listHosts(config, state).map((name) => JSON.stringify(name)).join(', ')
+    lines.push(`  var names = [${names}];`)
+    lines.push('  for (var index = 0; index < names.length; index += 1) {')
+    lines.push('    var name = names[index];')
+    lines.push('    if (host === name || dnsDomainIs(host, "." + name)) return viaProxy;')
+    lines.push('  }')
+    lines.push('  return "DIRECT";')
+  }
+  lines.push('}')
+  lines.push('')
+  return lines.join('\n')
+}
+
+function portOpen(host, port, timeoutMs = 900) {
+  return new Promise((resolve) => {
+    const socket = connect({ host, port })
+    let settled = false
+    const settle = (value) => {
+      if (settled) return
+      settled = true
+      socket.removeAllListeners()
+      socket.destroy()
+      resolve(value)
+    }
+    socket.setTimeout(timeoutMs)
+    socket.once('connect', () => settle(true))
+    socket.once('timeout', () => settle(false))
+    socket.once('error', () => settle(false))
+  })
+}
+
+/** One real request through the loopback proxy, so "reachable" is not a guess. */
+function probeSite(config) {
+  return new Promise((resolve) => {
+    const args = [
+      '-sS', '-m', '12', '-o', 'NUL', '-w', '%{http_code}',
+      '-x', `http://${config.proxyHost}:${config.proxyPort}`,
+      config.site,
+    ]
+    execFile('curl.exe', args, { windowsHide: true, timeout: 20000 }, (error, stdout) => {
+      const status = String(stdout ?? '').trim()
+      resolve({
+        ok: error === null && /^[23]/.test(status),
+        status,
+        error: error === null ? '' : String(error.message ?? error),
+      })
+    })
+  })
+}
+
+/** Turn user input ("example.com", "https://a/b", "a.com/x?y=1") into a probeable URL. */
+function normalizeTarget(input) {
+  const raw = String(input ?? '').trim()
+  if (raw === '') return null
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : 'https://' + raw
+  let parsed
+  try {
+    parsed = new URL(candidate)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  if (parsed.hostname === '') return null
+  return parsed
+}
+
+/** Time one real request and report its status code, through a route or around it. */
+function curlStatus(url, proxy) {
+  const startedAt = Date.now()
+  return new Promise((resolve) => {
+    const args = ['-sS', '-m', proxy === '' ? '10' : '12', '-o', 'NUL', '-w', '%{http_code}']
+    if (proxy === '') args.push('--noproxy', '*')
+    else args.push('-x', proxy)
+    args.push(url)
+    execFile('curl.exe', args, { windowsHide: true, timeout: 22000 }, (error, stdout) => {
+      const status = String(stdout ?? '').trim()
+      const code = status === '' ? 0 : Number(status)
+      resolve({
+        ok: error === null && code >= 200 && code < 400,
+        status,
+        code,
+        ms: Date.now() - startedAt,
+        error: error === null ? '' : String(error.message ?? error),
+      })
+    })
+  })
+}
+
+/** Ask both routes the same question so the panel can show the difference. */
+async function probeTarget(config, url) {
+  const [direct, proxied] = await Promise.all([
+    curlStatus(url, ''),
+    curlStatus(url, `http://${config.proxyHost}:${config.proxyPort}`),
+  ])
+  let verdict = 'none'
+  if (direct.ok === true && proxied.ok === true) verdict = 'both'
+  else if (direct.ok === true) verdict = 'direct'
+  else if (proxied.ok === true) verdict = 'proxy'
+  return { url, direct, proxy: proxied, verdict }
+}
+
+/** Would the current PAC scope send this hostname through the proxy? */
+function hostCovered(config, state, hostname) {
+  if (pacModeOf(state) === 'all') return true
+  const host = String(hostname ?? '').toLowerCase()
+  return listHosts(config, state).some((name) => host === name || host.endsWith('.' + name))
+}
+
+function createPacServer(config) {
+  return createServer((req, res) => {
+    const path = String(req.url ?? '/').split('?')[0]
+    if (path === PAC_PATH) {
+      // Re-read the state on every fetch so switching the scope applies at once.
+      const body = pacText(config, readState())
+      res.writeHead(200, {
+        'content-type': 'application/x-ns-proxy-autoconfig',
+        'content-length': Buffer.byteLength(body),
+        'cache-control': 'no-store',
+      })
+      res.end(body)
+      return
+    }
+    if (path === '/health') {
+      const body = JSON.stringify({ ok: true })
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      res.end(body)
+      return
+    }
+    res.writeHead(404, { 'content-type': 'text/plain' })
+    res.end('not found')
+  })
+}
+
+export function apply(ctx, config) {
+  const resolved = { ...DEFAULTS, ...(config ?? {}) }
+
+  let server = null
+  let pacError = ''
+
+  const startPac = () => {
+    if (server !== null) return
+    const next = createPacServer(resolved)
+    next.on('error', (error) => {
+      pacError = String(error?.message ?? error)
+      console.error('[chatgpt-panel] the PAC server could not listen: ' + pacError)
+    })
+    next.listen(resolved.pacPort, '127.0.0.1', () => {
+      pacError = ''
+    })
+    server = next
+  }
+
+  const pacServing = () => server !== null && server.listening === true
+
+  /** Point the Windows auto-config setting at our PAC script, remembering the old value. */
+  const enableProxy = async () => {
+    if (process.platform !== 'win32') throw new Error('系统代理设置目前只支持 Windows')
+    startPac()
+    if (!pacServing()) {
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      if (!pacServing()) throw new Error(`PAC 脚本服务没有启动：${pacError === '' ? `端口 ${resolved.pacPort} 不可用` : pacError}`)
+    }
+    const current = readSettings()
+    if (readState().backup === undefined) {
+      writeState({
+        backup: {
+          autoConfigUrl: current.AutoConfigURL?.value ?? null,
+          proxyEnable: current.ProxyEnable?.value ?? null,
+          proxyServer: current.ProxyServer?.value ?? null,
+        },
+      })
+    }
+    const target = pacUrlOf(resolved, readState())
+    const write = setRegValue('AutoConfigURL', target)
+    if (!write.ok) throw new Error('写入系统代理设置失败：' + write.error)
+    notifyWinInetLater()
+    const after = readSettings()
+    if (after.AutoConfigURL?.value !== target) {
+      throw new Error('系统代理设置没有生效，可能被组策略锁定（AutoConfigURL 仍为 ' + (after.AutoConfigURL?.value ?? '空') + '）')
+    }
+    writeState({ enabled: true, updatedAt: new Date().toISOString() })
+  }
+
+  /** Put the previously captured auto-config value back. */
+  const disableProxy = (sync) => {
+    if (process.platform !== 'win32') return { restored: false, reason: 'not-windows' }
+    const state = readState()
+    const backup = state.backup ?? {}
+    const current = readSettings()
+    const currentUrl = current.AutoConfigURL?.value ?? null
+    let restored = true
+    if (isPacUrl(resolved, currentUrl)) {
+      if (typeof backup.autoConfigUrl === 'string' && backup.autoConfigUrl !== '') {
+        const write = setRegValue('AutoConfigURL', backup.autoConfigUrl)
+        restored = write.ok
+        if (!write.ok) console.error('[chatgpt-panel] restore failed: ' + write.error)
+      } else {
+        const removed = deleteRegValue('AutoConfigURL')
+        // "unable to find" simply means there is nothing left to undo.
+        restored = removed.ok || !/unable to find/i.test(removed.error)
+        if (!restored) console.error('[chatgpt-panel] restore failed: ' + removed.error)
+      }
+    }
+    writeState({ enabled: false, updatedAt: new Date().toISOString() })
+    if (sync) notifyWinInet()
+    else notifyWinInetLater()
+    return { restored, previous: currentUrl }
+  }
+
+  const snapshot = async () => {
+    const current = readSettings()
+    const state = readState()
+    const currentUrl = current.AutoConfigURL?.value ?? null
+    return {
+      ok: true,
+      platform: process.platform,
+      site: resolved.site,
+      proxy: {
+        host: resolved.proxyHost,
+        port: resolved.proxyPort,
+        running: await portOpen(resolved.proxyHost, resolved.proxyPort),
+      },
+      pac: {
+        url: pacUrlOf(resolved, state),
+        base: pacBaseOf(resolved),
+        serving: pacServing(),
+        enabled: isPacUrl(resolved, currentUrl),
+        configured: currentUrl,
+        wanted: state.enabled === true,
+        backup: state.backup ?? null,
+      },
+      scope: pacModeOf(state),
+      domains: listHosts(resolved, state),
+      builtinDomains: resolved.domains,
+      hosts: Array.isArray(state.hosts) ? state.hosts : [],
+    }
+  }
+
+  /**
+   * The PAC body just changed: bump the revision so Chromium refetches the
+   * script, and repoint the auto-config URL when it is currently ours.
+   */
+  const touchPac = () => {
+    const state = readState()
+    const rev = Number(state.rev)
+    const next = writeState({
+      rev: Number.isFinite(rev) ? Math.trunc(rev) + 1 : 1,
+      updatedAt: new Date().toISOString(),
+    })
+    if (process.platform !== 'win32') return
+    const current = readSettings()
+    if (!isPacUrl(resolved, current.AutoConfigURL?.value)) return
+    const write = setRegValue('AutoConfigURL', pacUrlOf(resolved, next))
+    if (!write.ok) {
+      console.error('[chatgpt-panel] could not repoint the PAC URL: ' + write.error)
+      return
+    }
+    notifyWinInetLater()
+  }
+
+  /** Remember one user-chosen host in the proxy scope. */
+  const addHost = (input) => {
+    const parsed = normalizeTarget(input)
+    const host = parsed === null ? '' : parsed.hostname.toLowerCase().replace(/^www\./, '')
+    const state = readState()
+    const hosts = Array.isArray(state.hosts) ? [...state.hosts] : []
+    if (host === '') return { ok: false, error: '地址不合法，请填 example.com 这种形式' }
+    if (!hosts.includes(host)) hosts.push(host)
+    writeState({ hosts })
+    touchPac()
+    return { ok: true, host, hosts }
+  }
+
+  const removeHost = (host) => {
+    const name = String(host ?? '').trim().toLowerCase()
+    const state = readState()
+    const hosts = (Array.isArray(state.hosts) ? state.hosts : []).filter((item) => item !== name)
+    writeState({ hosts })
+    touchPac()
+    return { ok: true, hosts }
+  }
+
+  const setScope = (mode) => {
+    const next = mode === 'all' ? 'all' : 'openai'
+    if (pacModeOf(readState()) !== next) {
+      writeState({ mode: next })
+      touchPac()
+    }
+    return { ok: true, scope: next }
+  }
+
+  // The PAC endpoint must answer before the setting can point at it.
+  startPac()
+
+  // A previous run left the panel switched on: re-apply, because the registry may
+  // have been restored when the last Host exited.
+  if (readState().enabled === true && process.platform === 'win32') {
+    setTimeout(() => {
+      const current = readSettings()
+      const target = pacUrlOf(resolved, readState())
+      if (current.AutoConfigURL?.value === target) return
+      enableProxy().catch((error) => {
+        console.error('[chatgpt-panel] could not re-apply the proxy setting: ' + String(error?.message ?? error))
+      })
+    }, 1200)
+  }
+
+  // The browser half renders the card and drives the setting through this route.
+  ctx.inject(['webServer'], (webCtx) => {
+    ctx.effect(() => {
+      const dispose = webCtx.webServer.register({
+        kind: 'exact',
+        path: ROUTE,
+        async handler(req, res) {
+          const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+          const action = url.searchParams.get('action') ?? 'snapshot'
+          let payload
+          try {
+            if (action === 'enable') {
+              await enableProxy()
+              payload = await snapshot()
+            } else if (action === 'disable') {
+              disableProxy(false)
+              payload = await snapshot()
+            } else if (action === 'probe') {
+              const target = normalizeTarget(url.searchParams.get('url') ?? resolved.site)
+              if (target === null) {
+                payload = { ...(await snapshot()), ok: false, error: '地址不合法，请填 example.com 这种形式' }
+              } else {
+                const state = readState()
+                payload = {
+                  ...(await snapshot()),
+                  probe: {
+                    ...(await probeTarget(resolved, target.href)),
+                    host: target.hostname.toLowerCase(),
+                    covered: hostCovered(resolved, state, target.hostname),
+                  },
+                }
+              }
+            } else if (action === 'scope') {
+              setScope(url.searchParams.get('mode') ?? 'openai')
+              payload = await snapshot()
+            } else if (action === 'add') {
+              const added = addHost(url.searchParams.get('domain') ?? '')
+              payload = { ...(await snapshot()), added }
+            } else if (action === 'remove') {
+              const removed = removeHost(url.searchParams.get('domain') ?? '')
+              payload = { ...(await snapshot()), removed }
+            } else {
+              payload = await snapshot()
+            }
+          } catch (error) {
+            payload = { ok: false, error: String(error?.message ?? error) }
+          }
+          res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+          res.end(JSON.stringify(payload))
+        },
+      })
+      return () => dispose()
+    }, 'chatgpt-panel: status route')
+  })
+
+  ctx.effect(() => () => {
+    // Unloading the bundle must not leave a PAC URL that points at a dead port.
+    try {
+      if (readState().enabled === true && process.platform === 'win32') disableProxy(true)
+    } catch (error) {
+      console.error('[chatgpt-panel] could not restore the proxy setting: ' + String(error?.message ?? error))
+    }
+    if (server !== null) {
+      try {
+        server.close()
+      } catch {
+        /* already gone */
+      }
+      server = null
+    }
+  }, 'chatgpt-panel: pac server')
+
+  // A graceful Host exit also restores the setting; a hard kill leaves the URL in
+  // place, which only costs one failed PAC fetch before browsers fall back DIRECT.
+  process.once('exit', () => {
+    try {
+      if (readState().enabled === true && process.platform === 'win32') disableProxy(true)
+    } catch {
+      /* exiting anyway */
+    }
+  })
+}
