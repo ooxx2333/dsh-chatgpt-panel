@@ -73,7 +73,7 @@ DSH 44.7.0 的内置浏览器有两个写死的行为，插件层够不到：
 | 位置（原始 `lib/main.js`） | 原行为 | 补丁后 |
 | --- | --- | --- |
 | 约 18197–18207 行 `setWindowOpenHandler` | 一律 `{ action: 'deny' }`，仅把 URL 经 `DESKTOP_IPC.browserOpenRequested` 转发成新 tab（opener 丢失） | `postBody === void 0 && attachedLease !== void 0 && lease?.guest === guest && lease.owner === owner && !owner.isDestroyed() && this.allowedNavigation(url)` 时 `{ action: 'allow' }`；另加 `did-create-window` 守卫，popup 里的 `window.open` 仍 deny、导航仍走 `allowedNavigation` |
-| 约 18105–18113 行 `acquire()` | `partition = 'dsh-sidebar-browser-' + randomUUID()`，进程内 Map 缓存 | `partition = 'persist:dsh-sidebar-browser-' + FNV-1a(workspace)`，Cookie/登录态落盘跨重启 |
+| 约 18105–18113 行 `acquire()` | `partition = 'dsh-sidebar-browser-' + randomUUID()`，进程内 Map 缓存 | `partition = 'persist:dsh-sidebar-browser-<FNV-1a(共享身份)>'`，**全机一个固定分区**，Cookie/登录态落盘，换对话/换工作区/重启都复用 |
 
 补丁的落地方式（不重打包 209 MB 数据区）：
 
@@ -91,6 +91,25 @@ DSH 44.7.0 的内置浏览器有两个写死的行为，插件层够不到：
 
 撤销：关掉 DSH → `__restore-dsh-asar.ps1`（备份拷回 + 删 `app.asar.unpacked/lib/main.js`）。升级 DSH 会覆盖补丁，需要重打。
 
+### 为什么存储身份要统一（1.2.1）
+
+原始链路：`src/client/electron/workspace.ts` 的 `browserWorkspace()` 把「存储身份」算成
+
+```ts
+return workspace === undefined ? `session:${sessionId}` : `cwd:${workspace.path}`
+```
+
+（注释：*Use the Workspace's canonical CWD, not its record id; ungrouped Sessions remain isolated.*）→ `ElectronWebViewImpl` 把它作为 `workspaceKey` 传给 `bridge.acquire()` → 主进程 `acquire()` 再把它哈希成分区名。
+
+于是**一个工作区 = 一份 Cookie 罐**，未归组会话更是 `session:<id>` 各一份。本机两个工作区实测：
+
+| 身份字符串 | FNV-1a 分区 | 目录里的东西 |
+| --- | --- | --- |
+| `cwd:C:\Users\01993245\Documents\deepseek-harness\default-workspace` | `6370ffd5` | `IndexedDB/https_github.com_0`、`https_chatgpt.com_0`、`Network/Cookies` 69,632 B |
+| `cwd:C:\Users\01993245\Desktop\LOG` | `7b9ff3ad` | 只有 `Network/Cookies` 20,480 B，目录 09:37 才建 |
+
+在第二个工作区的对话里打开内置浏览器，就是一份空白罐 → 「换个对话窗口，登录就没了」。所以 1.2.1 直接把身份换成固定字符串（默认 `dsh-shared`，可用 `DSH_SHARED_IDENTITY` 指定），全机只留一个 `persist:` 分区；想沿用老罐的登录就传 `-SharedIdentity 'cwd:<那个工作区路径>'`（本机 = `6370ffd5`）。
+
 ## 七、已知限制（诚实清单）
 
 1. **补丁是本地魔改。** 升级 DeepSeek Harness 会覆盖，需要重跑 `__asar-patch.js`；补丁改坏了用 `__restore-dsh-asar.ps1` 复原。除这两处外未改动主进程其他逻辑。
@@ -98,7 +117,7 @@ DSH 44.7.0 的内置浏览器有两个写死的行为，插件层够不到：
 3. **`all` 模式会把所有外网交给 mihomo。** 分流靠 mihomo 的规则（`GEOIP,CN` 直连 + 代理组），节点很慢时非国内站点会一起变慢；用 `openai` 模式最稳。
 4. **检测是黑盒判定。** 只看 HTTP 状态码，不看内容（有些站点直连返回 403 也算 `ok`）；POST 站点、需要登录的页面测的是首页。
 5. **Cloudflare 可能质询。** Electron UA 与真 Chrome 有差异，偶尔会看到人机验证；过不去时点「在系统浏览器中打开」。
-6. **登录态按 workspace 持久化。** 同一 workspace 跨重启保留；换 workspace 就是另一份 Cookie。
+6. **登录态全机共用一份。** 所有对话、所有工作区的内置浏览器共用同一份 Cookie（补丁第 1 条的共享身份），所以登录只要做一次；代价是同一个 DSH 里的所有 Browser tab 共享同一个账号上下文。
 7. **仅 Windows。** 注册表、`wininet.dll`、`curl.exe --noproxy` 都是 Windows 专属。
 8. **口令/密钥不落盘。** 插件不保存任何代理凭证；7891 是 mihomo 的混合端口，安全边界由智能代理插件负责（只监听 127.0.0.1）。
 

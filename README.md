@@ -13,7 +13,7 @@
 
    Chromium 拿到 PAC 脚本后会一直用缓存，只有 URL 变化才重取；所以 PAC 地址带 `?v=<revision>`，每次切范围/改名单都会把 `AutoConfigURL` 重写成新版本号，切换立即生效。
 3. **外网检测 + 由你决定。** 输入任意地址，插件同时做两次测量（直连 `--noproxy '*'` 与经 7891），给出 `直连可达 / 只有代理可达 / 都可达 / 都不可达` 的判定，然后你可以点「只让此站走代理」「全部走智能代理」或「保持直连」。
-4. **修补 DSH 内置浏览器的两个硬限制**（改的是安装目录里的 `resources/app.asar`，见下文「关于 app.asar 补丁」）：第三方登录弹窗（`window.open`）可以打开；内置浏览器的 Cookie/登录态改为 `persist:` 分区，**跨重启保留**。
+4. **修补 DSH 内置浏览器的两个硬限制**（改的是安装目录里的 `resources/app.asar`，见下文「关于 app.asar 补丁」）：第三方登录弹窗（`window.open`）可以打开；内置浏览器的 Cookie/登录态改成**全机共用一个 `persist:` 分区**，换对话、换工作区、重启都保留。
 
 ## 目录
 
@@ -56,16 +56,18 @@ DSH 内置浏览器的两处行为写死在主进程 `resources/app.asar/lib/mai
 | 原行为 | 补丁后 |
 | --- | --- |
 | `setWindowOpenHandler` 一律 `{ action: 'deny' }`，只把 URL 转发成新 Browser tab | 通过 `allowedNavigation` 校验的 `window.open` 直接 `{ action: 'allow' }`，弹窗内再套一层同样的安全守卫 |
-| `partition = 'dsh-sidebar-browser-<randomUUID>'`，每次启动全新分区 | `partition = 'persist:dsh-sidebar-browser-<FNV-1a(workspace)>'`，同 workspace 跨重启复用 |
+| `partition = 'dsh-sidebar-browser-<randomUUID>'`，每次启动全新分区 | `partition = 'persist:dsh-sidebar-browser-<FNV-1a(共享身份)>'`，**全机一个分区**：换对话、换工作区、重启都用同一份 Cookie |
 
 补丁做法：不动 209 MB 数据区，只把 `lib/main.js` 标记为 `unpacked`，新文件写到 `resources/app.asar.unpacked/lib/main.js`，并把 asar 头整体后移 16 字节。原文件已备份为 `resources/app.asar.original.bak`。
 
 - 打补丁：`node __asar-patch.js`（工作区根目录，走 `ELECTRON_RUN_AS_NODE`）。
+- 沿用已有的 Cookie 罐：`__asar-apply.ps1 -SharedIdentity 'cwd:C:\path\to\your\workspace'`。分区名就是这段字符串的 FNV-1a 哈希（本机 `cwd:` + `...default-workspace` → `6370ffd5`），指向老罐就不用重新登录；不传则用默认身份 `dsh-shared`。
 - 撤销补丁：跑 `__restore-dsh-asar.ps1`（把备份拷回 `app.asar`，删掉 `app.asar.unpacked/lib/main.js`）。**先关掉 DSH 再跑。**
 - 升级 DeepSeek Harness 会覆盖这两处，需要重新打补丁。
 
 ## 更新记录
 
+- **1.2.1**：补丁把内置浏览器的存储身份从「按工作区派生」改成**全机固定一个**。之前身份是 `cwd:<工作区路径>`，同机两个工作区 = 两个 Cookie 罐，换到另一个工作区的对话里登录就没了（现象：「换个对话窗口，登录消失」）；未归组会话还会退化成 `session:<id>` 各一份。`__asar-apply.ps1` 新增 `-SharedIdentity` / `-ExpectHash`，可指向已有分区沿用登录。
 - **1.2.0**：PAC 地址带 `?v=<revision>`，切范围/改名单后浏览器立刻重取脚本（1.1.0 之前只改服务端文本，Chromium 用缓存，等于没切）；内置名单补上 Google / Apple 登录域（`accounts.google.com`、`gstatic.com`、`googleusercontent.com` 等），「只代理外网站点」模式下 Google 账号登录不再报 `ERR_CONNECTION_TIMED_OUT`。
 - **1.1.0**：新增「全部外网走智能代理」范围与「外网检测」；交付补丁脚本与安装说明。
 - **1.0.0**：首个版本，PAC 接管 Browser tab 的代理，`window.open` 补丁与登录态持久化。

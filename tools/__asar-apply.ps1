@@ -2,12 +2,16 @@
 #
 #   - allows window.open popups that pass the browser tab's navigation allow-list
 #     (Google / Apple / Microsoft login)
-#   - makes the browser guest partition persistent, so logins survive a restart
+#   - gives every built-in browser tab one shared persistent cookie jar, so a
+#     login survives switching Workspace, closing the tab and restarting DSH
 #
 # Usage (DeepSeek Harness must be closed):
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File __asar-apply.ps1                 # patch the install detected from the running exe path
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File __asar-apply.ps1 -InstallDir 'D:\DEEPSEEK HARNESS'
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File __asar-apply.ps1 -Force          # patch even if DSH looks like it is running
+#
+# Keep an existing cookie jar: pass -SharedIdentity 'cwd:C:\path\to\workspace'
+# (the jar is named after the FNV-1a hash of that string, e.g. cwd:... -> 6370ffd5).
 #
 # The original app.asar is kept as app.asar.original.bak next to it; undo with
 # __restore-dsh-asar.ps1.
@@ -15,6 +19,8 @@
 param(
   [string]$InstallDir = 'D:\DEEPSEEK HARNESS',
   [string]$ElectronExe,
+  [string]$SharedIdentity,
+  [string]$ExpectHash,
   [switch]$Force
 )
 
@@ -71,6 +77,8 @@ Copy-Item -LiteralPath $backup -Destination $stagedOriginal -Force
 $env:ELECTRON_RUN_AS_NODE = '1'
 $env:DSH_ASAR_WORK = $work
 $env:DSH_ASAR_ORIGINAL = $stagedOriginal
+if ($SharedIdentity) { $env:DSH_SHARED_IDENTITY = $SharedIdentity }
+if ($ExpectHash) { $env:DSH_EXPECT_HASH = $ExpectHash }
 
 $outLog = Join-Path $work 'patch.out.log'
 $errLog = Join-Path $work 'patch.err.log'
@@ -104,11 +112,17 @@ Remove-Item -LiteralPath $stagedAsar -Force
 # 4) verify what actually landed on disk
 $installedSize = (Get-Item -LiteralPath $asar).Length
 $mainText = [System.IO.File]::ReadAllText($unpacked, [System.Text.Encoding]::UTF8)
+$sharedLine = Get-Content -LiteralPath $outLog -Encoding UTF8 -ErrorAction SilentlyContinue |
+  Select-String -Pattern 'shared identity' | Select-Object -First 1
+if ($sharedLine) { Write-Host ('  ' + $sharedLine.Line) -ForegroundColor DarkGray }
 $checks = [ordered]@{
   'app.asar 大小'          = ($installedSize -eq $patchedSize)
-  'persist: 分区'          = $mainText.Contains('persist:dsh-sidebar-browser-')
+  '共用持久分区'            = $mainText.Contains('partition = "persist:dsh-sidebar-browser-')
   'window.open 放行'       = $mainText.Contains('return { action: "allow" };')
   '弹窗守卫'               = $mainText.Contains('did-create-window')
+}
+if ($ExpectHash) {
+  $checks['分区哈希'] = $mainText.Contains('persist:dsh-sidebar-browser-' + $ExpectHash + '"')
 }
 $allOk = $true
 foreach ($k in $checks.Keys) {

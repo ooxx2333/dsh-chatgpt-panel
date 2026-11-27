@@ -1,7 +1,9 @@
 // Builds a patched copy of DSH's app.asar:
 //  - lib/main.js is moved to app.asar.unpacked (so it can be edited freely)
 //  - window.open is allowed to open a real popup for permitted navigations
-//  - the browser-guest partition becomes stable + persistent
+//  - the browser guest uses one persistent cookie jar for the whole machine,
+//    so a login survives switching Workspace, reopening a tab or restarting
+//    (DSH_SHARED_IDENTITY selects which jar: the FNV-1a hash of that string)
 // Run with Electron in ELECTRON_RUN_AS_NODE mode so asar fs support is available.
 // Override paths with DSH_ASAR_ORIGINAL / DSH_ASAR_WORK when the install lives elsewhere.
 const fs = require('node:fs')
@@ -28,19 +30,33 @@ console.log('read lib/main.js bytes=' + Buffer.byteLength(original) + ' package.
 // --------------------------------------------------- patch source
 let patched = original
 
+// One cookie jar for every Workspace / every Session. DSH derives the storage
+// identity from the Workspace CWD ("cwd:<path>") or, for ungrouped Sessions,
+// from the Session id ("session:<id>"); hashing that string keeps the jars
+// apart. Here the identity is a fixed string instead, so every built-in browser
+// tab shares one persistent partition. Set DSH_SHARED_IDENTITY to the identity
+// of an existing jar (e.g. "cwd:C:\path\to\workspace") to keep its logins.
+const SHARED_IDENTITY = process.env.DSH_SHARED_IDENTITY || 'dsh-shared'
+function fnv1a(text) {
+  let hash = 2166136261
+  for (const char of text) {
+    hash ^= char.codePointAt(0)
+    hash = Math.imul(hash, 16777619) >>> 0
+  }
+  return hash >>> 0
+}
+const sharedHash = fnv1a(SHARED_IDENTITY).toString(16)
+const expectedHash = process.env.DSH_EXPECT_HASH
+if (expectedHash !== undefined && expectedHash !== sharedHash) {
+  fail('shared partition hash ' + sharedHash + ' != expected ' + expectedHash)
+}
+console.log('shared identity=' + JSON.stringify(SHARED_IDENTITY) + ' -> partition hash=' + sharedHash)
 const partitionPattern = 'partition = `dsh-sidebar-browser-${randomUUID()}`'
-const partitionReplacement = [
-  'let storageHash = 2166136261;',
-  'for (const storageChar of workspace) {',
-  'storageHash ^= storageChar.codePointAt(0);',
-  'storageHash = Math.imul(storageHash, 16777619) >>> 0;',
-  '}',
-  'partition = `persist:dsh-sidebar-browser-${storageHash.toString(16)}`',
-].join('\n\t\t\t')
+const partitionReplacement = 'partition = "persist:dsh-sidebar-browser-' + sharedHash + '"'
 const partitionHits = patched.split(partitionPattern).length - 1
 if (partitionHits !== 1) fail('partition pattern hits=' + partitionHits)
 patched = patched.replace(partitionPattern, partitionReplacement)
-console.log('patch 1 ok: stable persistent partition')
+console.log('patch 1 ok: one shared persistent partition')
 
 const openPattern = /if \(attachedLease !== void 0 && lease\?\.guest === guest[^]*?return \{ action: "deny" \};\s*\}\);/
 const openMatches = patched.match(new RegExp(openPattern.source, 'g'))
