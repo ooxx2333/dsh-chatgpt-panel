@@ -60,6 +60,8 @@ window.__ModuleLoader__.load({
       egressRuleHint: '国内站点直连，国外站点走节点；国内网站看到的仍是你的真实 IP。',
       egressGlobalHint: '所有流量（含国内站点）都从节点出去，对外只剩一个 IP；B站、网盘、银行这类可能变慢或被限，随时可切回。',
       egressOff: '读不到代理内核的出网设置，先确认「智能代理」内核在运行。',
+      egressVia: '当前经由 ',
+      egressDirectWarn: '全局模式的内核选择器指着 DIRECT —— 实际没走代理。再点一下「全部走节点」重新应用。',
       nodesLabel: '代理节点',
       nodeAuto: '自动选速',
       nodeAutoHint: '按实测延迟自动挑最快的节点。',
@@ -135,6 +137,8 @@ window.__ModuleLoader__.load({
       egressRuleHint: 'Chinese sites stay direct, foreign ones use the node; Chinese sites still see your real IP.',
       egressGlobalHint: 'Every request, Chinese sites included, leaves through the node, so only one IP is seen; Bilibili, cloud drives and banks may slow down or block. Switch back anytime.',
       egressOff: 'The proxy kernel is not answering, so the egress setting cannot be read.',
+      egressVia: 'currently via ',
+      egressDirectWarn: 'The kernel selector is on DIRECT while the mode says global, so nothing is actually proxied. Press "Everything via node" again.',
       nodesLabel: 'Proxy node',
       nodeAuto: 'Auto (fastest)',
       nodeAutoHint: 'Picks the lowest-latency node from the last delay test.',
@@ -664,8 +668,15 @@ window.__ModuleLoader__.load({
                 status.egress === undefined || status.egress.available !== true
                   ? t('egressOff')
                   : status.egress.mode === 'global'
-                    ? t('egressGlobalHint')
-                    : t('egressRuleHint'))),
+                    ? t('egressGlobalHint') +
+                      (status.egress.viaNode !== undefined && status.egress.viaNode !== ''
+                        ? '（' + t('egressVia') + status.egress.viaNode + '）'
+                        : '')
+                    : t('egressRuleHint')),
+              status.egress !== undefined && status.egress.available === true && status.egress.mode === 'global' &&
+              (status.egress.via === undefined || status.egress.via === '' || status.egress.via === 'DIRECT' || status.egress.via === 'REJECT')
+                ? h('p', { style: { margin: '6px 0 0', fontSize: 11.5, lineHeight: '17px', color: warn } }, t('egressDirectWarn'))
+                : null),
 
             h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
               h('div', { style: { fontSize: 12, color: dim, marginBottom: 8 } }, t('nodesLabel')),

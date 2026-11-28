@@ -542,17 +542,54 @@ export function apply(ctx, config) {
   }
 
   /**
+   * mihomo's `mode: global` routes through the GLOBAL selector, and that selector
+   * ships pointing at DIRECT. Flipping the mode alone therefore keeps every
+   * request on the real network path, so global mode has to drag GLOBAL onto a
+   * real proxy group too, otherwise "everything via node" silently means nothing.
+   */
+  const selectorOf = async (name) => {
+    try {
+      const all = await kernelCall('/proxies')
+      const entry = all?.proxies?.[name]
+      if (entry === undefined) return null
+      const now = typeof entry.now === 'string' ? entry.now : ''
+      const list = Array.isArray(entry.all) ? entry.all : []
+      const resolved = typeof all?.proxies?.[now]?.now === 'string' ? all.proxies[now].now : ''
+      return { now, all: list, resolved }
+    } catch {
+      return null
+    }
+  }
+
+  const pickGlobalVia = (global) => {
+    if (global === null) return undefined
+    if (global.now !== '' && global.now !== 'DIRECT' && global.now !== 'REJECT') return global.now
+    if (global.all.includes('PROXY')) return 'PROXY'
+    return global.all.find((item) => item !== 'DIRECT' && item !== 'REJECT')
+  }
+
+  /**
    * Whether the kernel splits by domain (rule: Chinese sites direct, foreign ones
    * through the node) or sends everything through the node (global).
    */
   const egressOf = async () => {
     try {
       const configs = await kernelCall('/configs')
+      const mode = configs?.mode === 'global' ? 'global' : 'rule'
+      let via
+      let viaNode
+      if (mode === 'global') {
+        const global = await selectorOf('GLOBAL')
+        via = global?.now ?? ''
+        viaNode = global?.resolved ?? ''
+      }
       return {
         available: true,
-        mode: configs?.mode === 'global' ? 'global' : 'rule',
+        mode,
         tun: configs?.tun?.enable === true,
         ipv6: configs?.ipv6 === true,
+        via,
+        viaNode,
       }
     } catch (error) {
       return { available: false, error: String(error?.message ?? error) }
@@ -566,6 +603,16 @@ export function apply(ctx, config) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ mode: next }),
     })
+    if (next === 'global') {
+      const target = pickGlobalVia(await selectorOf('GLOBAL'))
+      if (target !== undefined) {
+        await kernelCall('/proxies/GLOBAL', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: target }),
+        })
+      }
+    }
     return next
   }
 
