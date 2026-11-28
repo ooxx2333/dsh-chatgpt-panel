@@ -54,6 +54,23 @@ window.__ModuleLoader__.load({
       scopeAll: '全部网站',
       scopeOpenaiHint: '只把列出的域名交给代理，其他网站直连。',
       scopeAllHint: '所有网站都交给代理，代理自己会让国内站点直连。',
+      egressLabel: '出网范围',
+      egressRule: '按域名分流',
+      egressGlobal: '全部走节点',
+      egressRuleHint: '国内站点直连，国外站点走节点；国内网站看到的仍是你的真实 IP。',
+      egressGlobalHint: '所有流量（含国内站点）都从节点出去，对外只剩一个 IP；B站、网盘、银行这类可能变慢或被限，随时可切回。',
+      egressOff: '读不到代理内核的出网设置，先确认「智能代理」内核在运行。',
+      nodesLabel: '代理节点',
+      nodeAuto: '自动选速',
+      nodeAutoHint: '按实测延迟自动挑最快的节点。',
+      nodePinnedHint: '已固定在这个节点；走代理的请求都会用它。',
+      nodeRefresh: '刷新订阅',
+      nodeRefreshing: '正在刷新订阅…',
+      nodeSubRefreshed: '订阅已刷新，可用节点：',
+      nodePinnedDone: '已固定到该节点',
+      nodeAutoDone: '已切回自动选速',
+      nodeUntested: '未测速',
+      nodesDown: '代理内核没在运行，读不到节点列表。',
       detectTitle: '外网检测',
       detectPlaceholder: 'example.com 或完整网址',
       detect: '检测',
@@ -112,6 +129,23 @@ window.__ModuleLoader__.load({
       scopeAll: 'Every site',
       scopeOpenaiHint: 'Only the listed hosts use the proxy; everything else stays direct.',
       scopeAllHint: 'Every host goes to the proxy, which keeps Chinese sites direct on its own.',
+      egressLabel: 'Egress range',
+      egressRule: 'Split by domain',
+      egressGlobal: 'Everything via node',
+      egressRuleHint: 'Chinese sites stay direct, foreign ones use the node; Chinese sites still see your real IP.',
+      egressGlobalHint: 'Every request, Chinese sites included, leaves through the node, so only one IP is seen; Bilibili, cloud drives and banks may slow down or block. Switch back anytime.',
+      egressOff: 'The proxy kernel is not answering, so the egress setting cannot be read.',
+      nodesLabel: 'Proxy node',
+      nodeAuto: 'Auto (fastest)',
+      nodeAutoHint: 'Picks the lowest-latency node from the last delay test.',
+      nodePinnedHint: 'Pinned: every proxied request uses this node.',
+      nodeRefresh: 'Refresh subscription',
+      nodeRefreshing: 'Refreshing subscription…',
+      nodeSubRefreshed: 'Subscription refreshed, nodes available: ',
+      nodePinnedDone: 'Pinned to this node',
+      nodeAutoDone: 'Back to automatic selection',
+      nodeUntested: 'untested',
+      nodesDown: 'The proxy kernel is not running, so there is no node list.',
       detectTitle: 'Reachability check',
       detectPlaceholder: 'example.com or a full URL',
       detect: 'Check',
@@ -463,6 +497,45 @@ window.__ModuleLoader__.load({
         const switchScope = (mode) =>
           act('scope', { action: 'scope', mode }, () => (mode === 'all' ? t('scopeAll') : t('scopeOpenai')));
 
+        /** rule = split by domain (Chinese sites direct); global = every bit through the node. */
+        const switchEgress = (mode) =>
+          act('egress', { action: 'egress', mode }, () => (mode === 'global' ? t('egressGlobal') : t('egressRule')));
+
+        /** Talk to the proxy plugin's own route: it owns the kernel, we only borrow it. */
+        const proxyCall = async (params) => {
+          const next = await readJson(PROXY_STATUS + '?' + new URLSearchParams(params).toString(), 45000);
+          if (next && next.ok === false) throw new Error(String(next.error || 'proxy operation failed'));
+          return next;
+        };
+
+        const busyRun = async (label, run) => {
+          setBusy(label);
+          setError('');
+          setNotice('');
+          try {
+            await run();
+          } catch (cause) {
+            setError(String((cause && cause.message) || cause));
+          } finally {
+            setBusy('');
+          }
+        };
+
+        /** 'auto' lets the plugin race the nodes; a name pins exactly one. */
+        const pickNode = (name) =>
+          busyRun('node', async () => {
+            await proxyCall({ action: 'select', node: name });
+            await load();
+            setNotice(name === 'auto' ? t('nodeAutoDone') : t('nodePinnedDone'));
+          });
+
+        const refreshSub = () =>
+          busyRun('sub', async () => {
+            const result = await proxyCall({ action: 'refresh' });
+            await load();
+            setNotice(t('nodeSubRefreshed') + String(result.nodeCount ?? ''));
+          });
+
         const addProbedHost = async () => {
           if (!probe || !probe.host) return;
           await act('add', { action: 'add', domain: probe.host }, () => t('addedHost'));
@@ -516,6 +589,8 @@ window.__ModuleLoader__.load({
         const pacEnabled = status.pac?.enabled === true;
         const coreRunning = status.proxy?.running === true;
         const exitNode = proxyState && proxyState.current ? proxyState.current : '';
+        const proxyNodes = proxyState && Array.isArray(proxyState.nodes) ? proxyState.nodes : [];
+        const pickedNode = proxyState && proxyState.mode === 'pinned' && exitNode ? exitNode : 'auto';
         const message = pacEnabled ? (coreRunning ? '' : t('coreDown')) : t('needProxy');
         const hint = pacEnabled ? (coreRunning ? '' : t('coreDownHint')) : t('needProxyHint');
 
@@ -576,6 +651,51 @@ window.__ModuleLoader__.load({
               status.hosts !== undefined && status.hosts.length > 0
                 ? h('p', { style: { margin: '6px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
                     t('coveredHosts') + '：' + status.hosts.join('、'))
+                : null),
+
+            h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
+              h('div', { style: { fontSize: 12, color: dim, marginBottom: 8 } }, t('egressLabel')),
+              status.egress !== undefined && status.egress.available === true
+                ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+                    chip(t('egressRule'), status.egress.mode !== 'global', () => switchEgress('rule'), busy !== ''),
+                    chip(t('egressGlobal'), status.egress.mode === 'global', () => switchEgress('global'), busy !== ''))
+                : null,
+              h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
+                status.egress === undefined || status.egress.available !== true
+                  ? t('egressOff')
+                  : status.egress.mode === 'global'
+                    ? t('egressGlobalHint')
+                    : t('egressRuleHint'))),
+
+            h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
+              h('div', { style: { fontSize: 12, color: dim, marginBottom: 8 } }, t('nodesLabel')),
+              proxyNodes.length === 0
+                ? h('p', { style: { margin: 0, fontSize: 11.5, lineHeight: '17px', color: dim } }, t('nodesDown'))
+                : h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+                    h('select', {
+                      value: pickedNode,
+                      onChange: (event) => void pickNode(event.target.value),
+                      disabled: busy !== '' || !coreRunning,
+                      style: {
+                        flex: '1 1 220px',
+                        minWidth: 180,
+                        padding: '6px 10px',
+                        fontSize: 12.5,
+                        borderRadius: 8,
+                        border: '1px solid ' + line,
+                        background: raised,
+                        color: ink,
+                        outline: 'none',
+                      },
+                    },
+                      h('option', { value: 'auto' }, t('nodeAuto')),
+                      proxyNodes.map((node) =>
+                        h('option', { key: node.name, value: node.name },
+                          node.delay > 0 ? node.name + ' · ' + node.delay + 'ms' : node.name + ' · ' + t('nodeUntested')))),
+                    button(busy === 'sub' ? t('nodeRefreshing') : t('nodeRefresh'), refreshSub, { disabled: busy !== '' })),
+              proxyNodes.length > 0
+                ? h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
+                    proxyState.mode === 'pinned' ? t('nodePinnedHint') : t('nodeAutoHint'))
                 : null),
 
             h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },

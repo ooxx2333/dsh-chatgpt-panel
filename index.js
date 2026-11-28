@@ -29,6 +29,8 @@ const PAC_PATH = '/proxy.pac'
 
 const STATE_DIR = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'chatgpt-panel')
 const STATE_PATH = join(STATE_DIR, 'state.json')
+/** dsh-proxy-router's own state, read only to find mihomo's control API. */
+const ROUTER_DIR = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'proxy-router')
 
 const DEFAULTS = {
   /** Opened top-level in DSH's Browser tab. */
@@ -443,6 +445,7 @@ export function apply(ctx, config) {
       domains: listHosts(resolved, state),
       builtinDomains: resolved.domains,
       hosts: Array.isArray(state.hosts) ? state.hosts : [],
+      egress: await egressOf(),
     }
   }
 
@@ -499,6 +502,73 @@ export function apply(ctx, config) {
     return { ok: true, scope: next }
   }
 
+  /**
+   * mihomo's control endpoint, discovered from dsh-proxy-router's own files: the
+   * port from the generated config, the secret from the plugin's state. Both are
+   * re-read on every call because refreshing the subscription rewrites them.
+   */
+  const readKernel = () => {
+    let port = 9091
+    let secret = ''
+    try {
+      const yaml = readFileSync(join(ROUTER_DIR, 'config.yaml'), 'utf8')
+      const line = yaml.split(/\r?\n/).find((item) => /^\s*external-controller\s*:/.test(item))
+      const match = line === undefined ? null : /:([0-9]+)\s*$/.exec(line.trim())
+      if (match !== null && Number(match[1]) > 0) port = Number(match[1])
+    } catch {
+      /* no config yet: the kernel is not running either */
+    }
+    try {
+      const state = JSON.parse(readFileSync(join(ROUTER_DIR, 'state.json'), 'utf8'))
+      if (typeof state.apiSecret === 'string') secret = state.apiSecret
+    } catch {
+      /* no secret: the control API answers without auth only if none is configured */
+    }
+    return { port, secret }
+  }
+
+  const kernelCall = async (path, init) => {
+    const { port, secret } = readKernel()
+    const headers = { accept: 'application/json' }
+    if (secret !== '') headers.authorization = 'Bearer ' + secret
+    const response = await fetch('http://127.0.0.1:' + port + path, {
+      ...init,
+      headers: { ...headers, ...(init?.headers ?? {}) },
+      signal: AbortSignal.timeout(4000),
+    })
+    if (!response.ok) throw new Error('代理内核接口 ' + path + ' 返回 ' + response.status)
+    const text = await response.text()
+    return text === '' ? null : JSON.parse(text)
+  }
+
+  /**
+   * Whether the kernel splits by domain (rule: Chinese sites direct, foreign ones
+   * through the node) or sends everything through the node (global).
+   */
+  const egressOf = async () => {
+    try {
+      const configs = await kernelCall('/configs')
+      return {
+        available: true,
+        mode: configs?.mode === 'global' ? 'global' : 'rule',
+        tun: configs?.tun?.enable === true,
+        ipv6: configs?.ipv6 === true,
+      }
+    } catch (error) {
+      return { available: false, error: String(error?.message ?? error) }
+    }
+  }
+
+  const setEgress = async (mode) => {
+    const next = mode === 'global' ? 'global' : 'rule'
+    await kernelCall('/configs', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: next }),
+    })
+    return next
+  }
+
   // The PAC endpoint must answer before the setting can point at it.
   startPac()
 
@@ -549,6 +619,9 @@ export function apply(ctx, config) {
               }
             } else if (action === 'scope') {
               setScope(url.searchParams.get('mode') ?? 'openai')
+              payload = await snapshot()
+            } else if (action === 'egress') {
+              await setEgress(url.searchParams.get('mode') ?? 'rule')
               payload = await snapshot()
             } else if (action === 'add') {
               const added = addHost(url.searchParams.get('domain') ?? '')
