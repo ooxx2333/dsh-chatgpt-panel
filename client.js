@@ -50,10 +50,16 @@ window.__ModuleLoader__.load({
         '登录推荐邮箱 + 密码。想用 Google / Apple 账号登录，需要先打内置浏览器补丁（见安装说明）：打完第三方登录弹窗能正常打开，登录态也会跨重启保留；没打补丁时弹窗会被拦掉，登录状态也只活到本次运行结束。',
       routeHint: '代理节点由「智能代理」插件管理，可在 设置 → 插件 里换节点或刷新订阅。',
       scopeLabel: '代理范围',
-      scopeOpenai: '仅 OpenAI 站点',
+      scopeOpenai: '仅该站点',
       scopeAll: '全部网站',
-      scopeOpenaiHint: '只把列出的域名交给代理，其他网站直连。',
+      scopeOpenaiHint: '只把该站点的域名（含它需要的登录域名）交给代理，其他网站直连。',
       scopeAllHint: '所有网站都交给代理，代理自己会让国内站点直连。',
+      targetLabel: '打开站点',
+      targetHint: '侧栏这张卡点「打开」时进哪个网站；「仅该站点」的代理范围也按它来定域名。',
+      targetDone: '已切换打开站点',
+      target_chatgpt: 'ChatGPT',
+      target_grok: 'Grok',
+      target_x: 'X.com',
       egressLabel: '出网范围',
       egressRule: '按域名分流',
       egressGlobal: '全部走节点',
@@ -127,10 +133,16 @@ window.__ModuleLoader__.load({
         'Sign in with email + password. Google / Apple sign-in needs the built-in browser patch (see the install notes): with it the popup really opens and the session survives restarts; without it the popup is blocked and the session only lives as long as this DSH run.',
       routeHint: 'Nodes are managed by the Smart proxy plugin: Settings → Plugins.',
       scopeLabel: 'Proxy scope',
-      scopeOpenai: 'OpenAI sites only',
+      scopeOpenai: 'This site only',
       scopeAll: 'Every site',
-      scopeOpenaiHint: 'Only the listed hosts use the proxy; everything else stays direct.',
+      scopeOpenaiHint: 'Only this site\'s hosts (plus the sign-in hosts it needs) take the proxy; everything else stays direct.',
       scopeAllHint: 'Every host goes to the proxy, which keeps Chinese sites direct on its own.',
+      targetLabel: 'Open site',
+      targetHint: 'Which site "Open" loads in the Browser tab; the "This site only" scope follows it as well.',
+      targetDone: 'Opened site switched',
+      target_chatgpt: 'ChatGPT',
+      target_grok: 'Grok',
+      target_x: 'X.com',
       egressLabel: 'Egress range',
       egressRule: 'Split by domain',
       egressGlobal: 'Everything via node',
@@ -498,6 +510,10 @@ window.__ModuleLoader__.load({
           }
         };
 
+        /** Choose which site the sidebar entry opens. */
+        const switchTarget = (value) =>
+          act('target', { action: 'target', value }, () => t('targetDone') + ' · ' + t('target_' + value));
+
         const switchScope = (mode) =>
           act('scope', { action: 'scope', mode }, () => (mode === 'all' ? t('scopeAll') : t('scopeOpenai')));
 
@@ -644,6 +660,16 @@ window.__ModuleLoader__.load({
               : notice
                 ? h('p', { role: 'status', style: { margin: '12px 0 0', fontSize: 12.5, lineHeight: '18px', color: warn } }, notice)
                 : null,
+
+            h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
+              h('div', { style: { fontSize: 12, color: dim, marginBottom: 8 } }, t('targetLabel')),
+              Array.isArray(status.targets) && status.targets.length > 0
+                ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+                    ...status.targets.map((item) =>
+                      chip(t('target_' + item.id), (status.target || 'chatgpt') === item.id, () => switchTarget(item.id), busy !== '')))
+                : null,
+              h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
+                t('targetHint'))),
 
             h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
               h('div', { style: { fontSize: 12, color: dim, marginBottom: 8 } }, t('scopeLabel')),

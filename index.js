@@ -77,6 +77,69 @@ const DEFAULTS = {
   ],
 }
 
+/**
+ * Which site the sidebar entry opens, and — for the targeted proxy scope — which
+ * hosts that site needs. `hosts: null` means "use the configured `domains` above",
+ * so a user who edited the ChatGPT host list keeps that list. Every non-ChatGPT
+ * target carries the third-party sign-in hosts its popup needs, because on this
+ * network those popups only work through the node.
+ */
+const TARGETS = {
+  chatgpt: { label: 'ChatGPT', site: 'https://chatgpt.com/', hosts: null },
+  grok: {
+    label: 'Grok',
+    site: 'https://grok.com/',
+    hosts: [
+      'grok.com',
+      'x.ai',
+      'api.x.ai',
+      'accounts.x.ai',
+      'grok.x.ai',
+      'x.com',
+      'twitter.com',
+      't.co',
+      'twimg.com',
+      'abs.twimg.com',
+      'api.x.com',
+      'pbs.twimg.com',
+      'video.twimg.com',
+      'accounts.google.com',
+      'apis.google.com',
+      'gstatic.com',
+      'googleusercontent.com',
+    ],
+  },
+  x: {
+    label: 'X',
+    site: 'https://x.com/',
+    hosts: [
+      'x.com',
+      'twitter.com',
+      't.co',
+      'twimg.com',
+      'abs.twimg.com',
+      'api.x.com',
+      'pbs.twimg.com',
+      'video.twimg.com',
+      'accounts.google.com',
+      'apis.google.com',
+      'gstatic.com',
+      'googleusercontent.com',
+    ],
+  },
+}
+
+const targetIdOf = (state) =>
+  typeof state?.target === 'string' && Object.prototype.hasOwnProperty.call(TARGETS, state.target)
+    ? state.target
+    : 'chatgpt'
+
+/** The URL the sidebar entry should open for the current target. */
+const siteOf = (config, state) => {
+  const info = TARGETS[targetIdOf(state)]
+  return typeof info?.site === 'string' && info.site !== '' ? info.site : config.site
+}
+
 /** PowerShell that pokes WinINET so non-Chromium apps re-read the settings. */
 const NOTIFY_SCRIPT = [
   'Add-Type -Namespace DshProxy -Name WinInet -MemberDefinition',
@@ -179,12 +242,14 @@ function pacModeOf(state) {
   return state.mode === 'all' ? 'all' : 'openai'
 }
 
-/** Built-in OpenAI hosts plus whatever the user added from the panel. */
+/** The current target's hosts, plus whatever the user added from the panel. */
 function listHosts(config, state) {
+  const info = TARGETS[targetIdOf(state)]
+  const base = Array.isArray(info?.hosts) ? info.hosts : config.domains
   const extra = Array.isArray(state.hosts) ? state.hosts : []
   const seen = new Set()
   const out = []
-  for (const candidate of [...config.domains, ...extra]) {
+  for (const candidate of [...base, ...extra]) {
     const name = String(candidate ?? '').trim().toLowerCase()
     if (name === '' || seen.has(name)) continue
     seen.add(name)
@@ -426,7 +491,9 @@ export function apply(ctx, config) {
     return {
       ok: true,
       platform: process.platform,
-      site: resolved.site,
+      site: siteOf(resolved, state),
+      target: targetIdOf(state),
+      targets: Object.entries(TARGETS).map(([id, info]) => ({ id, label: info.label, site: info.site })),
       proxy: {
         host: resolved.proxyHost,
         port: resolved.proxyPort,
@@ -443,7 +510,7 @@ export function apply(ctx, config) {
       },
       scope: pacModeOf(state),
       domains: listHosts(resolved, state),
-      builtinDomains: resolved.domains,
+      builtinDomains: TARGETS[targetIdOf(state)].hosts ?? resolved.domains,
       hosts: Array.isArray(state.hosts) ? state.hosts : [],
       egress: await egressOf(),
     }
@@ -500,6 +567,20 @@ export function apply(ctx, config) {
       touchPac()
     }
     return { ok: true, scope: next }
+  }
+
+  /** Choose which site the sidebar entry opens; also swaps the targeted host list. */
+  const setTarget = (value) => {
+    const id = String(value ?? '').trim().toLowerCase()
+    if (!Object.prototype.hasOwnProperty.call(TARGETS, id)) {
+      return { ok: false, error: '不认识的站点：' + String(value ?? '') }
+    }
+    if (targetIdOf(readState()) !== id) {
+      writeState({ target: id, updatedAt: new Date().toISOString() })
+      // The PAC body lists that target's hosts, so Chromium must refetch it.
+      touchPac()
+    }
+    return { ok: true, target: id }
   }
 
   /**
@@ -650,7 +731,7 @@ export function apply(ctx, config) {
               disableProxy(false)
               payload = await snapshot()
             } else if (action === 'probe') {
-              const target = normalizeTarget(url.searchParams.get('url') ?? resolved.site)
+              const target = normalizeTarget(url.searchParams.get('url') ?? siteOf(resolved, readState()))
               if (target === null) {
                 payload = { ...(await snapshot()), ok: false, error: '地址不合法，请填 example.com 这种形式' }
               } else {
@@ -667,6 +748,9 @@ export function apply(ctx, config) {
             } else if (action === 'scope') {
               setScope(url.searchParams.get('mode') ?? 'openai')
               payload = await snapshot()
+            } else if (action === 'target') {
+              const applied = setTarget(url.searchParams.get('value') ?? 'chatgpt')
+              payload = applied.ok === false ? { ...(await snapshot()), ok: false, error: applied.error } : await snapshot()
             } else if (action === 'egress') {
               await setEgress(url.searchParams.get('mode') ?? 'rule')
               payload = await snapshot()
