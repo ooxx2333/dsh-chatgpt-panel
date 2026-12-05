@@ -127,6 +127,29 @@ const TARGETS = {
       'googleusercontent.com',
     ],
   },
+  /**
+   * Gemini rides on the same Google account the panel's other sites already use:
+   * the built-in browser keeps one persistent partition, so an existing
+   * accounts.google.com session signs gemini.google.com in without a second
+   * password. Only the Gemini app hosts and Google's static/sign-in hosts are
+   * routed through the proxy; the rest of google.com stays direct.
+   */
+  gemini: {
+    label: 'Gemini',
+    site: 'https://gemini.google.com/',
+    hosts: [
+      'gemini.google.com',
+      'aistudio.google.com',
+      'bard.google.com',
+      'www.google.com',
+      'googleapis.com',
+      'accounts.google.com',
+      'accounts.youtube.com',
+      'apis.google.com',
+      'gstatic.com',
+      'googleusercontent.com',
+    ],
+  },
 }
 
 const targetIdOf = (state) =>
