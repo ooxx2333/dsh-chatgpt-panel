@@ -31,6 +31,17 @@ window.__ModuleLoader__.load({
     const WAIT_MS = 90_000
     const CHATGPT_HOST = 'chatgpt.com'
     let started = false
+    // Re-installing the bundle creates a *second* instance of this module in the
+    // same renderer; the old one keeps polling and would race for commands. Every
+    // instance claims the global token and older instances stop their lane.
+    const TOKEN = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+    function isActive() {
+      try {
+        return window.__chatgptBridgeActive === TOKEN
+      } catch {
+        return true
+      }
+    }
 
     // ---------- pure helpers (no DOM, no fetch) ----------
 
@@ -192,11 +203,16 @@ window.__ModuleLoader__.load({
         return match ? match[1] : ''
       }
 
+      function ensureBlank() {
+        if (lines.length > 0 && lines[lines.length - 1] !== '') lines.push('')
+      }
+
       function walk(element) {
         const tag = (element.tagName ?? '').toUpperCase()
         if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'BUTTON' || tag === 'SVG') return
         const isCodeBlock = element.getAttribute?.('data-code-block') !== null && element.getAttribute?.('data-code-block') !== undefined
         if (isCodeBlock || tag === 'PRE') {
+          ensureBlank()
           const block = codeBlocks && codeBlocks[codeIndex++]
           const lang = block && block.lang ? block.lang : codeLanguage(element)
           const raw = block ? block.text : (element.querySelector('code') ?? element).textContent ?? ''
@@ -208,6 +224,7 @@ window.__ModuleLoader__.load({
           return
         }
         if (tag === 'TABLE') {
+          ensureBlank()
           const rows = Array.from(element.querySelectorAll('tr'))
           rows.forEach((row, index) => {
             const cells = Array.from(row.querySelectorAll('th,td')).map((cell) =>
@@ -220,6 +237,7 @@ window.__ModuleLoader__.load({
           return
         }
         if (/^H[1-6]$/.test(tag)) {
+          ensureBlank()
           lines.push('#'.repeat(Number(tag[1])) + ' ' + inlineOf(element).replace(/\s+/g, ' ').trim())
           lines.push('')
           return
@@ -302,6 +320,89 @@ window.__ModuleLoader__.load({
       return lines.join('\n')
     }
 
+    // ---------- V5 pure helpers ----------
+
+    // Conversation id straight from the URL. Both plain chats (/c/<uuid>) and
+    // custom-GPT chats (/g/<gpt>/c/<uuid>) carry one; a GPT landing page
+    // (/g/<gpt>) carries none.
+    function conversationIdFromUrl(url) {
+      let parsed
+      try {
+        parsed = new URL(url)
+      } catch {
+        return null
+      }
+      if (parsed.hostname.toLowerCase() !== CHATGPT_HOST) return null
+      const plain = /^\/c\/([0-9a-zA-Z-]{8,})$/.exec(parsed.pathname)
+      if (plain) return plain[1]
+      const custom = /^\/g\/[^/]+\/c\/([0-9a-zA-Z-]{8,})$/.exec(parsed.pathname)
+      if (custom) return custom[1]
+      return null
+    }
+
+    // Associate one request with exactly one assistant reply.
+    //
+    // Input nodes carry: id (data-chatgpt-selection-message-id), final,
+    // streaming, index (document order among assistant containers), and
+    // turnIndex (index of the enclosing [data-turn-key]). A reply belongs to the
+    // request only when it is (a) absent from the baseline (history must never
+    // be reused) and (b) in the same turn as the user message this request just
+    // sent. If nothing qualifies we say so; if more than one qualifies we refuse
+    // instead of guessing.
+    function pickReplyForRequest({ assistants, baselineIds, userTurnIndex, userIndex }) {
+      const known = new Set(baselineIds ?? [])
+      const fresh = (assistants ?? []).filter((node) => node && node.id && !known.has(node.id))
+      let pool = fresh
+      if (userTurnIndex !== null && userTurnIndex !== undefined) {
+        const sameTurn = fresh.filter((node) => node.turnIndex === userTurnIndex)
+        if (sameTurn.length > 0) pool = sameTurn
+        else if (userIndex !== null && userIndex !== undefined) pool = fresh.filter((node) => node.index > userIndex)
+      } else if (userIndex !== null && userIndex !== undefined) {
+        pool = fresh.filter((node) => node.index > userIndex)
+      }
+      if (pool.length === 0) return { status: 'none' }
+      if (pool.length > 1) return { status: 'ambiguous', ids: pool.map((node) => node.id) }
+      return { status: 'ok', node: pool[0] }
+    }
+
+    // Completion is only `completed` when the page itself marks the answer
+    // final. Text going quiet is *not* proof: it yields `stabilized-uncertain`
+    // and the caller must not treat it as completed.
+    function completionOf({ node, previousLength, stablePolls, stopPresent }) {
+      if (!node) return { status: 'no-reply' }
+      if (node.final === true) return { status: 'completed', basis: 'data-final-response' }
+      if (stopPresent === true) return { status: 'generating', basis: 'stop-button-present' }
+      if (node.streaming === true) return { status: 'generating', basis: 'data-is-streaming' }
+      if (node.textLength > 0 && node.textLength === previousLength && stablePolls >= 3) {
+        return { status: 'stabilized-uncertain', basis: 'text-stable-' + stablePolls + '-polls' }
+      }
+      return { status: 'generating', basis: 'no-final-marker' }
+    }
+
+    function dedupeOf(seen, requestId, assistantMessageId) {
+      if (!assistantMessageId) return { status: 'no-id' }
+      const previous = seen && typeof seen.get === 'function' ? seen.get(assistantMessageId) : undefined
+      if (previous === undefined) return { status: 'new' }
+      if (previous === requestId) return { status: 'same-request' }
+      return { status: 'duplicate-of-other-request', previous }
+    }
+
+    // Line-level check that nothing the page shows is missing from the Markdown.
+    function compareOf(markdown, innerText) {
+      const compact = (value) => String(value ?? '').replace(/\s+/g, '')
+      const markdownCompact = compact(plainFromMarkdown(markdown))
+      const visibleLines = String(innerText ?? '')
+        .split('\n')
+        .map((line) => line.trim().replace(/^\d+[.)]\s*/, '').replace(/^[•·]\s*/, ''))
+        .filter((line) => line.length >= 2)
+      const missing = visibleLines.filter((line) => !markdownCompact.includes(compact(line)))
+      return {
+        visibleLines: visibleLines.length,
+        missingLines: missing.length,
+        missingSample: missing.slice(0, 5),
+      }
+    }
+
     const core = {
       hostOf,
       pathKey,
@@ -312,6 +413,11 @@ window.__ModuleLoader__.load({
       markdownOf,
       normalizeForCompare,
       plainFromMarkdown,
+      compareOf,
+      conversationIdFromUrl,
+      pickReplyForRequest,
+      completionOf,
+      dedupeOf,
     }
 
     // ---------- browser side ----------
@@ -564,13 +670,6 @@ window.__ModuleLoader__.load({
         }
 
         const markdown = core.markdownOf(parseHtml(extracted.html), extracted.codeBlocks)
-        const compact = (value) => String(value ?? '').replace(/\s+/g, '')
-        const markdownCompact = compact(core.plainFromMarkdown(markdown))
-        const visibleLines = extracted.innerText
-          .split('\n')
-          .map((line) => line.trim().replace(/^\d+[.)]\s*/, '').replace(/^[•·]\s*/, ''))
-          .filter((line) => line.length >= 8)
-        const missing = visibleLines.filter((line) => !markdownCompact.includes(compact(line)))
         await send({
           phase: 'V4',
           ok: markdown.length > 0,
@@ -581,15 +680,552 @@ window.__ModuleLoader__.load({
           textLength: extracted.innerText.length,
           markdownLength: markdown.length,
           codeBlockCount: extracted.codeBlocks.length,
-          compare: {
-            visibleLines: visibleLines.length,
-            missingLines: missing.length,
-            missingSample: missing.slice(0, 5),
-          },
+          compare: core.compareOf(markdown, extracted.innerText),
           markdown: markdown.slice(0, 20000),
           innerTextHead: extracted.innerText.slice(0, 1200),
         })
       }
+    }
+
+    // ---------- V5: controlled send + reply attribution ----------
+    //
+    // Everything below only runs when the Host route hands over a command that
+    // names one conversationId. No command -> no page mutation.
+
+    const V5_NEXT = '/plugins/dsh-chatgpt-bridge-probe/v5/next'
+    // Must equal package.json version: the Host only hands commands to a client
+    // whose ?build= matches, which keeps a stale re-installed instance from
+    // consuming the queue. test/core.test.mjs asserts the two stay in sync.
+    // Must equal package.json version: the Host only serves commands to a
+    // client whose build matches the Host module it loaded (ESM cache keeps the
+    // first-loaded Host in memory until the app restarts).
+    const BUILD = '0.4.2'
+    const V5_RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
+    const V5_POLL_MS = 1500
+    const v5Seen = new Map()
+    let v5Busy = false
+    let v5Timer = null
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+    // `fn` is stringified and executed inside the guest; it must be
+    // self-contained (no closures over this bundle). A guest whose webContents
+    // is detached or wedged never settles executeJavaScript, so every call is
+    // bounded here: a timeout becomes a normal rejection the caller reports.
+    // The rejection names the guest host, the call stage (fn.name) and the
+    // elapsed time, and never carries cookies, tokens or the full conversation
+    // URL.
+    const GUEST_TIMEOUT_MS = 8000
+    function callInGuest(element, fn, args, timeoutMs = GUEST_TIMEOUT_MS) {
+      const code = '(' + fn.toString() + ')(' + JSON.stringify(args ?? null) + ')'
+      const stage = fn.name || 'anonymous'
+      const startedAt = Date.now()
+      let host = 'unknown'
+      try {
+        const url = typeof element.getURL === 'function' ? element.getURL() : ''
+        host = url ? new URL(url).hostname : 'unknown'
+      } catch {
+        host = 'unknown'
+      }
+      let timer = null
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const elapsedMs = Date.now() - startedAt
+          const error = new Error(
+            'GUEST_CALL_TIMEOUT host=' + host + ' stage=' + stage + ' elapsedMs=' + elapsedMs + ' timeoutMs=' + timeoutMs,
+          )
+          error.type = 'GUEST_CALL_TIMEOUT'
+          error.host = host
+          error.stage = stage
+          error.elapsedMs = elapsedMs
+          error.timeoutMs = timeoutMs
+          reject(error)
+        }, timeoutMs)
+      })
+      return Promise.race([element.executeJavaScript(code), timeout]).finally(() => clearTimeout(timer))
+    }
+
+    function guestPing() {
+      return 1 + 1
+    }
+
+    function guestSnapshot() {
+      const textOf = (node) => (node && (node.innerText || node.textContent || '')) || ''
+      const turnNodes = Array.from(document.querySelectorAll('[data-turn-key]'))
+      const turnIndexOf = (node) => {
+        const turn = node.closest && node.closest('[data-turn-key]')
+        return turn ? turnNodes.indexOf(turn) : null
+      }
+      const users = Array.from(document.querySelectorAll('[data-user-message-bubble]')).map((node, index) => ({
+        index,
+        turnIndex: turnIndexOf(node),
+        text: textOf(node).slice(0, 500),
+        textLength: textOf(node).length,
+        attrs: Array.from(node.attributes || []).map((attr) => [attr.name, String(attr.value || '').slice(0, 120)]),
+      }))
+      const assistants = Array.from(document.querySelectorAll('[data-chatgpt-assistant-response]')).map((node, index) => {
+        const idNode = node.querySelector('[data-chatgpt-selection-message-id]')
+        const body = node.querySelector('[data-markdown-text-style="assistant-message"]') || node
+        return {
+          index,
+          turnIndex: turnIndexOf(node),
+          id: idNode ? idNode.getAttribute('data-chatgpt-selection-message-id') : null,
+          final: node.hasAttribute('data-final-response'),
+          streaming: node.getAttribute('data-is-streaming') === 'true',
+          textLength: textOf(body).length,
+          textTail: textOf(body).slice(-240),
+        }
+      })
+      const composer = document.querySelector('div.ProseMirror[contenteditable="true"], div[contenteditable="true"][role="textbox"], #prompt-textarea, textarea[data-id], textarea')
+      const conv = document.querySelector('[data-chatgpt-selection-conversation-id]')
+      return {
+        url: location.href,
+        title: document.title,
+        visibility: document.visibilityState,
+        readyState: document.readyState,
+        conversationId: conv ? conv.getAttribute('data-chatgpt-selection-conversation-id') : null,
+        composerPresent: Boolean(composer),
+        composerTextLength: composer ? (textOf(composer).length || (composer.value || '').length) : 0,
+        sendButtonCount: document.querySelectorAll('[data-testid="send-button"]').length,
+        stopPresent: document.querySelectorAll('[data-testid="stop-button"], button[aria-label*="Stop"], button[aria-label*="停止"]').length > 0,
+        userCount: users.length,
+        assistantCount: assistants.length,
+        users,
+        assistants,
+      }
+    }
+
+    function guestSend(args) {
+      try {
+        const text = String(args.text || '')
+        const composer = document.querySelector('div.ProseMirror[contenteditable="true"], div[contenteditable="true"][role="textbox"], #prompt-textarea, textarea[data-id], textarea')
+        if (!composer) return { ok: false, reason: 'composer-missing' }
+        composer.focus()
+        if (composer.tagName === 'TEXTAREA' || composer.tagName === 'INPUT') {
+          const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(composer), 'value')
+          if (descriptor && descriptor.set) descriptor.set.call(composer, text)
+          else composer.value = text
+          composer.dispatchEvent(new Event('input', { bubbles: true }))
+        } else {
+          // Clear whatever the user may have half-typed, then insert at once.
+          const range = document.createRange()
+          range.selectNodeContents(composer)
+          const selection = window.getSelection()
+          selection.removeAllRanges()
+          selection.addRange(range)
+          document.execCommand('delete')
+          const insertRange = document.createRange()
+          insertRange.selectNodeContents(composer)
+          selection.removeAllRanges()
+          selection.addRange(insertRange)
+          document.execCommand('insertText', false, text)
+        }
+        const composerText = (composer.innerText || composer.value || '')
+        return {
+          ok: true,
+          composerTextLength: composerText.length,
+          composerTextHead: composerText.slice(0, 80),
+          sendButtonCount: document.querySelectorAll('[data-testid="send-button"]').length,
+        }
+      } catch (error) {
+        return { ok: false, reason: 'exception', error: String((error && (error.stack || error.message)) || error) }
+      }
+    }
+
+    // The composer's send button is rendered by React a tick after the text
+    // lands, so insertion and submission are two separate guest calls.
+    function guestSubmit() {
+      try {
+        const composer = document.querySelector('div.ProseMirror[contenteditable="true"], div[contenteditable="true"][role="textbox"], #prompt-textarea, textarea[data-id], textarea')
+        const button = document.querySelector('[data-testid="send-button"]')
+        if (button && button.disabled !== true) {
+          button.click()
+          return { clicked: true, method: 'button' }
+        }
+        if (composer) {
+          composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }))
+          return { clicked: true, method: 'enter', buttonPresent: Boolean(button) }
+        }
+        return { clicked: false, method: 'none', buttonPresent: Boolean(button) }
+      } catch (error) {
+        return { clicked: false, method: 'exception', error: String((error && (error.stack || error.message)) || error) }
+      }
+    }
+
+    function guestExtractById(args) {
+      try {
+        const id = String(args.id || '')
+        const idNode = Array.from(document.querySelectorAll('[data-chatgpt-selection-message-id]'))
+          .find((node) => node.getAttribute('data-chatgpt-selection-message-id') === id)
+        if (!idNode) return { error: 'message-id-not-found' }
+        const node = idNode.closest('[data-chatgpt-assistant-response]')
+        if (!node) return { error: 'assistant-container-not-found' }
+        const body = node.querySelector('[data-markdown-text-style="assistant-message"]') || node
+        const turn = node.closest('[data-turn-key]')
+        const userNode = turn ? turn.querySelector('[data-user-message-bubble]') : null
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+        let userMessageId = null
+        if (userNode) {
+          for (const attr of Array.from(userNode.attributes || [])) {
+            const value = String(attr.value || '').trim()
+            if (uuid.test(value)) {
+              userMessageId = value
+              break
+            }
+          }
+        }
+        const codeNodes = body.querySelectorAll('[data-code-block]').length > 0
+          ? Array.from(body.querySelectorAll('[data-code-block]'))
+          : Array.from(body.querySelectorAll('pre'))
+        const codeBlocks = codeNodes.map((pre) => {
+          const langNode = pre.querySelector('[data-language]')
+          const codeEl = pre.querySelector('pre code') || pre.querySelector('pre') || pre.querySelector('code')
+          const declared = (langNode && langNode.getAttribute('data-language')) ||
+            pre.getAttribute('data-language') ||
+            (codeEl && /language-([\w+#-]+)/.exec(codeEl.className || '')?.[1]) ||
+            ''
+          const text = ((codeEl || pre).innerText || '')
+          const headerLine = ((pre.innerText || '').split('\n')[0] || '').trim()
+          const firstCodeLine = (text.split('\n')[0] || '').trim()
+          const labelLike = /^[A-Za-z][A-Za-z0-9+#.\s-]{0,19}$/.test(headerLine) && headerLine !== firstCodeLine
+          return { lang: declared || (labelLike ? headerLine.toLowerCase() : ''), text }
+        })
+        return {
+          id,
+          turnKey: turn ? turn.getAttribute('data-turn-key') : null,
+          userMessageId,
+          final: node.hasAttribute('data-final-response'),
+          streaming: node.getAttribute('data-is-streaming') === 'true',
+          url: location.href,
+          innerText: body.innerText || '',
+          html: body.innerHTML || '',
+          codeBlocks,
+        }
+      } catch (error) {
+        return { error: String((error && (error.stack || error.message)) || error) }
+      }
+    }
+
+    async function collectTabs() {
+      const nodes = Array.from(document.querySelectorAll('webview'))
+      const tabs = []
+      for (const element of nodes) {
+        let url = ''
+        try {
+          url = typeof element.getURL === 'function' ? (element.getURL() || '') : (element.src || '')
+        } catch {
+          url = ''
+        }
+        const rect = typeof element.getBoundingClientRect === 'function' ? element.getBoundingClientRect() : null
+        const hidden = !rect || rect.width === 0 || rect.height === 0
+        tabs.push({
+          element,
+          url,
+          host: hostOf(url),
+          conversationId: conversationIdFromUrl(url),
+          hidden,
+          connected: element.isConnected !== false,
+        })
+      }
+      return tabs
+    }
+
+    async function v5Report(command, payload) {
+      return send({ phase: 'V5', build: BUILD, commandId: command.id, conversationId: command.conversationId, ...payload })
+    }
+
+    async function v5PostResult(command, payload) {
+      try {
+        const response = await fetch(V5_RESULT, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ commandId: command.id, requestId: command.id, ...payload }),
+        })
+        return response.status
+      } catch (error) {
+        return 'post-failed: ' + String(error?.message ?? error)
+      }
+    }
+
+    async function runSnapshot(command) {
+      const tabs = await collectTabs()
+      const rows = []
+      for (const tab of tabs) {
+        let ping = null
+        let error = null
+        let host = null
+        try {
+          ping = await callInGuest(tab.element, guestPing)
+        } catch (caught) {
+          error = String(caught?.message ?? caught)
+        }
+        if (ping === 2) {
+          try {
+            const snapshot = await callInGuest(tab.element, guestSnapshot)
+            host = {
+              url: snapshot.url,
+              conversationId: snapshot.conversationId,
+              composerPresent: snapshot.composerPresent,
+              stopPresent: snapshot.stopPresent,
+              userCount: snapshot.userCount,
+              assistantCount: snapshot.assistantCount,
+              lastUsers: snapshot.users.slice(-2),
+              lastAssistants: snapshot.assistants.slice(-2),
+            }
+          } catch (caught) {
+            host = { error: String(caught?.message ?? caught) }
+          }
+        }
+        rows.push({
+          url: tab.url,
+          conversationId: tab.conversationId,
+          hidden: tab.hidden,
+          connected: tab.connected,
+          ping,
+          error,
+          host,
+        })
+      }
+      await v5Report(command, {
+        step: 'snapshot',
+        doneAt: new Date().toISOString(),
+        tabs: rows,
+        hiddenPingOk: rows.filter((row) => row.hidden && row.ping === 2).length,
+      })
+    }
+
+    async function runV5(command) {
+      const t0 = Date.now()
+      const report = (payload) => v5Report(command, payload)
+      try {
+        if (command.kind === 'snapshot') {
+          await runSnapshot(command)
+          return
+        }
+        await report({ step: 'start', textHead: String(command.text).slice(0, 60), timeoutMs: command.timeoutMs })
+
+        const tabs = await collectTabs()
+        const wanted = String(command.conversationId || '')
+        const candidates = tabs.filter((tab) => tab.conversationId === wanted)
+        if (candidates.length === 0) {
+          await report({ step: 'error', error: 'TARGET_NOT_FOUND', wanted, knownTabs: tabs.map((tab) => ({ url: tab.url, conversationId: tab.conversationId })) })
+          return
+        }
+        if (candidates.length > 1) {
+          await report({ step: 'error', error: 'AMBIGUOUS_TAB', urls: candidates.map((tab) => tab.url) })
+          return
+        }
+        const target = candidates[0]
+        await report({ step: 'target', url: target.url, hidden: target.hidden })
+
+        const baseline = await callInGuest(target.element, guestSnapshot)
+        const baselineIds = baseline.assistants.map((node) => node.id).filter(Boolean)
+        await report({
+          step: 'baseline',
+          url: baseline.url,
+          conversationId: baseline.conversationId,
+          composerPresent: baseline.composerPresent,
+          stopPresent: baseline.stopPresent,
+          userCount: baseline.userCount,
+          assistantCount: baseline.assistantCount,
+          assistantIds: baselineIds,
+          baselineAssistants: baseline.assistants.slice(-3),
+        })
+        if (baseline.conversationId && baseline.conversationId !== wanted) {
+          await report({ step: 'error', error: 'CONVERSATION_MISMATCH', wanted, pageConversationId: baseline.conversationId })
+          return
+        }
+
+        const sentAt = new Date().toISOString()
+        const insertResult = await callInGuest(target.element, guestSend, { text: command.text })
+        await report({ step: 'inserted', insertedAt: sentAt, insertResult })
+        if (!insertResult || insertResult.ok !== true || insertResult.composerTextLength !== command.text.length) {
+          await report({ step: 'error', error: 'SEND_FAILED', stage: 'insert', insertResult })
+          return
+        }
+        await sleep(700)
+        const submitResult = await callInGuest(target.element, guestSubmit)
+        await report({ step: 'submitted', submittedAt: new Date().toISOString(), submitResult })
+        if (!submitResult || submitResult.clicked !== true) {
+          await report({ step: 'error', error: 'SEND_FAILED', stage: 'submit', submitResult })
+          return
+        }
+        await sleep(900)
+        const afterSubmit = await callInGuest(target.element, guestSnapshot)
+        if (afterSubmit.users.length <= baseline.userCount && afterSubmit.composerTextLength > 0) {
+          await report({
+            step: 'error',
+            error: 'SEND_FAILED',
+            stage: 'not-accepted',
+            composerTextLength: afterSubmit.composerTextLength,
+            composerTextHead: (afterSubmit.composerTextLength ? 'non-empty' : ''),
+            userCount: afterSubmit.users.length,
+            submitResult,
+          })
+          return
+        }
+
+        let userIndex = null
+        let userTurnIndex = null
+        let candidateId = null
+        let previousLength = -1
+        let stablePolls = 0
+        let sawGenerating = false
+        const polls = []
+        const deadline = Date.now() + (command.timeoutMs || 180_000)
+        let outcome = null
+
+        while (Date.now() < deadline) {
+          await sleep(700)
+          let snapshot
+          try {
+            snapshot = await callInGuest(target.element, guestSnapshot)
+          } catch (error) {
+            await report({ step: 'error', error: 'POLL_FAILED', detail: String(error?.message ?? error) })
+            return
+          }
+          const elapsed = Date.now() - t0
+
+          if (userIndex === null && snapshot.users.length > baseline.userCount) {
+            const fresh = snapshot.users.slice(baseline.userCount)
+            const needle = normalizeForCompare(command.text).slice(0, 40)
+            const match = fresh.find((user) => {
+              const candidate = normalizeForCompare(user.text).slice(0, 40)
+              return candidate.length > 0 && (needle.includes(candidate) || candidate.includes(needle.slice(0, 20)))
+            })
+            if (match) {
+              userIndex = match.index
+              userTurnIndex = match.turnIndex
+              await report({ step: 'user-message', elapsed, userIndex, userTurnIndex, textLength: match.textLength, attrs: match.attrs })
+            }
+          }
+          if (userIndex === null) {
+            if (elapsed > 25_000) {
+              outcome = { status: 'error', error: 'USER_MESSAGE_NOT_FOUND', composerTextLength: snapshot.composerTextLength }
+              break
+            }
+            polls.push({ at: elapsed, waiting: 'user-message', composerTextLength: snapshot.composerTextLength })
+            continue
+          }
+
+          const pick = pickReplyForRequest({
+            assistants: snapshot.assistants,
+            baselineIds,
+            userTurnIndex,
+            userIndex,
+          })
+          if (pick.status === 'ambiguous') {
+            outcome = { status: 'error', error: 'AMBIGUOUS_REPLY', ids: pick.ids }
+            break
+          }
+          if (pick.status === 'ok') {
+            candidateId = pick.node.id
+            const verdict = completionOf({ node: pick.node, previousLength, stablePolls, stopPresent: snapshot.stopPresent })
+            if (verdict.status === 'generating') sawGenerating = true
+            if (pick.node.textLength !== previousLength) stablePolls = 0
+            else stablePolls += 1
+            previousLength = pick.node.textLength
+            polls.push({
+              at: elapsed,
+              candidateId,
+              textLength: pick.node.textLength,
+              final: pick.node.final,
+              streaming: pick.node.streaming,
+              stopPresent: snapshot.stopPresent,
+              verdict: verdict.status,
+              basis: verdict.basis,
+            })
+            if (verdict.status === 'completed') {
+              outcome = { status: 'completed', basis: verdict.basis, verdict }
+              break
+            }
+            if (verdict.status === 'stabilized-uncertain' && elapsed > 30_000) {
+              outcome = { status: 'completion-uncertain', basis: verdict.basis, verdict }
+              break
+            }
+          } else {
+            stablePolls = 0
+            polls.push({ at: elapsed, userIndex, waiting: 'assistant-reply', assistantCount: snapshot.assistantCount })
+          }
+        }
+
+        if (!outcome) outcome = { status: 'timeout' }
+        if (outcome.status !== 'completed') {
+          await report({
+            step: outcome.status === 'timeout' ? 'timeout' : 'error',
+            error: outcome.error ?? outcome.status,
+            basis: outcome.basis ?? null,
+            userIndex,
+            userTurnIndex,
+            candidateId,
+            sawGenerating,
+            polls: polls.slice(-10),
+            doneAt: new Date().toISOString(),
+          })
+          return
+        }
+
+        const extraction = await callInGuest(target.element, guestExtractById, { id: candidateId })
+        if (!extraction || extraction.error) {
+          await report({ step: 'error', error: 'EXTRACT_FAILED', detail: extraction?.error ?? 'empty' })
+          return
+        }
+        const markdown = core.markdownOf(parseHtml(extraction.html), extraction.codeBlocks)
+        const duplicate = dedupeOf(v5Seen, command.id, extraction.id)
+        if (duplicate.status === 'new') v5Seen.set(extraction.id, command.id)
+
+        const payload = {
+          step: 'done',
+          ok: true,
+          requestId: command.id,
+          conversationId: command.conversationId,
+          url: extraction.url || target.url,
+          userMessageId: extraction.userMessageId,
+          assistantMessageId: extraction.id,
+          turnKey: extraction.turnKey,
+          completionBasis: outcome.basis,
+          sawGenerating,
+          textLength: extraction.innerText.length,
+          markdownLength: markdown.length,
+          codeBlockCount: extraction.codeBlocks.length,
+          markdown: markdown.slice(0, 20000),
+          textHead: extraction.innerText.slice(0, 300),
+          readAt: new Date().toISOString(),
+          durationMs: Date.now() - t0,
+          duplicate: duplicate.status,
+          polls: polls.slice(-10),
+        }
+        await v5PostResult(command, payload)
+        await report(payload)
+      } catch (error) {
+        await report({ step: 'error', error: 'EXCEPTION', detail: String(error?.stack ?? error) })
+      }
+    }
+
+    async function v5Tick() {
+      if (v5Busy || !isActive()) return
+      v5Busy = true
+      try {
+        const response = await fetch(V5_NEXT + '?build=' + BUILD, { headers: { 'cache-control': 'no-store' } })
+        const data = await response.json()
+        if (data && data.command) await runV5(data.command)
+      } catch {
+        // Lane is best-effort: a closed Host route only pauses the probe.
+      } finally {
+        v5Busy = false
+      }
+    }
+
+    function startV5() {
+      if (v5Timer) return
+      v5Timer = setInterval(() => {
+        if (!isActive()) {
+          clearInterval(v5Timer)
+          v5Timer = null
+          return
+        }
+        v5Tick().catch(() => {})
+      }, V5_POLL_MS)
     }
 
     function parseHtml(html) {
@@ -599,13 +1235,27 @@ window.__ModuleLoader__.load({
     }
 
     function apply() {
+      try {
+        window.__chatgptBridgeActive = TOKEN
+      } catch {
+        // A denied global only means the lane cannot be rotated; keep going.
+      }
       setTimeout(() => {
         run().catch((error) => {
           send({ phase: 'error', error: String(error?.stack ?? error) })
         })
       }, 2000)
+      setTimeout(() => {
+        startV5()
+      }, 3000)
     }
 
-    return { inject: [], apply, __probe: run, __core: core }
+    return {
+      inject: [],
+      apply,
+      __probe: run,
+      __core: core,
+      __v5: { runV5, v5Tick, startV5, callInGuest, guestPing, guestSnapshot, guestSend, guestSubmit, guestExtractById, collectTabs },
+    }
   },
 })

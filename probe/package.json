@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-chatgpt-bridge-probe",
-  "version": "0.3.0",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
-  "description": "Read-only probe for the ChatGPT Bridge: V1 locate the sidebar <webview>, V2 executeJavaScript, V3 page state (URL/title/conversation/ready/login/CF/generating), V4 last completed assistant reply as Markdown, R tab resolver matrix. Registers one local report route; changes nothing in the page.",
+  "description": "Probe for the ChatGPT Bridge. V1-V4/R are read-only (locate webview, executeJavaScript, page state, last completed reply as Markdown, tab resolver). V5 adds a controlled command queue: send one message into one explicitly named conversation, attribute the reply by turn, detect completion by data-final-response, and read it back.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js"
