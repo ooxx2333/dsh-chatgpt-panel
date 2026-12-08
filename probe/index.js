@@ -21,6 +21,7 @@ const RUN = '/plugins/dsh-chatgpt-bridge-probe/v5/run'
 const NEXT = '/plugins/dsh-chatgpt-bridge-probe/v5/next'
 const RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
 const STATE = '/plugins/dsh-chatgpt-bridge-probe/v5/state'
+const RELEASE = '/plugins/dsh-chatgpt-bridge-probe/v5/release-channel'
 
 export const name = 'chatgpt-bridge-probe'
 
@@ -29,7 +30,9 @@ export const name = 'chatgpt-bridge-probe'
 // served commands, so a stale (pre-version) instance can never consume them.
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 
-const queue = createQueue({ leaseMs: 180_000 })
+// V5.1.1: the queue is persisted, so a Host restart can recover unfinished
+// commands as outcome_unknown instead of forgetting them (or reviving them).
+const queue = createQueue({ leaseMs: 180_000, storePath: join(DIR, 'v51-queue.json') })
 const results = []
 const seenReplies = new Map()
 let claimed = 0
@@ -144,7 +147,7 @@ function nextHandler() {
       clientId: String(params.get('clientId') ?? 'unknown'),
       epoch: Number(params.get('epoch')) || null,
     })
-    if (!claim.ok) return sendJson(res, 200, { ok: true, command: null, claimed, code: claim.code })
+    if (!claim.ok) return sendJson(res, 200, { ok: true, command: null, claimed, code: claim.code, reason: claim.reason ?? null, commandId: claim.commandId ?? null })
     claimed += 1
     append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'claimed', commandId: claim.command.id, clientId: claim.command.claimedBy })
     sendJson(res, 200, { ok: true, command: claim.command, claimed })
@@ -175,11 +178,19 @@ function resultHandler() {
       append('v5-results.ndjson', entry)
 
       // Outcome reports converge the queue; a late one cannot overwrite a
-      // terminal state (finish refuses it) and is simply recorded.
-      const status = body.status ?? (body.step === 'done' ? 'completed' : undefined)
+      // terminal state (finish refuses it) and is simply recorded. Every report
+      // must name the executor (clientId + epoch) that claimed the command.
+      const status = body.status ?? (body.step === 'done' ? 'completed' : body.step === 'timeout' ? 'timeout' : undefined)
       let outcome = null
       if (status) {
-        outcome = queue.finish(String(body.commandId ?? body.requestId ?? ''), { status, payload: entry })
+        outcome = queue.finish({
+          commandId: String(body.commandId ?? body.requestId ?? ''),
+          clientId: String(body.clientId ?? ''),
+          epoch: Number(body.epoch ?? 0),
+          status,
+          failureMode: body.failureMode ?? null,
+          payload: entry,
+        })
         if (!outcome.ok) append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'late-result', code: outcome.code, commandId: body.commandId ?? body.requestId ?? null })
       }
       sendJson(res, 200, { ok: true, duplicate, queue: outcome ? { ok: outcome.ok, code: outcome.code ?? null } : null })
@@ -201,13 +212,33 @@ function stateHandler() {
   }
 }
 
+function releaseChannelHandler() {
+  return async (req, res) => {
+    try {
+      const raw = await readBody(req)
+      const body = JSON.parse(raw || '{}')
+      const out = queue.releaseChannel({ reason: body.reason })
+      append('v5-commands.ndjson', {
+        at: new Date().toISOString(),
+        event: out.ok ? 'channel-released' : 'channel-release-refused',
+        reason: body.reason ?? null,
+        code: out.code ?? null,
+      })
+      sendJson(res, out.ok ? 200 : 409, out)
+    } catch (error) {
+      sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+    }
+  }
+}
+
 export function apply(ctx) {
   // A claim whose lease lapsed becomes outcome_unknown: never reclaimed,
-  // never retried, so a slow client cannot have its command run twice.
+  // never retried, so a slow client cannot have its command run twice. The
+  // send lane stays locked until someone releases it with an audited reason.
   ctx.effect(() => {
     const timer = setInterval(() => {
-      for (const command of queue.sweep()) {
-        append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'lease-expired', commandId: command.id })
+      for (const id of queue.sweep().expired) {
+        append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'lease-expired', commandId: id })
       }
     }, 15_000)
     return () => clearInterval(timer)
@@ -221,6 +252,7 @@ export function apply(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: NEXT, handler: nextHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: RESULT, handler: resultHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: STATE, handler: stateHandler() }),
+        webCtx.webServer.register({ kind: 'exact', path: RELEASE, handler: releaseChannelHandler() }),
       ]
       return () => {
         for (const dispose of disposes) dispose()

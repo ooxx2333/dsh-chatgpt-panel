@@ -774,7 +774,7 @@ window.__ModuleLoader__.load({
     // first-loaded Host in memory until the app restarts).
     // Every build tag is explicit: the host refuses V5 commands from a stale
     // client module (old instances keep polling after a reinstall).
-    const BUILD = '0.5.0'
+    const BUILD = '0.5.1'
     const V5_RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
     const V5_POLL_MS = 1500
     const v5Seen = new Map()
@@ -1014,7 +1014,14 @@ window.__ModuleLoader__.load({
         const response = await fetch(V5_RESULT, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ commandId: command.id, requestId: command.id, ...payload }),
+          body: JSON.stringify({
+            commandId: command.id,
+            requestId: command.id,
+            // V5.1.1: outbound reports are fenced to the claiming executor.
+            clientId: command.claimedBy?.clientId ?? null,
+            epoch: command.claimedBy?.epoch ?? null,
+            ...payload,
+          }),
         })
         return response.status
       } catch (error) {
@@ -1148,6 +1155,8 @@ window.__ModuleLoader__.load({
           current: { domConversationId: current.conversationId, pageUrl: current.url, webviewUrl: target.url },
         })
         if (!gate.ok) {
+          // Nothing was inserted: a definite failure, the lane stays usable.
+          await v5PostResult(command, { status: 'failed', failureMode: 'definite', stage: 'pre-insert', error: gate.status, reason: gate.reason ?? null })
           await report({
             step: 'error',
             error: gate.status,
@@ -1159,6 +1168,7 @@ window.__ModuleLoader__.load({
           return
         }
         if (current.composerTextLength > 0) {
+          await v5PostResult(command, { status: 'failed', failureMode: 'definite', stage: 'pre-insert', error: 'COMPOSER_NOT_EMPTY' })
           await report({ step: 'error', error: 'COMPOSER_NOT_EMPTY', stage: 'pre-insert', length: current.composerTextLength })
           return
         }
@@ -1169,12 +1179,17 @@ window.__ModuleLoader__.load({
           insertResult = await callInGuest(target.element, guestSend, { text: command.text })
         } catch (error) {
           const timedOut = error?.type === 'GUEST_CALL_TIMEOUT'
+          // The insert call never reported back. Inserting without sending is
+          // harmless, but a wedged guest may still be typing: unknown.
+          const outcome = sendTimeoutOutcome()
+          await v5PostResult(command, { status: outcome.status, stage: 'insert', resend: outcome.resend, detail: String(error?.message ?? error) })
           await report({ step: 'error', error: timedOut ? 'INSERT_TIMEOUT' : 'INSERT_FAILED', stage: 'insert', detail: String(error?.message ?? error) })
           return
         }
         if (stale()) return
         await report({ step: 'inserted', insertedAt: sentAt, insertResult })
         if (!insertResult || insertResult.ok !== true) {
+          await v5PostResult(command, { status: 'failed', failureMode: 'definite', stage: 'insert', error: 'SEND_FAILED', reason: insertResult?.reason ?? null })
           await report({ step: 'error', error: 'SEND_FAILED', stage: 'insert', insertResult })
           return
         }
@@ -1203,12 +1218,18 @@ window.__ModuleLoader__.load({
         if (stale()) return
         await report({ step: 'submitted', submittedAt: new Date().toISOString(), submitResult })
         if (!submitResult || submitResult.clicked !== true) {
+          // The submit action itself did not happen: nothing was sent.
+          await v5PostResult(command, { status: 'failed', failureMode: 'definite', stage: 'submit', error: 'SEND_FAILED' })
           await report({ step: 'error', error: 'SEND_FAILED', stage: 'submit', submitResult })
           return
         }
         await sleep(900)
         const afterSubmit = await callInGuest(target.element, guestSnapshot)
         if (afterSubmit.users.length <= baseline.userCount && afterSubmit.composerTextLength > 0) {
+          // Submit ran but the page shows no new turn: the message may still
+          // have been accepted behind a slow render. Treat as unknown.
+          const outcome = sendTimeoutOutcome()
+          await v5PostResult(command, { status: outcome.status, stage: 'not-accepted', resend: outcome.resend })
           await report({
             step: 'error',
             error: 'SEND_FAILED',
@@ -1352,7 +1373,8 @@ window.__ModuleLoader__.load({
         const extraction = await callInGuest(target.element, guestExtractById, { id: candidateId })
         if (stale()) return
         if (!extraction || extraction.error) {
-          await v5PostResult(command, { status: 'failed', error: 'EXTRACT_FAILED' })
+          // The message was sent; only reading the answer failed. The lane is free.
+      await v5PostResult(command, { status: 'failed', failureMode: 'definite', error: 'EXTRACT_FAILED' })
           await report({ step: 'error', error: 'EXTRACT_FAILED', detail: extraction?.error ?? 'empty' })
           return
         }
