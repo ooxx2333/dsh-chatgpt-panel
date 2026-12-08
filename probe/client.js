@@ -491,6 +491,8 @@ window.__ModuleLoader__.load({
       pickReplyForRequest,
       completionOf,
       dedupeOf,
+      clearsIdentity,
+      finishAccepted,
     }
 
     // ---------- browser side ----------
@@ -793,6 +795,10 @@ window.__ModuleLoader__.load({
     // is frozen: the run never rewrites it, so a stale continuation cannot report
     // against a newer command.
     const CLIENT_ID = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+    // A hung Host must not wedge the client forever; 15 s is far above the
+    // local-route latency and only bounds the identity calls. Tests override it
+    // through window.__webcodeIdentityTimeoutMs so the timeout path is real.
+    const IDENTITY_TIMEOUT_MS = Number(globalThis.__webcodeIdentityTimeoutMs) || 15_000
     let execSeq = 0
     let identity = null
 
@@ -814,15 +820,37 @@ window.__ModuleLoader__.load({
     }
 
     function clearIdentity(commandId) {
-      if (!identity || identity.commandId === commandId) identity = null
+      // Only the identity that was actually retired is dropped; a late response
+      // for an old command must not clear the claim a newer run adopted.
+      if (identity && identity.commandId === String(commandId)) identity = null
+    }
+
+    function clearsIdentity(forIdentity, commandId) {
+      if (!forIdentity) return false
+      if (commandId === undefined || commandId === null) return false
+      return forIdentity.commandId === String(commandId)
+    }
+
+    // V5.1.3: a result is "accepted" only when the Host explicitly says the
+    // queue took the terminal state. HTTP 200 alone, or the outer `ok:true`,
+    // is not enough: the Host answers a refused finish with 409 and
+    // `accepted:false`, and an old Host's 200/ok:true carries `queue.ok:false`.
+    function finishAccepted(out) {
+      if (!out || out.status !== 200) return false
+      const body = out.body
+      if (!body || body.ok !== true || body.accepted !== true) return false
+      return Boolean(body.queue && body.queue.ok === true)
     }
 
     async function identityPost(path, payload) {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null
+      const timer = controller ? setTimeout(() => controller.abort(), IDENTITY_TIMEOUT_MS) : null
       try {
         const response = await fetch(path, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(payload),
+          ...(controller ? { signal: controller.signal } : {}),
         })
         let body = null
         try {
@@ -832,7 +860,13 @@ window.__ModuleLoader__.load({
         }
         return { status: response.status, body }
       } catch (error) {
-        return { status: 0, body: { ok: false, code: 'TRANSPORT_ERROR', detail: String(error?.message ?? error) } }
+        const aborted = controller && controller.signal.aborted
+        return {
+          status: 0,
+          body: { ok: false, code: aborted ? 'TIMEOUT' : 'TRANSPORT_ERROR', accepted: false, queue: null, detail: String(error?.message ?? error) },
+        }
+      } finally {
+        if (timer) clearTimeout(timer)
       }
     }
 
@@ -874,11 +908,13 @@ window.__ModuleLoader__.load({
         epoch: mine.epoch,
         ...payload,
       })
-      // A terminal payload retires the claim; a duplicate of the same terminal
-      // state does too. Refusals keep the identity so nothing is silently dropped.
+      // A terminal payload retires the claim only when the queue confirmed it;
+      // a duplicate of the same terminal state also counts. Refusals, transport
+      // errors and malformed responses keep the identity so nothing is silently
+      // dropped and the next attempt is still attributable to this executor.
       const terminal = payload && (payload.status === 'completed' || payload.status === 'failed' || payload.status === 'timeout' || payload.status === 'outcome_unknown')
-      if (terminal && out.body && (out.body.ok || out.body.code === 'ALREADY_TERMINAL')) clearIdentity(mine.commandId)
-      return out
+      if (terminal && finishAccepted(out) && clearsIdentity(mine, mine.commandId)) clearIdentity(mine.commandId)
+      return { status: out.status, body: out.body, accepted: terminal ? finishAccepted(out) : false }
     }
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -1112,9 +1148,9 @@ window.__ModuleLoader__.load({
     async function v5PostResult(command, payload) {
       // V5.1.2: the outbound report carries the frozen claim identity, never a
       // value re-read from the page or from a re-claimed command.
+      // V5.1.3: postFinish owns the identity decision (acceptance only); this
+      // wrapper must not re-clear on a looser condition.
       const out = await postFinish(payload)
-      const terminal = payload && (payload.status === 'completed' || payload.status === 'failed' || payload.status === 'timeout' || payload.status === 'outcome_unknown')
-      if (terminal && out && out.body && (out.body.ok || out.body.code === 'ALREADY_TERMINAL')) clearIdentity(command?.id)
       return out ? out.status : 0
     }
 

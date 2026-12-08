@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createQueue } from './queue.js'
 import { createEndpoints } from './v5-endpoints.js'
+import { createResultHandler } from './v5-http.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
@@ -181,45 +182,14 @@ function bodyHandler(dispatch) {
 }
 
 function resultHandler() {
-  return async (req, res) => {
-    try {
-      const raw = await readBody(req)
-      const body = JSON.parse(raw || '{}')
-      const entry = { receivedAt: new Date().toISOString(), ...body }
-      const assistantId = String(body.assistantMessageId ?? '')
-      const requestId = String(body.requestId ?? body.commandId ?? '')
-      let duplicate = 'none'
-      if (assistantId) {
-        const previous = seenReplies.get(assistantId)
-        if (previous === undefined) {
-          seenReplies.set(assistantId, requestId)
-          duplicate = 'new'
-        } else {
-          duplicate = previous === requestId ? 'same-request' : 'duplicate-of-other-request'
-          entry.previousRequestId = previous
-        }
-      }
-      entry.duplicate = duplicate
-      results.push(entry)
-      append('v5-results.ndjson', entry)
-
-      // Outcome reports converge the queue; finish() validates the executor
-      // identity before anything else, so a late report from an older epoch (or
-      // another client) can neither complete nor replay a terminal command.
-      const status = body.status ?? (body.step === 'done' ? 'completed' : body.step === 'timeout' ? 'timeout' : undefined)
-      let outcome = null
-      if (status) {
-        const out = endpoints.finish({ ...body, commandId: body.commandId ?? body.requestId ?? '', status, payload: entry })
-        outcome = out.body
-        if (!outcome?.ok) {
-          append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'late-result', code: outcome?.code ?? null, commandId: body.commandId ?? body.requestId ?? null })
-        }
-      }
-      sendJson(res, 200, { ok: true, duplicate, queue: outcome ? { ok: outcome.ok, code: outcome.code ?? null } : null })
-    } catch (error) {
-      sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
-    }
-  }
+  // The route semantics live in v5-http.js so the HTTP-level tests drive the
+  // exact function that serves production traffic.
+  return createResultHandler({
+    endpoints: { finish: (input) => endpoints.finish(input) },
+    append,
+    results,
+    seenReplies,
+  })
 }
 
 function stateHandler() {

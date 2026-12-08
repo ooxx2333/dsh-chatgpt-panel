@@ -21,6 +21,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const clientSource = readFileSync(join(here, '..', 'client.js'), 'utf8')
 const { createQueue } = await import('../queue.js')
 const { createEndpoints } = await import('../v5-endpoints.js')
+const { createResultHandler } = await import('../v5-http.js')
 
 const BUILD = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).version
 const TOKEN = 'v512-test-token-0123456789abcdef'
@@ -29,8 +30,17 @@ const CONV = '6b182e40-3f88-83ec-bd17-ebba2ff9f25b'
 function harness({ releaseToken = TOKEN, env = {} } = {}) {
   const queue = createQueue({ leaseMs: 60_000 })
   const endpoints = createEndpoints({ queue, version: BUILD, env, config: releaseToken ? { releaseToken, operator: 'ci-operator' } : {} })
+  // The result route is the production handler (probe/v5-http.js), the same one
+  // index.js serves; only the queue-side call is wired in here.
+  const resultHandler = createResultHandler({
+    endpoints: { finish: (input) => endpoints.finish(input) },
+    append: () => {},
+    results: [],
+    seenReplies: new Map(),
+  })
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
+    if (url.pathname.endsWith('/v5/result')) return resultHandler(req, res)
     const chunks = []
     req.on('data', (chunk) => chunks.push(chunk))
     req.on('end', () => {
@@ -50,7 +60,6 @@ function harness({ releaseToken = TOKEN, env = {} } = {}) {
       }
       if (url.pathname.endsWith('/v5/start')) return send(endpoints.start(body))
       if (url.pathname.endsWith('/v5/renew')) return send(endpoints.renew(body))
-      if (url.pathname.endsWith('/v5/result')) return send(endpoints.finish(body))
       if (url.pathname.endsWith('/v5/release-channel')) return send(endpoints.release({ authorization: req.headers.authorization ?? null, body }))
       res.writeHead(404).end()
     })
