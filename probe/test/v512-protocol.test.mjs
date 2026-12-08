@@ -195,6 +195,25 @@ test('B10 integration: finish before claim is refused', async () => {
   assert.equal(h.endpoints.finish({ commandId: 'c1', clientId: 'client-a', epoch: 'e1', status: 'completed' }).body.code, 'NOT_CLAIMED')
 })
 
+test('B11 integration: a claim that never sends can still converge to a terminal state', async () => {
+  // Snapshot commands never touch the page, but they hold the claim while they
+  // run: if they did not finish, the lease would expire and lock the channel.
+  const h = harness()
+  await new Promise((resolve) => h.server.listen(0, '127.0.0.1', resolve))
+  try {
+    submitted(h.queue)
+    const v5 = clientAgainst(h.server).__v5
+    const claim = await v5.claimNext()
+    assert.equal(claim.command.id, 'c1')
+    const done = await v5.postFinish({ status: 'completed', payload: { step: 'snapshot' } })
+    assert.equal(done.body.ok, true)
+    assert.equal(h.queue.state().commands[0].status, 'completed')
+    assert.equal(h.queue.state().channel.locked, false)
+  } finally {
+    h.server.close()
+  }
+})
+
 // ---------- C. finish(): identity before terminal idempotency ----------
 
 function completed() {

@@ -1174,10 +1174,6 @@ window.__ModuleLoader__.load({
       const stale = () => !epochAllows({ startedEpoch: myEpoch, currentEpoch: window.__chatgptBridgeEpoch })
       const report = (payload) => v5Report(command, payload)
       try {
-        if (command.kind === 'snapshot') {
-          await runSnapshot(command)
-          return
-        }
         // V5.1.2: the run cannot proceed unless the Host still recognises this
         // exact (commandId, clientId, epoch). Rejected before touching the page,
         // so a stale claimant never types into a conversation.
@@ -1187,6 +1183,14 @@ window.__ModuleLoader__.load({
           return
         }
         if (stale()) return
+        if (command.kind === 'snapshot') {
+          // Every claim must converge to a terminal state: a snapshot that only
+          // reported would stay claimed and lock the channel when its lease
+          // expired.
+          await runSnapshot(command)
+          await v5PostResult(command, { status: 'completed', payload: { step: 'snapshot' } })
+          return
+        }
         await report({ step: 'start', textHead: String(command.text).slice(0, 60), timeoutMs: command.timeoutMs })
 
         const tabs = await collectTabs()
