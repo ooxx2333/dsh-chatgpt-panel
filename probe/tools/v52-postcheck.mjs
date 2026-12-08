@@ -103,13 +103,28 @@ record('4', 'hostLoaded is true', status.json?.hostLoaded === true ? 'PASS' : 'F
 // 5. Client build equals the Host version. The client reports its BUILD through
 //    the V52 page-state report; a stale client would report an older build.
 let clientBuild = null
+let clientTabs = null
+let clientReportAt = null
 try {
-  const report = JSON.parse(readFileSync(join(PROBE_DIR, 'result.json'), 'utf8'))
-  if (report?.payload?.phase === 'V52') clientBuild = report.payload.build ?? null
+  const lines = readFileSync(join(PROBE_DIR, 'events.ndjson'), 'utf8').trim().split(/\r?\n/)
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    let entry = null
+    try {
+      entry = JSON.parse(lines[index])
+    } catch {
+      continue
+    }
+    if (entry?.payload?.phase === 'V52') {
+      clientBuild = entry.payload.build ?? null
+      clientTabs = Array.isArray(entry.payload.tabs) ? entry.payload.tabs.length : null
+      clientReportAt = entry.receivedAt ?? entry.payload.at ?? null
+      break
+    }
+  }
 } catch {
   clientBuild = null
 }
-record('5', 'client build equals Host version', clientBuild && status.json?.version ? (clientBuild === status.json.version ? 'PASS' : 'FAIL') : 'SKIP', { clientBuild, hostVersion: status.json?.version ?? null, note: clientBuild ? null : 'no V52 report yet (client may not have posted); not a failure by itself' })
+record('5', 'client build equals Host version', clientBuild && status.json?.version ? (clientBuild === status.json.version ? 'PASS' : 'FAIL') : 'SKIP', { clientBuild, hostVersion: status.json?.version ?? null, clientTabs, clientReportAt, note: clientBuild ? null : 'no V52 report yet (client may not have posted); not a failure by itself' })
 
 // 6. Queue and channel lock unchanged since the preflight snapshot.
 const state = await get(BASE, '/plugins/dsh-chatgpt-bridge-probe/v5/state')
