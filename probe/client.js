@@ -776,7 +776,7 @@ window.__ModuleLoader__.load({
     // first-loaded Host in memory until the app restarts).
     // Every build tag is explicit: the host refuses V5 commands from a stale
     // client module (old instances keep polling after a reinstall).
-    const BUILD = '0.6.0'
+    const BUILD = '0.6.1'
     const V5_RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
     const V5_START = '/plugins/dsh-chatgpt-bridge-probe/v5/start'
     const V5_RENEW = '/plugins/dsh-chatgpt-bridge-probe/v5/renew'
@@ -901,12 +901,15 @@ window.__ModuleLoader__.load({
     async function postFinish(payload) {
       if (!identity) return { status: 0, body: { ok: false, code: 'NO_IDENTITY' } }
       const mine = identity
+      // V5.1.4: the executor identity comes last so a caller-supplied payload can
+      // never overwrite commandId/clientId/epoch and post a result under someone
+      // else's claim (the Host trusts the body's identity fields).
       const out = await identityPost(V5_RESULT, {
+        ...payload,
         commandId: mine.commandId,
         requestId: mine.commandId,
         clientId: mine.clientId,
         epoch: mine.epoch,
-        ...payload,
       })
       // A terminal payload retires the claim only when the queue confirmed it;
       // a duplicate of the same terminal state also counts. Refusals, transport
