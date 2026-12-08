@@ -772,7 +772,9 @@ window.__ModuleLoader__.load({
     // Must equal package.json version: the Host only serves commands to a
     // client whose build matches the Host module it loaded (ESM cache keeps the
     // first-loaded Host in memory until the app restarts).
-    const BUILD = '0.4.2'
+    // Every build tag is explicit: the host refuses V5 commands from a stale
+    // client module (old instances keep polling after a reinstall).
+    const BUILD = '0.5.0'
     const V5_RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
     const V5_POLL_MS = 1500
     const v5Seen = new Map()

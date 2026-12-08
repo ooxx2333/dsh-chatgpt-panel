@@ -70,6 +70,7 @@ DSH 内置浏览器的两处行为写死在主进程 `resources/app.asar/lib/mai
 
 ## 更新记录
 
+- **probe 0.5.0（V5.1）**：发送安全与请求归属加固——身份三处一致才发送、草稿非空拒绝发送（`COMPOSER_NOT_EMPTY`）、用户消息全量精确匹配（前缀相同不认领、重复即 `AMBIGUOUS`）、assistant 回复严格绑定本次 turnKey（无同轮回复不再跨轮次兜底）、客户端 epoch 隔离与发送超时 `SEND_OUTCOME_UNKNOWN`（不自动重发）、Host 队列具备租约与不可逆终态。75 条单测/模拟故障测试通过；真实手操交叉、断网与真实发送未在本阶段验证。
 - **1.2.1**：补丁把内置浏览器的存储身份从「按工作区派生」改成**全机固定一个**。之前身份是 `cwd:<工作区路径>`，同机两个工作区 = 两个 Cookie 罐，换到另一个工作区的对话里登录就没了（现象：「换个对话窗口，登录消失」）；未归组会话还会退化成 `session:<id>` 各一份。`__asar-apply.ps1` 新增 `-SharedIdentity` / `-ExpectHash`，可指向已有分区沿用登录。
 - **1.2.0**：PAC 地址带 `?v=<revision>`，切范围/改名单后浏览器立刻重取脚本（1.1.0 之前只改服务端文本，Chromium 用缓存，等于没切）；内置名单补上 Google / Apple 登录域（`accounts.google.com`、`gstatic.com`、`googleusercontent.com` 等），「只代理外网站点」模式下 Google 账号登录不再报 `ERR_CONNECTION_TIMED_OUT`。
 - **1.1.0**：新增「全部外网走智能代理」范围与「外网检测」；交付补丁脚本与安装说明。
