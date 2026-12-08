@@ -1,0 +1,3 @@
+- insert:
+    - id: chatgpt-bridge-probe
+      name: '@local/dsh-chatgpt-bridge-probe'
