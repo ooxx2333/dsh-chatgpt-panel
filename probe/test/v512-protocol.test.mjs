@@ -33,7 +33,10 @@ function harness({ releaseToken = TOKEN, env = {} } = {}) {
   // The result route is the production handler (probe/v5-http.js), the same one
   // index.js serves; only the queue-side call is wired in here.
   const resultHandler = createResultHandler({
-    endpoints: { finish: (input) => endpoints.finish(input) },
+    endpoints: {
+      finish: (input) => endpoints.finish(input),
+      authorizeResult: (input) => endpoints.authorizeResult(input),
+    },
     append: () => {},
     results: [],
     seenReplies: new Map(),

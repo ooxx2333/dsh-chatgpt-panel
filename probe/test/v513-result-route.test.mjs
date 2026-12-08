@@ -37,7 +37,10 @@ async function harness({ leaseMs = 60_000 } = {}) {
   const queue = createQueue({ leaseMs })
   const endpoints = createEndpoints({ queue, version: BUILD, env: {}, config: {} })
   const resultHandler = createResultHandler({
-    endpoints: { finish: (input) => endpoints.finish(input) },
+    endpoints: {
+      finish: (input) => endpoints.finish(input),
+      authorizeResult: (input) => endpoints.authorizeResult(input),
+    },
     append: () => {},
     results: [],
     seenReplies: new Map(),
@@ -322,11 +325,16 @@ test('A9 route: response structure is stable across accept and refuse', async ()
   }
 })
 
-test('A10 route: a non-terminal report is recorded but not accepted', async () => {
+test('A10 route: an authorized non-terminal report is recorded but not accepted', async () => {
   const h = await harness()
   try {
+    // V5.2-B: non-terminal reports now pass the same executor gate as terminal
+    // ones, so the fixture claims the command first.
+    h.queue.submit({ id: 'c1', conversationId: CONV, text: 'hi' })
+    claimFor(h)
+    h.endpoints.start({ commandId: 'c1', clientId: CLIENT, epoch: EPOCH })
     const out = await postJson(h.base, '/plugins/dsh-chatgpt-bridge-probe/v5/result', {
-      phase: 'V4', requestId: 'r1', assistantMessageId: 'a1', markdown: 'x',
+      commandId: 'c1', clientId: CLIENT, epoch: EPOCH, phase: 'V4', requestId: 'r1', assistantMessageId: 'a1', markdown: 'x',
     })
     assert.equal(out.status, 200)
     assert.equal(out.body.ok, true)

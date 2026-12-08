@@ -76,5 +76,19 @@ export function createEndpoints({ queue, version, env = {}, config = {} } = {}) 
     return { ok: true, queue: queue.state(), release: { enabled: tokenInfo.configured, code: tokenInfo.code, operator } }
   }
 
-  return { tokenInfo, operator, next, start, renew, finish, release, state }
+  // V5.2-B: read-only executor gate for the result route. It runs before the
+  // route touches seenReplies / results / v5-results.ndjson, so a refused
+  // caller cannot pollute dedupe state or persist a payload.
+  function authorizeResult(body = {}) {
+    const out = queue.authorizeExecutor({
+      commandId: body.commandId ?? body.requestId ?? '',
+      clientId: body.clientId,
+      epoch: body.epoch,
+    })
+    return out.ok
+      ? { ok: true, status: 200, body: { ok: true, commandId: out.commandId, commandStatus: out.status } }
+      : { ok: false, status: 409, body: { ok: false, code: out.code } }
+  }
+
+  return { tokenInfo, operator, next, start, renew, finish, authorizeResult, release, state }
 }

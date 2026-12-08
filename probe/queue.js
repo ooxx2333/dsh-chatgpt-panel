@@ -259,5 +259,23 @@ export function createQueue({ now = Date.now, leaseMs = 120_000, storePath = nul
     return clone({ commands: state.commands, channel: state.channel, audit: state.audit })
   }
 
-  return { submit, claim, start, renew, finish, markSendUnknown, sweep, releaseChannel, state: stateView, save }
+  // V5.2-B: the single read-only executor gate shared by every result path.
+  // It answers "is this caller still the executor of this command?" without
+  // mutating anything, so callers can refuse before touching results, dedupe
+  // state or the ndjson log. Terminal commands still pass the identity check:
+  // finish() owns the idempotency rule, and re-opening a terminal command is
+  // never decided here.
+  function authorizeExecutor({ commandId, clientId, epoch } = {}) {
+    const command = commandId ? state.commands.find((entry) => entry.id === commandId) : null
+    if (!command) return { ok: false, code: 'UNKNOWN_COMMAND' }
+    if (!command.claimedBy) return { ok: false, code: 'NOT_CLAIMED' }
+    const checked = identityOf({ clientId, epoch })
+    if (!checked.ok) return { ok: false, code: checked.code }
+    if (command.claimedBy.clientId !== checked.identity.clientId) return { ok: false, code: 'STALE_EXECUTOR' }
+    if (command.claimedBy.epoch !== checked.identity.epoch) return { ok: false, code: 'EPOCH_MISMATCH' }
+    if (!TERMINAL.has(command.status) && now() > command.leaseExpiresAt) return { ok: false, code: 'LEASE_EXPIRED' }
+    return { ok: true, commandId: command.id, status: command.status }
+  }
+
+  return { submit, claim, start, renew, finish, authorizeExecutor, markSendUnknown, sweep, releaseChannel, state: stateView, save }
 }

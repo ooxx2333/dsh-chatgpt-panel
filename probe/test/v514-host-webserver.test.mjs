@@ -1,4 +1,4 @@
-﻿// V5.1.4: Host compatibility 鈥?the *real* DSH WebServer route dispatcher.
+// V5.1.4: Host compatibility 鈥?the *real* DSH WebServer route dispatcher.
 //
 // DSH Desktop serves plugin routes through `@deepseek-ai/dsh-host-webserver`'s
 // WebServer service (`packages/host/webserver/src/index.ts`, shipped inside the
@@ -81,7 +81,10 @@ async function hostHarness() {
   const seenReplies = new Map()
   const appended = []
   const resultHandler = createResultHandler({
-    endpoints: { finish: (input) => endpoints.finish(input) },
+    endpoints: {
+      finish: (input) => endpoints.finish(input),
+      authorizeResult: (input) => endpoints.authorizeResult(input),
+    },
     append: (file, entry) => appended.push({ file, entry }),
     results,
     seenReplies,

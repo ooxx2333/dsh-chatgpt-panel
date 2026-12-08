@@ -25,6 +25,25 @@ export function createResultHandler({ endpoints, append, results, seenReplies })
       } catch {
         return sendJson(400, { ok: false, error: 'BAD_JSON', accepted: false, queue: null })
       }
+      const status = body.status ?? (body.step === 'done' ? 'completed' : body.step === 'timeout' ? 'timeout' : undefined)
+
+      // V5.2-B: every report — terminal or not — must prove it still holds the
+      // command before it may touch seenReplies, results or the ndjson log.
+      // The gate is read-only; a refused caller changes no state and writes no
+      // payload, only non-sensitive refusal metadata.
+      const gate = endpoints.authorizeResult({ ...body, commandId: body.commandId ?? body.requestId ?? '' })
+      if (!gate.ok) {
+        append('v5-commands.ndjson', {
+          at: new Date().toISOString(),
+          event: 'result-refused',
+          code: gate.body.code ?? null,
+          commandId: body.commandId ?? body.requestId ?? null,
+          hasClientId: body.clientId !== undefined && body.clientId !== null,
+          hasEpoch: body.epoch !== undefined && body.epoch !== null,
+        })
+        return sendJson(409, { ok: false, error: 'QUEUE_REJECTED', accepted: false, duplicate: 'none', queue: gate.body })
+      }
+
       const entry = { receivedAt: new Date().toISOString(), ...body }
       const assistantId = String(body.assistantMessageId ?? '')
       const requestId = String(body.requestId ?? body.commandId ?? '')
@@ -43,7 +62,6 @@ export function createResultHandler({ endpoints, append, results, seenReplies })
       results.push(entry)
       append('v5-results.ndjson', entry)
 
-      const status = body.status ?? (body.step === 'done' ? 'completed' : body.step === 'timeout' ? 'timeout' : undefined)
       if (!status) {
         // Non-terminal report: recorded, nothing to settle, no identity change.
         return sendJson(200, { ok: true, accepted: false, recorded: true, duplicate, queue: null })

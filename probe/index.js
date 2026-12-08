@@ -186,7 +186,7 @@ function resultHandler() {
   // The route semantics live in v5-http.js so the HTTP-level tests drive the
   // exact function that serves production traffic.
   return createResultHandler({
-    endpoints: { finish: (input) => endpoints.finish(input) },
+    endpoints: { finish: (input) => endpoints.finish(input), authorizeResult: (input) => endpoints.authorizeResult(input) },
     append,
     results,
     seenReplies,
