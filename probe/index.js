@@ -4,21 +4,27 @@
 //
 // V5 adds a *controlled* command queue; V5.1 moves its lifecycle into
 // queue.js (single active command, claim lease, immutable terminal states,
-// outcome_unknown instead of silent retry). Every command and result is also
-// appended to $DSH_HOME/chatgpt-bridge-probe/ so evidence survives.
+// outcome_unknown instead of silent retry). V5.1.1 fenced every later action to
+// the executor that claimed the command and added a persisted queue. V5.1.2
+// closes the identity protocol: the client must present (clientId, epoch) on
+// claim/start/renew/finish, finish checks identity before terminal idempotency,
+// and channel release requires a configured operator token.
 //
-// No tools, no page access, no state outside that folder.
+// No tools, no page access, no state outside $DSH_HOME/chatgpt-bridge-probe.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createQueue } from './queue.js'
+import { createEndpoints } from './v5-endpoints.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
 const REPORT = '/plugins/dsh-chatgpt-bridge-probe/report'
 const RUN = '/plugins/dsh-chatgpt-bridge-probe/v5/run'
 const NEXT = '/plugins/dsh-chatgpt-bridge-probe/v5/next'
+const START = '/plugins/dsh-chatgpt-bridge-probe/v5/start'
+const RENEW = '/plugins/dsh-chatgpt-bridge-probe/v5/renew'
 const RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
 const STATE = '/plugins/dsh-chatgpt-bridge-probe/v5/state'
 const RELEASE = '/plugins/dsh-chatgpt-bridge-probe/v5/release-channel'
@@ -36,6 +42,7 @@ const queue = createQueue({ leaseMs: 180_000, storePath: join(DIR, 'v51-queue.js
 const results = []
 const seenReplies = new Map()
 let claimed = 0
+let endpoints = createEndpoints({ queue, version: VERSION, env: process.env, config: {} })
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -54,9 +61,9 @@ function sendJson(res, code, payload) {
   res.end(JSON.stringify(payload))
 }
 
-function append(name, entry) {
+function append(file, entry) {
   mkdirSync(DIR, { recursive: true })
-  appendFileSync(join(DIR, name), JSON.stringify(entry) + '\n')
+  appendFileSync(join(DIR, file), JSON.stringify(entry) + '\n')
 }
 
 function reportHandler() {
@@ -134,23 +141,42 @@ function runHandler() {
 function nextHandler() {
   return async (req, res) => {
     const params = new URL(req.url, 'http://127.0.0.1').searchParams
-    const requested = String(params.get('build') ?? '')
-    if (requested !== VERSION) {
-      return sendJson(res, 200, {
-        ok: true,
-        command: null,
-        claimed,
-        buildMismatch: { requested, expected: VERSION },
-      })
-    }
-    const claim = queue.claim({
-      clientId: String(params.get('clientId') ?? 'unknown'),
-      epoch: Number(params.get('epoch')) || null,
+    const out = endpoints.next({
+      build: String(params.get('build') ?? ''),
+      clientId: params.get('clientId'),
+      epoch: params.get('epoch'),
     })
-    if (!claim.ok) return sendJson(res, 200, { ok: true, command: null, claimed, code: claim.code, reason: claim.reason ?? null, commandId: claim.commandId ?? null })
-    claimed += 1
-    append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'claimed', commandId: claim.command.id, clientId: claim.command.claimedBy })
-    sendJson(res, 200, { ok: true, command: claim.command, claimed })
+    if (out.evidence) append('v5-commands.ndjson', { at: new Date().toISOString(), ...out.evidence })
+    if (out.body?.command) claimed += 1
+    sendJson(res, out.status, { ...out.body, claimed })
+  }
+}
+
+function bodyHandler(dispatch) {
+  return async (req, res) => {
+    try {
+      const raw = await readBody(req)
+      let body
+      try {
+        body = JSON.parse(raw || '{}')
+      } catch {
+        return sendJson(res, 400, { ok: false, error: 'BAD_JSON' })
+      }
+      const out = dispatch(body)
+      if (!out.body?.ok) {
+        append('v5-commands.ndjson', {
+          at: new Date().toISOString(),
+          event: 'identity-refused',
+          code: out.body?.code ?? null,
+          commandId: body.commandId ?? null,
+          clientId: body.clientId ?? null,
+          epoch: body.epoch ?? null,
+        })
+      }
+      sendJson(res, out.status, out.body)
+    } catch (error) {
+      sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+    }
   }
 }
 
@@ -177,21 +203,17 @@ function resultHandler() {
       results.push(entry)
       append('v5-results.ndjson', entry)
 
-      // Outcome reports converge the queue; a late one cannot overwrite a
-      // terminal state (finish refuses it) and is simply recorded. Every report
-      // must name the executor (clientId + epoch) that claimed the command.
+      // Outcome reports converge the queue; finish() validates the executor
+      // identity before anything else, so a late report from an older epoch (or
+      // another client) can neither complete nor replay a terminal command.
       const status = body.status ?? (body.step === 'done' ? 'completed' : body.step === 'timeout' ? 'timeout' : undefined)
       let outcome = null
       if (status) {
-        outcome = queue.finish({
-          commandId: String(body.commandId ?? body.requestId ?? ''),
-          clientId: String(body.clientId ?? ''),
-          epoch: Number(body.epoch ?? 0),
-          status,
-          failureMode: body.failureMode ?? null,
-          payload: entry,
-        })
-        if (!outcome.ok) append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'late-result', code: outcome.code, commandId: body.commandId ?? body.requestId ?? null })
+        const out = endpoints.finish({ ...body, commandId: body.commandId ?? body.requestId ?? '', status, payload: entry })
+        outcome = out.body
+        if (!outcome?.ok) {
+          append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'late-result', code: outcome?.code ?? null, commandId: body.commandId ?? body.requestId ?? null })
+        }
       }
       sendJson(res, 200, { ok: true, duplicate, queue: outcome ? { ok: outcome.ok, code: outcome.code ?? null } : null })
     } catch (error) {
@@ -203,9 +225,8 @@ function resultHandler() {
 function stateHandler() {
   return async (req, res) => {
     sendJson(res, 200, {
-      ok: true,
+      ...endpoints.state(),
       claimed,
-      queue: queue.state(),
       results: results.slice(-10),
       seenReplies: Array.from(seenReplies.entries()).slice(-50),
     })
@@ -217,14 +238,9 @@ function releaseChannelHandler() {
     try {
       const raw = await readBody(req)
       const body = JSON.parse(raw || '{}')
-      const out = queue.releaseChannel({ reason: body.reason })
-      append('v5-commands.ndjson', {
-        at: new Date().toISOString(),
-        event: out.ok ? 'channel-released' : 'channel-release-refused',
-        reason: body.reason ?? null,
-        code: out.code ?? null,
-      })
-      sendJson(res, out.ok ? 200 : 409, out)
+      const out = endpoints.release({ authorization: req.headers?.authorization ?? null, body })
+      append('v5-commands.ndjson', { at: new Date().toISOString(), ...out.audit })
+      sendJson(res, out.status, out.body)
     } catch (error) {
       sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
     }
@@ -232,9 +248,11 @@ function releaseChannelHandler() {
 }
 
 export function apply(ctx) {
+  endpoints = createEndpoints({ queue, version: VERSION, env: process.env, config: ctx.config ?? {} })
+
   // A claim whose lease lapsed becomes outcome_unknown: never reclaimed,
   // never retried, so a slow client cannot have its command run twice. The
-  // send lane stays locked until someone releases it with an audited reason.
+  // send lane stays locked until an authorised operator releases it.
   ctx.effect(() => {
     const timer = setInterval(() => {
       for (const id of queue.sweep().expired) {
@@ -250,6 +268,8 @@ export function apply(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: REPORT, handler: reportHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: RUN, handler: runHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: NEXT, handler: nextHandler() }),
+        webCtx.webServer.register({ kind: 'exact', path: START, handler: bodyHandler((body) => endpoints.start(body)) }),
+        webCtx.webServer.register({ kind: 'exact', path: RENEW, handler: bodyHandler((body) => endpoints.renew(body)) }),
         webCtx.webServer.register({ kind: 'exact', path: RESULT, handler: resultHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: STATE, handler: stateHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: RELEASE, handler: releaseChannelHandler() }),

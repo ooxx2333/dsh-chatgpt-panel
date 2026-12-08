@@ -1,4 +1,4 @@
-// V5.1.1 Host restart recovery: unfinished commands must not come back as
+﻿// V5.1.1 Host restart recovery: unfinished commands must not come back as
 // pending, must not be resent, and the send channel stays locked unless the
 // persisted state proves it is safe to open (it never does by itself).
 import { test } from 'node:test'
@@ -28,7 +28,7 @@ test('restart: a command claimed before restart recovers to outcome_unknown', ()
   assert.equal(state.commands[0].status, 'outcome_unknown')
   assert.equal(state.commands[0].id, 'c1')
   assert.equal(state.commands[0].claimedBy.clientId, 'client-A')
-  assert.equal(state.commands[0].claimedBy.epoch, 9)
+  assert.equal(state.commands[0].claimedBy.epoch, '9')
   assert.equal(state.channel.locked, true)
   assert.equal(state.channel.reason, 'host-restart')
   assert.ok(state.commands[0].history.some((entry) => entry.type === 'host-restart-recovery'))
@@ -71,3 +71,4 @@ test('restart: a completed command stays completed and does not lock the channel
   assert.equal(second.state().commands[0].status, 'completed')
   assert.equal(second.state().channel.locked, false)
 })
+

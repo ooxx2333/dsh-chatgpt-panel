@@ -1,4 +1,4 @@
-// V5.1 simulated-fault tests.
+﻿// V5.1 simulated-fault tests.
 //
 // These do not touch a real ChatGPT session: they drive the queue and the pure
 // decision helpers through the failure orders that matter (timeout with a late
@@ -35,7 +35,7 @@ function loadCore() {
 const core = loadCore()
 
 const cmd = (id) => ({ id, conversationId: '6b182e40-3f88-83ec-bd17-ebba2ff9f25b', text: 'hi' })
-const EXEC = { clientId: 'a', epoch: 1 }
+const EXEC = { clientId: 'client-a', epoch: 1 }
 
 test('fault: submit timeout -> outcome_unknown, late success is discarded', () => {
   const queue = createQueue({ now: () => 1000, leaseMs: 60_000 })
@@ -78,8 +78,8 @@ test('fault: instance switch while a command is claimed -> new client gets BUSY'
 test('fault: two pollers cannot both receive the same command', () => {
   const queue = createQueue({ now: () => 1000, leaseMs: 60_000 })
   queue.submit(cmd('c1'))
-  const a = queue.claim({ clientId: 'a', epoch: 1 })
-  const b = queue.claim({ clientId: 'b', epoch: 1 })
+  const a = queue.claim({ clientId: 'client-a', epoch: 1 })
+  const b = queue.claim({ clientId: 'client-b', epoch: 1 })
   assert.equal(a.ok, true)
   assert.equal(b.ok, false)
 })
@@ -96,7 +96,7 @@ test('fault: lease expiry converges to outcome_unknown, never back to pending', 
   assert.equal(queue.state().channel.locked, true)
   // The old command is never re-run, and the lane stays locked for new work.
   assert.equal(queue.submit(cmd('c2')).ok, true)
-  assert.equal(queue.claim({ clientId: 'b', epoch: 1 }).code, 'CHANNEL_LOCKED')
+  assert.equal(queue.claim({ clientId: 'client-b', epoch: 1 }).code, 'CHANNEL_LOCKED')
   const late = queue.finish({ commandId: 'c1', ...EXEC, status: 'completed' })
   assert.equal(late.ok, false)
 })
@@ -128,3 +128,4 @@ test('fault: client source contains no automatic resend path', () => {
   assert.equal(/resend\s*:\s*true/.test(clientSource), false)
   assert.equal(/SEND_OUTCOME_UNKNOWN[^\n]*retry/i.test(clientSource), false)
 })
+

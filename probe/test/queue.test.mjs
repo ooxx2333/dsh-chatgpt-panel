@@ -102,5 +102,7 @@ test('queue: claim records client id and epoch for the next reaper', () => {
   const queue = createQueue({ now: () => 1000, leaseMs: 60_000 })
   queue.submit(cmd('c1'))
   const claim = queue.claim({ clientId: 'client-a', epoch: 7 })
-  assert.deepEqual(claim.command.claimedBy, { clientId: 'client-a', epoch: 7 })
+  // V5.1.2 normalises the epoch to a string so `7` and `'7'` cannot both exist
+  // as different executors.
+  assert.deepEqual(claim.command.claimedBy, { clientId: 'client-a', epoch: '7' })
 })

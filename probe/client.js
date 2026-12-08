@@ -774,12 +774,112 @@ window.__ModuleLoader__.load({
     // first-loaded Host in memory until the app restarts).
     // Every build tag is explicit: the host refuses V5 commands from a stale
     // client module (old instances keep polling after a reinstall).
-    const BUILD = '0.5.1'
+    const BUILD = '0.6.0'
     const V5_RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
+    const V5_START = '/plugins/dsh-chatgpt-bridge-probe/v5/start'
+    const V5_RENEW = '/plugins/dsh-chatgpt-bridge-probe/v5/renew'
     const V5_POLL_MS = 1500
     const v5Seen = new Map()
     let v5Busy = false
     let v5Timer = null
+
+    // ---------- executor identity (V5.1.2, P1-1) ----------
+    //
+    // The client owns two opaque values:
+    //   clientId  one per loaded module instance (a reload is a new executor);
+    //   epoch     one per claim attempt; a later attempt never reuses it.
+    // The Host binds (commandId, clientId, epoch) at claim time and every later
+    // call must present exactly that triple. Once a claim is adopted the identity
+    // is frozen: the run never rewrites it, so a stale continuation cannot report
+    // against a newer command.
+    const CLIENT_ID = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+    let execSeq = 0
+    let identity = null
+
+    function nextEpoch() {
+      execSeq += 1
+      return `${CLIENT_ID}-e${execSeq}`
+    }
+
+    function adoptIdentity(command, epoch) {
+      const claimed = command && command.claimedBy
+      if (!claimed || claimed.clientId !== CLIENT_ID) return null
+      if (String(claimed.epoch) !== String(epoch)) return null
+      identity = Object.freeze({ commandId: String(command.id), clientId: CLIENT_ID, epoch: String(claimed.epoch) })
+      return identity
+    }
+
+    function currentIdentity() {
+      return identity
+    }
+
+    function clearIdentity(commandId) {
+      if (!identity || identity.commandId === commandId) identity = null
+    }
+
+    async function identityPost(path, payload) {
+      try {
+        const response = await fetch(path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        let body = null
+        try {
+          body = await response.json()
+        } catch {
+          body = null
+        }
+        return { status: response.status, body }
+      } catch (error) {
+        return { status: 0, body: { ok: false, code: 'TRANSPORT_ERROR', detail: String(error?.message ?? error) } }
+      }
+    }
+
+    async function claimNext() {
+      const epoch = nextEpoch()
+      try {
+        const response = await fetch(
+          V5_NEXT + '?build=' + BUILD + '&clientId=' + encodeURIComponent(CLIENT_ID) + '&epoch=' + encodeURIComponent(epoch),
+          { headers: { 'cache-control': 'no-store' } },
+        )
+        const data = await response.json()
+        if (data && data.buildMismatch) return { buildMismatch: data.buildMismatch }
+        if (!data || !data.command) return { command: null, code: data?.code ?? null }
+        const adopted = adoptIdentity(data.command, epoch)
+        if (!adopted) return { command: null, code: 'IDENTITY_MISMATCH' }
+        return { command: data.command, identity: adopted }
+      } catch (error) {
+        return { command: null, code: 'TRANSPORT_ERROR', detail: String(error?.message ?? error) }
+      }
+    }
+
+    async function postStart() {
+      if (!identity) return { status: 0, body: { ok: false, code: 'NO_IDENTITY' } }
+      return identityPost(V5_START, { commandId: identity.commandId, clientId: identity.clientId, epoch: identity.epoch })
+    }
+
+    async function postRenew() {
+      if (!identity) return { status: 0, body: { ok: false, code: 'NO_IDENTITY' } }
+      return identityPost(V5_RENEW, { commandId: identity.commandId, clientId: identity.clientId, epoch: identity.epoch })
+    }
+
+    async function postFinish(payload) {
+      if (!identity) return { status: 0, body: { ok: false, code: 'NO_IDENTITY' } }
+      const mine = identity
+      const out = await identityPost(V5_RESULT, {
+        commandId: mine.commandId,
+        requestId: mine.commandId,
+        clientId: mine.clientId,
+        epoch: mine.epoch,
+        ...payload,
+      })
+      // A terminal payload retires the claim; a duplicate of the same terminal
+      // state does too. Refusals keep the identity so nothing is silently dropped.
+      const terminal = payload && (payload.status === 'completed' || payload.status === 'failed' || payload.status === 'timeout' || payload.status === 'outcome_unknown')
+      if (terminal && out.body && (out.body.ok || out.body.code === 'ALREADY_TERMINAL')) clearIdentity(mine.commandId)
+      return out
+    }
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -1010,23 +1110,12 @@ window.__ModuleLoader__.load({
     }
 
     async function v5PostResult(command, payload) {
-      try {
-        const response = await fetch(V5_RESULT, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            commandId: command.id,
-            requestId: command.id,
-            // V5.1.1: outbound reports are fenced to the claiming executor.
-            clientId: command.claimedBy?.clientId ?? null,
-            epoch: command.claimedBy?.epoch ?? null,
-            ...payload,
-          }),
-        })
-        return response.status
-      } catch (error) {
-        return 'post-failed: ' + String(error?.message ?? error)
-      }
+      // V5.1.2: the outbound report carries the frozen claim identity, never a
+      // value re-read from the page or from a re-claimed command.
+      const out = await postFinish(payload)
+      const terminal = payload && (payload.status === 'completed' || payload.status === 'failed' || payload.status === 'timeout' || payload.status === 'outcome_unknown')
+      if (terminal && out && out.body && (out.body.ok || out.body.code === 'ALREADY_TERMINAL')) clearIdentity(command?.id)
+      return out ? out.status : 0
     }
 
     async function runSnapshot(command) {
@@ -1089,6 +1178,15 @@ window.__ModuleLoader__.load({
           await runSnapshot(command)
           return
         }
+        // V5.1.2: the run cannot proceed unless the Host still recognises this
+        // exact (commandId, clientId, epoch). Rejected before touching the page,
+        // so a stale claimant never types into a conversation.
+        const started = await postStart()
+        if (!started.body?.ok && started.body?.code !== 'ALREADY_TERMINAL') {
+          await report({ step: 'error', error: 'EXECUTOR_REJECTED', code: started.body?.code ?? null })
+          return
+        }
+        if (stale()) return
         await report({ step: 'start', textHead: String(command.text).slice(0, 60), timeoutMs: command.timeoutMs })
 
         const tabs = await collectTabs()
@@ -1120,17 +1218,17 @@ window.__ModuleLoader__.load({
           assistantIds: baselineIds,
           baselineAssistants: baseline.assistants.slice(-3),
         })
-        const identity = identityCheck({
+        const idCheck = identityCheck({
           wanted,
           domConversationId: baseline.conversationId,
           pageUrl: baseline.url,
           webviewUrl: target.url,
         })
-        if (!identity.ok) {
+        if (!idCheck.ok) {
           await report({
             step: 'error',
-            error: identity.status,
-            reason: identity.reason ?? null,
+            error: idCheck.status,
+            reason: idCheck.reason ?? null,
             stage: 'baseline',
             wanted,
             pageUrl: baseline.url,
@@ -1170,6 +1268,14 @@ window.__ModuleLoader__.load({
         if (current.composerTextLength > 0) {
           await v5PostResult(command, { status: 'failed', failureMode: 'definite', stage: 'pre-insert', error: 'COMPOSER_NOT_EMPTY' })
           await report({ step: 'error', error: 'COMPOSER_NOT_EMPTY', stage: 'pre-insert', length: current.composerTextLength })
+          return
+        }
+
+        // V5.1.2: before mutating the page, prove the lease is still ours.
+        const renewed = await postRenew()
+        if (!renewed.body?.ok) {
+          await v5PostResult(command, { status: 'failed', failureMode: 'definite', stage: 'pre-insert', error: 'EXECUTOR_REJECTED', code: renewed.body?.code ?? null })
+          await report({ step: 'error', error: 'EXECUTOR_REJECTED', stage: 'pre-insert', code: renewed.body?.code ?? null })
           return
         }
 
@@ -1248,6 +1354,7 @@ window.__ModuleLoader__.load({
         let previousLength = -1
         let stablePolls = 0
         let sawGenerating = false
+        let lastRenew = Date.now()
         const polls = []
         const deadline = Date.now() + (command.timeoutMs || 180_000)
         let outcome = null
@@ -1272,6 +1379,17 @@ window.__ModuleLoader__.load({
           }
           if (stale()) return
           const elapsed = Date.now() - t0
+
+          // Long generations outlive one lease: renew before it lapses so the
+          // Host keeps recognising this executor instead of sweeping it.
+          if (Date.now() - lastRenew > 45_000) {
+            lastRenew = Date.now()
+            const again = await postRenew()
+            if (!again.body?.ok) {
+              await report({ step: 'error', error: 'EXECUTOR_REJECTED', stage: 'renew', code: again.body?.code ?? null })
+              return
+            }
+          }
 
           if (userIndex === null && snapshot.users.length > baseline.userCount) {
             const fresh = snapshot.users.slice(baseline.userCount)
@@ -1415,14 +1533,8 @@ window.__ModuleLoader__.load({
       if (v5Busy || !isActive()) return
       v5Busy = true
       try {
-        const response = await fetch(
-          V5_NEXT + '?build=' + BUILD + '&clientId=' + encodeURIComponent(String(TOKEN)) + '&epoch=' + encodeURIComponent(String(window.__chatgptBridgeEpoch ?? '')),
-          { headers: { 'cache-control': 'no-store' } },
-        )
-        const data = await response.json()
-        if (data && data.command) await runV5(data.command)
-      } catch {
-        // Lane is best-effort: a closed Host route only pauses the probe.
+        const claimedNext = await claimNext()
+        if (claimedNext.command) await runV5(claimedNext.command)
       } finally {
         v5Busy = false
       }
@@ -1472,7 +1584,25 @@ window.__ModuleLoader__.load({
       apply,
       __probe: run,
       __core: core,
-      __v5: { runV5, v5Tick, startV5, callInGuest, guestPing, guestSnapshot, guestSend, guestSubmit, guestExtractById, collectTabs },
+      __v5: {
+        runV5,
+        v5Tick,
+        startV5,
+        callInGuest,
+        guestPing,
+        guestSnapshot,
+        guestSend,
+        guestSubmit,
+        guestExtractById,
+        collectTabs,
+        claimNext,
+        postStart,
+        postRenew,
+        postFinish,
+        currentIdentity,
+        nextEpoch,
+        CLIENT_ID,
+      },
     }
   },
 })
