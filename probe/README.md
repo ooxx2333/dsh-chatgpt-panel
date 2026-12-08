@@ -59,13 +59,27 @@ Get-Content "$env:USERPROFILE\.dsh\chatgpt-bridge-probe\v5-events.ndjson" -Tail 
 Get-Content "$env:USERPROFILE\.dsh\chatgpt-bridge-probe\v5-results.ndjson" -Tail 10
 ```
 
+## 结果路由契约（V5.1.3）
+
+`POST /plugins/dsh-chatgpt-bridge-probe/v5/result` 区分两件事：HTTP 请求处理成功、队列接受终态。
+
+| 情况 | HTTP | body |
+|---|---|---|
+| 接受终态 | 200 | `{ ok: true, accepted: true, duplicate, queue: { ok: true, status } }` |
+| 幂等重放 | 200 | `{ ok: true, accepted: true, duplicate: 'same-request', queue: { ok: true, duplicate: true } }` |
+| 队列拒绝 | 409 | `{ ok: false, error: 'QUEUE_REJECTED', accepted: false, queue: { ok: false, code } }` |
+| 非终态报告 | 200 | `{ ok: true, accepted: false, recorded: true, queue: null }` |
+
+客户端 `postFinish()` 只在 `accepted && queue.ok` 时清除 `(commandId, clientId, epoch)`；409、网络错误、超时、坏响应一律保留身份。
+
 ## 测试
 
 ```powershell
-node --test test/core.test.mjs
+node --test test/*.test.mjs
 ```
 
-39 条单测：V3/V4 的纯函数 + V5 的 `conversationIdFromUrl` / `pickReplyForRequest` / `completionOf` / `dedupeOf`，外加两条防护：注入脚本模板字面量能通过 `vm.Script` 解析；V5 的 guest 函数被 `toString()` 序列化后仍然是可解析的脚本（消息里带换行也不会坏）。
+139 条：V3/V4 纯函数、Host 队列/身份/租约/通道锁、V5.1.3 真实 HTTP 路由（`createResultHandler` 经真实 server）、
+真实客户端身份清理分支与端到端回归。历史分阶段结果见 `docs/probe/V5.1.x-RESULT.md`。
 
 ## 卸载
 
