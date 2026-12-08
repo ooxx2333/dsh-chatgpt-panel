@@ -469,7 +469,7 @@ test('guest functions used by V5 stringify into parseable scripts', () => {
     return captured.factory()
   })()
 
-  for (const name of ['guestPing', 'guestSnapshot', 'guestSend', 'guestSubmit', 'guestExtractById']) {
+  for (const name of ['guestPing', 'guestSnapshot', 'guestPageState', 'guestSend', 'guestSubmit', 'guestExtractById']) {
     const fn = mod.__v5[name]
     assert.equal(typeof fn, 'function', name + ' must be exported on __v5')
     const code = '(' + fn.toString() + ')(' + JSON.stringify({ text: 'a\nb', id: 'x' }) + ')'

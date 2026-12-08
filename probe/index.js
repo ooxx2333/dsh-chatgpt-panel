@@ -28,6 +28,7 @@ const START = '/plugins/dsh-chatgpt-bridge-probe/v5/start'
 const RENEW = '/plugins/dsh-chatgpt-bridge-probe/v5/renew'
 const RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
 const STATE = '/plugins/dsh-chatgpt-bridge-probe/v5/state'
+const STATUS = '/plugins/dsh-chatgpt-bridge-probe/v5/status'
 const RELEASE = '/plugins/dsh-chatgpt-bridge-probe/v5/release-channel'
 
 export const name = 'chatgpt-bridge-probe'
@@ -106,7 +107,7 @@ function runHandler() {
       }
       const conversationId = String(body.conversationId ?? '')
       const text = String(body.text ?? '')
-      const kind = body.kind === 'snapshot' ? 'snapshot' : 'send'
+      const kind = body.kind === 'snapshot' ? 'snapshot' : body.kind === 'page-state' ? 'page-state' : 'send'
       const timeoutMs = Number(body.timeoutMs ?? 180_000)
       if (kind === 'send') {
         if (!/^[0-9a-zA-Z-]{8,64}$/.test(conversationId)) {
@@ -203,6 +204,33 @@ function stateHandler() {
   }
 }
 
+// V5.2: read-only status route. It answers "which build is loaded in this host,
+// and what does the queue look like" without claiming, starting, finishing or
+// releasing anything -- the only endpoint the real-environment check may call
+// beyond GET /report.
+function statusHandler() {
+  return async (req, res) => {
+    const state = queue.state()
+    const commands = Array.isArray(state?.commands) ? state.commands : []
+    const byStatus = {}
+    for (const command of commands) byStatus[command.status] = (byStatus[command.status] ?? 0) + 1
+    const active = commands.find((command) => ['pending', 'claimed', 'sending'].includes(command.status)) ?? null
+    sendJson(res, 200, {
+      ok: true,
+      name,
+      version: VERSION,
+      build: VERSION,
+      hostLoaded: true,
+      pid: process.pid,
+      at: new Date().toISOString(),
+      claimed,
+      commands: { total: commands.length, byStatus, activeId: active?.id ?? null },
+      channel: state?.channel ?? null,
+      results: { stored: results.length, seenReplies: seenReplies.size },
+    })
+  }
+}
+
 function releaseChannelHandler() {
   return async (req, res) => {
     try {
@@ -217,8 +245,19 @@ function releaseChannelHandler() {
   }
 }
 
+// Cordis throws when a plugin reads ctx.config without a declared inject; the
+// probe only needs the (optional) operator-token config, so a missing service
+// must degrade to the environment-based token lookup rather than fail to mount.
+function safeConfig(ctx) {
+  try {
+    return ctx.config ?? {}
+  } catch {
+    return {}
+  }
+}
+
 export function apply(ctx) {
-  endpoints = createEndpoints({ queue, version: VERSION, env: process.env, config: ctx.config ?? {} })
+  endpoints = createEndpoints({ queue, version: VERSION, env: process.env, config: safeConfig(ctx) })
 
   // A claim whose lease lapsed becomes outcome_unknown: never reclaimed,
   // never retried, so a slow client cannot have its command run twice. The
@@ -242,6 +281,7 @@ export function apply(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: RENEW, handler: bodyHandler((body) => endpoints.renew(body)) }),
         webCtx.webServer.register({ kind: 'exact', path: RESULT, handler: resultHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: STATE, handler: stateHandler() }),
+        webCtx.webServer.register({ kind: 'exact', path: STATUS, handler: statusHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: RELEASE, handler: releaseChannelHandler() }),
       ]
       return () => {

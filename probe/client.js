@@ -776,7 +776,7 @@ window.__ModuleLoader__.load({
     // first-loaded Host in memory until the app restarts).
     // Every build tag is explicit: the host refuses V5 commands from a stale
     // client module (old instances keep polling after a reinstall).
-    const BUILD = '0.6.1'
+    const BUILD = '0.6.7'
     const V5_RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
     const V5_START = '/plugins/dsh-chatgpt-bridge-probe/v5/start'
     const V5_RENEW = '/plugins/dsh-chatgpt-bridge-probe/v5/renew'
@@ -1010,6 +1010,31 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // V5.2: a strictly read-only page state. It never touches the composer, the
+    // draft, the messages or the network; it only reports which of the state
+    // signals the page exposes right now.
+    function guestPageState() {
+      const idNode = document.querySelector('[data-chatgpt-selection-conversation-id]')
+      const composer = document.querySelector('div.ProseMirror[contenteditable="true"], div[contenteditable="true"][role="textbox"], #prompt-textarea, textarea[data-id], textarea')
+      const assistants = Array.from(document.querySelectorAll('[data-chatgpt-assistant-response]'))
+      const title = document.title || ''
+      return {
+        url: location.href,
+        title: title.slice(0, 200),
+        readyState: document.readyState,
+        visibility: document.visibilityState,
+        conversationId: idNode ? idNode.getAttribute('data-chatgpt-selection-conversation-id') : null,
+        composerPresent: Boolean(composer),
+        stopPresent: document.querySelectorAll('[data-testid="stop-button"], button[aria-label*="Stop"], button[aria-label*="停止"]').length > 0,
+        loginButtonPresent: Boolean(document.querySelector('[data-testid="login-button"], a[href*="/auth/login"]')),
+        challengeTitle: /just a moment|verify you are human|请稍候|请验证/i.test(title),
+        turnCount: document.querySelectorAll('[data-turn-key]').length,
+        assistantCount: assistants.length,
+        finalCount: assistants.filter((node) => node.hasAttribute('data-final-response')).length,
+        streamingCount: assistants.filter((node) => node.getAttribute('data-is-streaming') === 'true').length,
+      }
+    }
+
     function guestSend(args) {
       try {
         const text = String(args.text || '')
@@ -1204,6 +1229,22 @@ window.__ModuleLoader__.load({
       })
     }
 
+    async function runPageState(command) {
+      const tabs = await collectTabs()
+      const rows = []
+      for (const tab of tabs) {
+        let state = null
+        let error = null
+        try {
+          state = await callInGuest(tab.element, guestPageState)
+        } catch (caught) {
+          error = String(caught?.message ?? caught)
+        }
+        rows.push({ url: tab.url, conversationId: tab.conversationId, hidden: tab.hidden, connected: tab.connected, state, error })
+      }
+      await v5Report(command, { step: 'page-state', doneAt: new Date().toISOString(), tabs: rows })
+    }
+
     async function runV5(command) {
       const t0 = Date.now()
       // A reload drops this module and creates a new instance with a higher
@@ -1222,6 +1263,11 @@ window.__ModuleLoader__.load({
           return
         }
         if (stale()) return
+        if (command.kind === 'page-state') {
+          await runPageState(command)
+          await v5PostResult(command, { status: 'completed', payload: { step: 'page-state' } })
+          return
+        }
         if (command.kind === 'snapshot') {
           // Every claim must converge to a terminal state: a snapshot that only
           // reported would stay claimed and lock the channel when its lease
@@ -1572,6 +1618,37 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // V5.2 read-only page state: one report per client load. It does not claim,
+    // start, finish or release anything on the host queue, and it never touches
+    // the composer, the draft or the messages -- it only reads the signals the
+    // page already exposes.
+    async function probePageState() {
+      try {
+        const tabs = await collectTabs()
+        const rows = []
+        for (const tab of tabs) {
+          let state = null
+          let error = null
+          try {
+            state = await callInGuest(tab.element, guestPageState)
+          } catch (caught) {
+            error = String(caught?.message ?? caught)
+          }
+          rows.push({ url: tab.url, conversationId: tab.conversationId, hidden: tab.hidden, connected: tab.connected, state, error })
+        }
+        const sample = tabs.find((tab) => tab.conversationId)?.url
+        const resolver = [sample, 'https://chatgpt.com/', 'https://chatgpt.com/c/00000000-0000-0000-0000-000000000000']
+          .filter(Boolean)
+          .map((url) => {
+            const target = core.resolveTarget(tabs, { matchUrl: url })
+            return { url, status: target.status, candidates: target.candidates, matched: target.target ? target.target.url : null }
+          })
+        await send({ phase: 'V52', step: 'page-state', ok: true, at: new Date().toISOString(), build: BUILD, tabs: rows, resolver, tabCount: rows.length })
+      } catch (error) {
+        await send({ phase: 'V52', step: 'page-state', ok: false, error: String(error?.message ?? error) })
+      }
+    }
+
     async function v5Tick() {
       if (v5Busy || !isActive()) return
       v5Busy = true
@@ -1620,6 +1697,9 @@ window.__ModuleLoader__.load({
       setTimeout(() => {
         startV5()
       }, 3000)
+      setTimeout(() => {
+        probePageState().catch(() => {})
+      }, 6000)
     }
 
     return {
@@ -1634,6 +1714,7 @@ window.__ModuleLoader__.load({
         callInGuest,
         guestPing,
         guestSnapshot,
+        guestPageState,
         guestSend,
         guestSubmit,
         guestExtractById,
