@@ -2,16 +2,17 @@
 //
 // V1–V4 (read-only) report their findings to /report below.
 //
-// V5 adds a *controlled* command queue so the authorised test run can ask the
-// client half to send one message into one explicitly named conversation and
-// read the reply back. The queue is in memory only; every command and result is
-// also appended to $DSH_HOME/chatgpt-bridge-probe/ so evidence survives.
+// V5 adds a *controlled* command queue; V5.1 moves its lifecycle into
+// queue.js (single active command, claim lease, immutable terminal states,
+// outcome_unknown instead of silent retry). Every command and result is also
+// appended to $DSH_HOME/chatgpt-bridge-probe/ so evidence survives.
 //
 // No tools, no page access, no state outside that folder.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { createQueue } from './queue.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
@@ -28,7 +29,7 @@ export const name = 'chatgpt-bridge-probe'
 // served commands, so a stale (pre-version) instance can never consume them.
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 
-const queue = []
+const queue = createQueue({ leaseMs: 180_000 })
 const results = []
 const seenReplies = new Map()
 let claimed = 0
@@ -107,9 +108,6 @@ function runHandler() {
       if (!Number.isFinite(timeoutMs) || timeoutMs < 5_000 || timeoutMs > 600_000) {
         return sendJson(res, 400, { ok: false, error: 'BAD_TIMEOUT' })
       }
-      if (queue.some((command) => command.status === 'pending')) {
-        return sendJson(res, 409, { ok: false, error: 'QUEUE_BUSY', pending: queue.filter((c) => c.status === 'pending').map((c) => c.id) })
-      }
       const command = {
         id: 'v5-' + randomUUID(),
         kind,
@@ -117,9 +115,11 @@ function runHandler() {
         text,
         timeoutMs,
         createdAt: new Date().toISOString(),
-        status: 'pending',
       }
-      queue.push(command)
+      const submitted = queue.submit(command)
+      if (!submitted.ok) {
+        return sendJson(res, 409, { ok: false, error: 'QUEUE_BUSY', code: submitted.code, activeId: submitted.activeId ?? null })
+      }
       append('v5-commands.ndjson', { at: command.createdAt, event: 'enqueued', command })
       sendJson(res, 200, { ok: true, id: command.id, kind })
     } catch (error) {
@@ -130,7 +130,8 @@ function runHandler() {
 
 function nextHandler() {
   return async (req, res) => {
-    const requested = String(new URL(req.url, 'http://127.0.0.1').searchParams.get('build') ?? '')
+    const params = new URL(req.url, 'http://127.0.0.1').searchParams
+    const requested = String(params.get('build') ?? '')
     if (requested !== VERSION) {
       return sendJson(res, 200, {
         ok: true,
@@ -139,13 +140,14 @@ function nextHandler() {
         buildMismatch: { requested, expected: VERSION },
       })
     }
-    const command = queue.find((item) => item.status === 'pending')
-    if (!command) return sendJson(res, 200, { ok: true, command: null, claimed })
-    command.status = 'claimed'
-    command.claimedAt = new Date().toISOString()
+    const claim = queue.claim({
+      clientId: String(params.get('clientId') ?? 'unknown'),
+      epoch: Number(params.get('epoch')) || null,
+    })
+    if (!claim.ok) return sendJson(res, 200, { ok: true, command: null, claimed, code: claim.code })
     claimed += 1
-    append('v5-commands.ndjson', { at: command.claimedAt, event: 'claimed', commandId: command.id })
-    sendJson(res, 200, { ok: true, command, claimed })
+    append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'claimed', commandId: claim.command.id, clientId: claim.command.claimedBy })
+    sendJson(res, 200, { ok: true, command: claim.command, claimed })
   }
 }
 
@@ -171,7 +173,16 @@ function resultHandler() {
       entry.duplicate = duplicate
       results.push(entry)
       append('v5-results.ndjson', entry)
-      sendJson(res, 200, { ok: true, duplicate })
+
+      // Outcome reports converge the queue; a late one cannot overwrite a
+      // terminal state (finish refuses it) and is simply recorded.
+      const status = body.status ?? (body.step === 'done' ? 'completed' : undefined)
+      let outcome = null
+      if (status) {
+        outcome = queue.finish(String(body.commandId ?? body.requestId ?? ''), { status, payload: entry })
+        if (!outcome.ok) append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'late-result', code: outcome.code, commandId: body.commandId ?? body.requestId ?? null })
+      }
+      sendJson(res, 200, { ok: true, duplicate, queue: outcome ? { ok: outcome.ok, code: outcome.code ?? null } : null })
     } catch (error) {
       sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
     }
@@ -183,7 +194,7 @@ function stateHandler() {
     sendJson(res, 200, {
       ok: true,
       claimed,
-      queue: queue.slice(-20),
+      queue: queue.state(),
       results: results.slice(-10),
       seenReplies: Array.from(seenReplies.entries()).slice(-50),
     })
@@ -191,6 +202,17 @@ function stateHandler() {
 }
 
 export function apply(ctx) {
+  // A claim whose lease lapsed becomes outcome_unknown: never reclaimed,
+  // never retried, so a slow client cannot have its command run twice.
+  ctx.effect(() => {
+    const timer = setInterval(() => {
+      for (const command of queue.sweep()) {
+        append('v5-commands.ndjson', { at: new Date().toISOString(), event: 'lease-expired', commandId: command.id })
+      }
+    }, 15_000)
+    return () => clearInterval(timer)
+  }, 'chatgpt-bridge-probe: queue lease sweeper')
+
   ctx.inject(['webServer'], (webCtx) => {
     ctx.effect(() => {
       const disposes = [
