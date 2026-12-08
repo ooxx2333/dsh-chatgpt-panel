@@ -107,3 +107,27 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 ```
 
 两个 `.ps1` 用 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...` 跑（本机没有 `pwsh`，脚本带 UTF-8 BOM，避免 PowerShell 5.1 把中文读成 GBK）。
+
+## 探针（probe/）V5.1.2：身份协议与通道解锁
+
+`probe/` 是独立的实验 bundle（`@local/dsh-chatgpt-bridge-probe`），不要把它的路由当正式插件 API。
+
+V5.1.2 起：
+
+- **执行者身份**：客户端加载时生成 `clientId`，每次领取用新的 `epoch`；`claim → start → renew → finish` 都必须带同一组 `(commandId, clientId, epoch)`。身份缺失、格式非法、不匹配一律拒绝（`CLIENT_ID_INVALID` / `EPOCH_INVALID` / `STALE_EXECUTOR` / `EPOCH_MISMATCH`），`unknown` 之类占位值不再被当成匿名接受。
+- **finish 顺序**：先验身份，再判终态幂等；错误身份重放同一结果也拿不到 `duplicate:true`。
+- **通道解锁**：租约过期/结果不明会锁通道，只有带操作者凭据的 `POST /v5/release-channel` 能解，且必须给 `reason`。凭据来源（二选一，按顺序）：
+  - 插件 config `releaseToken`（cordis 配置字段，建议从环境注入，不要写进仓库）；
+  - 环境变量 `DSH_CHATGPT_BRIDGE_RELEASE_TOKEN`。
+
+  凭据长度至少 24 字符；未配置时解锁接口返回 `RELEASE_DISABLED`（默认关闭），不会退化成无鉴权。`operator` 仅作审计标签，取自 config，不信任请求体。解锁审计写队列 audit，密钥不落盘。
+
+配置示例（`cordis.patch.yml` 的插件 config）：
+
+```yaml
+config:
+  releaseToken: ${DSH_CHATGPT_BRIDGE_RELEASE_TOKEN}
+  operator: you
+```
+
+测试：`node --test probe/test/*.test.mjs`（116 项：单元 / 模拟故障 / Host+Client 集成）。
