@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-chatgpt-bridge-probe",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Read-only V1/V2 probe: can a DSH client bundle reach the sidebar <webview> and run executeJavaScript? Registers one local report route; changes nothing in the page.",
+  "description": "Read-only probe for the ChatGPT Bridge: V1 locate the sidebar <webview>, V2 executeJavaScript, V3 page state (URL/title/conversation/ready/login/CF/generating), V4 last completed assistant reply as Markdown, R tab resolver matrix. Registers one local report route; changes nothing in the page.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js"
@@ -12,8 +12,12 @@
     "index.js",
     "client.js",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "test"
   ],
+  "scripts": {
+    "test": "node --test test/core.test.mjs"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
