@@ -128,7 +128,18 @@ test('draftGuard: empty composer -> ok', () => {
 
 // ---------- 5 + 7. user message attribution must be exact and unambiguous ----------
 
-test('matchUserMessage: two messages sharing a prefix -> ambiguous', () => {
+test('matchUserMessage: two messages sharing a prefix -> none, never fuzzy match', () => {
+  const result = core.matchUserMessage({
+    text: '【DSH V5 发送测试】请只回复：收到',
+    candidates: [
+      { index: 2, turnIndex: 2, text: '【DSH V5 发送测试】请只回复：收到 谢谢' },
+      { index: 3, turnIndex: 3, text: '【DSH V5 发送测试】请只回复：收到吧' },
+    ],
+  })
+  assert.equal(result.status, 'none')
+})
+
+test('matchUserMessage: one exact plus one prefix-relative -> exact wins', () => {
   const result = core.matchUserMessage({
     text: '【DSH V5 发送测试】请只回复：收到',
     candidates: [
@@ -136,8 +147,8 @@ test('matchUserMessage: two messages sharing a prefix -> ambiguous', () => {
       { index: 3, turnIndex: 3, text: '【DSH V5 发送测试】请只回复：收到 谢谢' },
     ],
   })
-  assert.equal(result.status, 'ambiguous')
-  assert.equal(result.count, 2)
+  assert.equal(result.status, 'ok')
+  assert.equal(result.message.index, 2)
 })
 
 test('matchUserMessage: two identical messages -> ambiguous, never first-wins', () => {

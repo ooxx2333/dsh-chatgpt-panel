@@ -349,20 +349,87 @@ window.__ModuleLoader__.load({
     // be reused) and (b) in the same turn as the user message this request just
     // sent. If nothing qualifies we say so; if more than one qualifies we refuse
     // instead of guessing.
-    function pickReplyForRequest({ assistants, baselineIds, userTurnIndex, userIndex }) {
+    // Identity is a three-way agreement: the tab we picked, the page's own URL,
+    // and the page's DOM marker. Missing evidence is *not* agreement.
+    function identityCheck({ wanted, domConversationId, pageUrl, webviewUrl }) {
+      if (!/^[0-9a-zA-Z-]{8,64}$/.test(String(wanted ?? ''))) return { ok: false, status: 'INVALID_TARGET' }
+      if (conversationIdFromUrl(webviewUrl) !== wanted) {
+        return { ok: false, status: 'CONVERSATION_MISMATCH', reason: 'webview-url' }
+      }
+      if (!domConversationId) return { ok: false, status: 'CONVERSATION_MISMATCH', reason: 'missing-dom' }
+      if (domConversationId !== wanted) {
+        return { ok: false, status: 'CONVERSATION_MISMATCH', reason: 'dom-mismatch' }
+      }
+      if (conversationIdFromUrl(pageUrl) !== wanted) {
+        return { ok: false, status: 'CONVERSATION_MISMATCH', reason: 'page-url' }
+      }
+      return { ok: true }
+    }
+
+    function pageKey(value) {
+      try {
+        const parsed = new URL(String(value))
+        return parsed.origin + parsed.pathname + parsed.search
+      } catch {
+        return String(value ?? '')
+      }
+    }
+
+    // Checked immediately before the first keystroke: the page may have
+    // navigated while we were waiting, so the baseline snapshot alone is stale.
+    function preInsertGate({ wanted, baseline, current }) {
+      if (!baseline || !current) {
+        return { ok: false, status: 'CONVERSATION_MISMATCH', reason: 'missing-baseline' }
+      }
+      if (pageKey(baseline.pageUrl) !== pageKey(current.pageUrl)) {
+        return { ok: false, status: 'CONVERSATION_MISMATCH', reason: 'page-changed' }
+      }
+      return identityCheck({
+        wanted,
+        domConversationId: current.domConversationId,
+        pageUrl: current.pageUrl,
+        webviewUrl: current.webviewUrl,
+      })
+    }
+
+    // We never take the composer away from the user: a non-empty draft blocks
+    // the send outright instead of being backed up and restored.
+    function draftGuard({ composerText, composerTextLength }) {
+      const length = Number(composerTextLength) || String(composerText ?? '').length
+      if (length > 0) return { ok: false, status: 'COMPOSER_NOT_EMPTY', length }
+      return { ok: true }
+    }
+
+    // Attribution is exact: the whole normalised text must match one candidate.
+    // Prefix matching and first-wins are both forbidden.
+    function matchUserMessage({ text, candidates }) {
+      const needle = normalizeForCompare(text)
+      const exact = (candidates ?? []).filter((node) => normalizeForCompare(node && node.text) === needle)
+      if (exact.length === 0) return { status: 'none' }
+      if (exact.length > 1) {
+        return { status: 'ambiguous', count: exact.length, indexes: exact.map((node) => node.index) }
+      }
+      return { status: 'ok', message: exact[0] }
+    }
+
+    // Same-turn only. There is deliberately no document-order fallback: if the
+    // page cannot tell us which turn a reply belongs to, we do not claim it.
+    function pickReplyForRequest({ assistants, baselineIds, userTurnIndex }) {
       const known = new Set(baselineIds ?? [])
       const fresh = (assistants ?? []).filter((node) => node && node.id && !known.has(node.id))
-      let pool = fresh
-      if (userTurnIndex !== null && userTurnIndex !== undefined) {
-        const sameTurn = fresh.filter((node) => node.turnIndex === userTurnIndex)
-        if (sameTurn.length > 0) pool = sameTurn
-        else if (userIndex !== null && userIndex !== undefined) pool = fresh.filter((node) => node.index > userIndex)
-      } else if (userIndex !== null && userIndex !== undefined) {
-        pool = fresh.filter((node) => node.index > userIndex)
-      }
-      if (pool.length === 0) return { status: 'none' }
-      if (pool.length > 1) return { status: 'ambiguous', ids: pool.map((node) => node.id) }
-      return { status: 'ok', node: pool[0] }
+      if (userTurnIndex === null || userTurnIndex === undefined) return { status: 'no-turn-key' }
+      const sameTurn = fresh.filter((node) => node.turnIndex === userTurnIndex)
+      if (sameTurn.length === 0) return { status: 'none' }
+      if (sameTurn.length > 1) return { status: 'ambiguous', ids: sameTurn.map((node) => node.id) }
+      return { status: 'ok', node: sameTurn[0] }
+    }
+
+    function epochAllows({ startedEpoch, currentEpoch }) {
+      return startedEpoch !== null && startedEpoch !== undefined && startedEpoch === currentEpoch
+    }
+
+    function sendTimeoutOutcome() {
+      return { status: 'SEND_OUTCOME_UNKNOWN', resend: false }
     }
 
     // Completion is only `completed` when the page itself marks the answer
@@ -415,6 +482,12 @@ window.__ModuleLoader__.load({
       plainFromMarkdown,
       compareOf,
       conversationIdFromUrl,
+      identityCheck,
+      preInsertGate,
+      draftGuard,
+      matchUserMessage,
+      epochAllows,
+      sendTimeoutOutcome,
       pickReplyForRequest,
       completionOf,
       dedupeOf,
@@ -785,6 +858,7 @@ window.__ModuleLoader__.load({
         readyState: document.readyState,
         conversationId: conv ? conv.getAttribute('data-chatgpt-selection-conversation-id') : null,
         composerPresent: Boolean(composer),
+        composerText: composer ? textOf(composer).slice(0, 4000) : '',
         composerTextLength: composer ? (textOf(composer).length || (composer.value || '').length) : 0,
         sendButtonCount: document.querySelectorAll('[data-testid="send-button"]').length,
         stopPresent: document.querySelectorAll('[data-testid="stop-button"], button[aria-label*="Stop"], button[aria-label*="停止"]').length > 0,
@@ -800,6 +874,11 @@ window.__ModuleLoader__.load({
         const text = String(args.text || '')
         const composer = document.querySelector('div.ProseMirror[contenteditable="true"], div[contenteditable="true"][role="textbox"], #prompt-textarea, textarea[data-id], textarea')
         if (!composer) return { ok: false, reason: 'composer-missing' }
+        const existing = composer.innerText || composer.value || ''
+        // The composer belongs to the user. A draft here means "do not touch".
+        if (existing.trim().length > 0) {
+          return { ok: false, reason: 'composer-not-empty', composerTextLength: existing.length }
+        }
         composer.focus()
         if (composer.tagName === 'TEXTAREA' || composer.tagName === 'INPUT') {
           const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(composer), 'value')
@@ -807,15 +886,9 @@ window.__ModuleLoader__.load({
           else composer.value = text
           composer.dispatchEvent(new Event('input', { bubbles: true }))
         } else {
-          // Clear whatever the user may have half-typed, then insert at once.
-          const range = document.createRange()
-          range.selectNodeContents(composer)
-          const selection = window.getSelection()
-          selection.removeAllRanges()
-          selection.addRange(range)
-          document.execCommand('delete')
           const insertRange = document.createRange()
           insertRange.selectNodeContents(composer)
+          const selection = window.getSelection()
           selection.removeAllRanges()
           selection.addRange(insertRange)
           document.execCommand('insertText', false, text)
@@ -823,8 +896,8 @@ window.__ModuleLoader__.load({
         const composerText = (composer.innerText || composer.value || '')
         return {
           ok: true,
+          composerText,
           composerTextLength: composerText.length,
-          composerTextHead: composerText.slice(0, 80),
           sendButtonCount: document.querySelectorAll('[data-testid="send-button"]').length,
         }
       } catch (error) {
@@ -996,6 +1069,11 @@ window.__ModuleLoader__.load({
 
     async function runV5(command) {
       const t0 = Date.now()
+      // A reload drops this module and creates a new instance with a higher
+      // epoch. Any continuation that resumes after an await must re-check it,
+      // otherwise an orphaned run could still report against a new request.
+      const myEpoch = window.__chatgptBridgeEpoch
+      const stale = () => !epochAllows({ startedEpoch: myEpoch, currentEpoch: window.__chatgptBridgeEpoch })
       const report = (payload) => v5Report(command, payload)
       try {
         if (command.kind === 'snapshot') {
@@ -1019,32 +1097,108 @@ window.__ModuleLoader__.load({
         await report({ step: 'target', url: target.url, hidden: target.hidden })
 
         const baseline = await callInGuest(target.element, guestSnapshot)
+        if (stale()) return
         const baselineIds = baseline.assistants.map((node) => node.id).filter(Boolean)
         await report({
           step: 'baseline',
           url: baseline.url,
           conversationId: baseline.conversationId,
           composerPresent: baseline.composerPresent,
+          composerTextLength: baseline.composerTextLength,
           stopPresent: baseline.stopPresent,
           userCount: baseline.userCount,
           assistantCount: baseline.assistantCount,
           assistantIds: baselineIds,
           baselineAssistants: baseline.assistants.slice(-3),
         })
-        if (baseline.conversationId && baseline.conversationId !== wanted) {
-          await report({ step: 'error', error: 'CONVERSATION_MISMATCH', wanted, pageConversationId: baseline.conversationId })
+        const identity = identityCheck({
+          wanted,
+          domConversationId: baseline.conversationId,
+          pageUrl: baseline.url,
+          webviewUrl: target.url,
+        })
+        if (!identity.ok) {
+          await report({
+            step: 'error',
+            error: identity.status,
+            reason: identity.reason ?? null,
+            stage: 'baseline',
+            wanted,
+            pageUrl: baseline.url,
+            webviewUrl: target.url,
+            domConversationId: baseline.conversationId,
+          })
+          return
+        }
+        const draft = draftGuard({ composerText: baseline.composerText, composerTextLength: baseline.composerTextLength })
+        if (!draft.ok) {
+          await report({ step: 'error', error: draft.status, stage: 'baseline', length: draft.length })
+          return
+        }
+
+        // Re-confirm right before typing: the page may have navigated or
+        // re-rendered while we were talking to it.
+        const current = await callInGuest(target.element, guestSnapshot)
+        if (stale()) return
+        const gate = preInsertGate({
+          wanted,
+          baseline: { domConversationId: baseline.conversationId, pageUrl: baseline.url, webviewUrl: target.url },
+          current: { domConversationId: current.conversationId, pageUrl: current.url, webviewUrl: target.url },
+        })
+        if (!gate.ok) {
+          await report({
+            step: 'error',
+            error: gate.status,
+            reason: gate.reason ?? null,
+            stage: 'pre-insert',
+            pageUrl: current.url,
+            domConversationId: current.conversationId,
+          })
+          return
+        }
+        if (current.composerTextLength > 0) {
+          await report({ step: 'error', error: 'COMPOSER_NOT_EMPTY', stage: 'pre-insert', length: current.composerTextLength })
           return
         }
 
         const sentAt = new Date().toISOString()
-        const insertResult = await callInGuest(target.element, guestSend, { text: command.text })
+        let insertResult
+        try {
+          insertResult = await callInGuest(target.element, guestSend, { text: command.text })
+        } catch (error) {
+          const timedOut = error?.type === 'GUEST_CALL_TIMEOUT'
+          await report({ step: 'error', error: timedOut ? 'INSERT_TIMEOUT' : 'INSERT_FAILED', stage: 'insert', detail: String(error?.message ?? error) })
+          return
+        }
+        if (stale()) return
         await report({ step: 'inserted', insertedAt: sentAt, insertResult })
-        if (!insertResult || insertResult.ok !== true || insertResult.composerTextLength !== command.text.length) {
+        if (!insertResult || insertResult.ok !== true) {
           await report({ step: 'error', error: 'SEND_FAILED', stage: 'insert', insertResult })
           return
         }
+        if (normalizeForCompare(insertResult.composerText) !== normalizeForCompare(command.text)) {
+          await report({
+            step: 'error',
+            error: 'SEND_FAILED',
+            stage: 'insert-mismatch',
+            composerTextLength: insertResult.composerTextLength,
+            expectedLength: command.text.length,
+          })
+          return
+        }
         await sleep(700)
-        const submitResult = await callInGuest(target.element, guestSubmit)
+        let submitResult
+        try {
+          submitResult = await callInGuest(target.element, guestSubmit)
+        } catch (error) {
+          // The message may or may not have left: never retry, report unknown.
+          const outcome = sendTimeoutOutcome()
+          const detail = String(error?.message ?? error)
+          await v5PostResult(command, { status: outcome.status, stage: 'submit', detail, resend: outcome.resend })
+          await report({ step: 'error', error: outcome.status, stage: 'submit', detail, resend: outcome.resend })
+          return
+        }
+        if (stale()) return
         await report({ step: 'submitted', submittedAt: new Date().toISOString(), submitResult })
         if (!submitResult || submitResult.clicked !== true) {
           await report({ step: 'error', error: 'SEND_FAILED', stage: 'submit', submitResult })
@@ -1081,22 +1235,39 @@ window.__ModuleLoader__.load({
           try {
             snapshot = await callInGuest(target.element, guestSnapshot)
           } catch (error) {
-            await report({ step: 'error', error: 'POLL_FAILED', detail: String(error?.message ?? error) })
+            const detail = String(error?.message ?? error)
+            if (error?.type === 'GUEST_CALL_TIMEOUT') {
+              // Submit already happened; a lost poll cannot prove the message
+              // did not go out, so this is an unknown outcome, never a retry.
+              const unknown = sendTimeoutOutcome()
+              await v5PostResult(command, { status: unknown.status, stage: 'poll', detail, resend: unknown.resend })
+              await report({ step: 'error', error: unknown.status, stage: 'poll', detail, resend: unknown.resend })
+              return
+            }
+            await report({ step: 'error', error: 'POLL_FAILED', detail })
             return
           }
+          if (stale()) return
           const elapsed = Date.now() - t0
 
           if (userIndex === null && snapshot.users.length > baseline.userCount) {
             const fresh = snapshot.users.slice(baseline.userCount)
-            const needle = normalizeForCompare(command.text).slice(0, 40)
-            const match = fresh.find((user) => {
-              const candidate = normalizeForCompare(user.text).slice(0, 40)
-              return candidate.length > 0 && (needle.includes(candidate) || candidate.includes(needle.slice(0, 20)))
-            })
-            if (match) {
-              userIndex = match.index
-              userTurnIndex = match.turnIndex
-              await report({ step: 'user-message', elapsed, userIndex, userTurnIndex, textLength: match.textLength, attrs: match.attrs })
+            const match = matchUserMessage({ text: command.text, candidates: fresh })
+            if (match.status === 'ambiguous') {
+              outcome = { status: 'error', error: 'AMBIGUOUS_USER_TURN', count: match.count, indexes: match.indexes }
+              break
+            }
+            if (match.status === 'ok') {
+              userIndex = match.message.index
+              userTurnIndex = match.message.turnIndex
+              await report({
+                step: 'user-message',
+                elapsed,
+                userIndex,
+                userTurnIndex,
+                textLength: match.message.textLength,
+                attrs: match.message.attrs,
+              })
             }
           }
           if (userIndex === null) {
@@ -1112,8 +1283,11 @@ window.__ModuleLoader__.load({
             assistants: snapshot.assistants,
             baselineIds,
             userTurnIndex,
-            userIndex,
           })
+          if (pick.status === 'no-turn-key') {
+            outcome = { status: 'error', error: 'NO_TURN_KEY', reason: 'page did not expose a turn key for this reply' }
+            break
+          }
           if (pick.status === 'ambiguous') {
             outcome = { status: 'error', error: 'AMBIGUOUS_REPLY', ids: pick.ids }
             break
@@ -1151,6 +1325,14 @@ window.__ModuleLoader__.load({
 
         if (!outcome) outcome = { status: 'timeout' }
         if (outcome.status !== 'completed') {
+          // Converge the host queue too; a late/duplicate report is refused there.
+          await v5PostResult(command, {
+            status: outcome.status === 'timeout' ? 'timeout' : 'failed',
+            error: outcome.error ?? outcome.status,
+            userTurnIndex,
+            candidateId,
+            at: new Date().toISOString(),
+          })
           await report({
             step: outcome.status === 'timeout' ? 'timeout' : 'error',
             error: outcome.error ?? outcome.status,
@@ -1166,7 +1348,9 @@ window.__ModuleLoader__.load({
         }
 
         const extraction = await callInGuest(target.element, guestExtractById, { id: candidateId })
+        if (stale()) return
         if (!extraction || extraction.error) {
+          await v5PostResult(command, { status: 'failed', error: 'EXTRACT_FAILED' })
           await report({ step: 'error', error: 'EXTRACT_FAILED', detail: extraction?.error ?? 'empty' })
           return
         }
@@ -1176,6 +1360,7 @@ window.__ModuleLoader__.load({
 
         const payload = {
           step: 'done',
+          status: 'completed',
           ok: true,
           requestId: command.id,
           conversationId: command.conversationId,
@@ -1206,7 +1391,10 @@ window.__ModuleLoader__.load({
       if (v5Busy || !isActive()) return
       v5Busy = true
       try {
-        const response = await fetch(V5_NEXT + '?build=' + BUILD, { headers: { 'cache-control': 'no-store' } })
+        const response = await fetch(
+          V5_NEXT + '?build=' + BUILD + '&clientId=' + encodeURIComponent(String(TOKEN)) + '&epoch=' + encodeURIComponent(String(window.__chatgptBridgeEpoch ?? '')),
+          { headers: { 'cache-control': 'no-store' } },
+        )
         const data = await response.json()
         if (data && data.command) await runV5(data.command)
       } catch {
@@ -1236,6 +1424,11 @@ window.__ModuleLoader__.load({
 
     function apply() {
       try {
+        // Every load (including a hot reload) bumps the epoch. A run started by
+        // an older epoch sees the mismatch and stops instead of finishing into
+        // whatever command the new instance is handling.
+        const previous = Number(window.__chatgptBridgeEpoch) || 0
+        window.__chatgptBridgeEpoch = previous + 1
         window.__chatgptBridgeActive = TOKEN
       } catch {
         // A denied global only means the lane cannot be rotated; keep going.

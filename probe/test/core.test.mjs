@@ -398,11 +398,12 @@ test('pickReplyForRequest: nodes without ids cannot be attributed', () => {
   assert.equal(picked.status, 'none')
 })
 
-test('pickReplyForRequest: without turn keys the document order decides', () => {
+test('pickReplyForRequest: without turn keys -> no-turn-key', () => {
+  // V5.1: document order is not evidence of ownership. The old expectation
+  // (first reply after the user index wins) was exactly the P1 being fixed.
   const assistants = [reply('before', null, 0), reply('after', null, 3)]
   const picked = core.pickReplyForRequest({ assistants, baselineIds: [], userTurnIndex: null, userIndex: 1 })
-  assert.equal(picked.status, 'ok')
-  assert.equal(picked.node.id, 'after')
+  assert.equal(picked.status, 'no-turn-key')
 })
 
 // ---------- V5: completion verdicts ----------
