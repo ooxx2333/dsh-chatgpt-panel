@@ -8,8 +8,44 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildRelease } from './g364-release.js'
+import { buildRelease, digestEntries } from './g364-release.js'
 import { junctionTarget, runDeploy, TERMINAL } from './g366t4-runner.js'
+import { TRACKED_FILES } from '../build-identity.js'
+
+function sha256(buffer) {
+  return createHash('sha256').update(buffer).digest('hex')
+}
+
+/**
+ * T6: the release set no longer ships a committed build-identity.json (it is
+ * generated per release, because the commit cannot contain a hash of itself).
+ * The T4 drill builds its staging directory with the g364 builder, so it has to
+ * seal the identity the same way the T6 builder does: write build-identity.json
+ * for the commit being drilled and append it to the manifest.
+ */
+function sealIdentity(dir, commit) {
+  const files = {}
+  for (const name of TRACKED_FILES) {
+    files[name] = sha256(readFileSync(join(dir, name)))
+  }
+  const identity = {
+    schema: 1,
+    sourceCommit: commit,
+    generatedAt: '2026-12-09T00:00:00.000Z',
+    files,
+  }
+  const identityBytes = Buffer.from(JSON.stringify(identity, null, 2) + '\n')
+  writeFileSync(join(dir, 'build-identity.json'), identityBytes)
+  const manifestPath = join(dir, 'release-manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  manifest.files = [
+    ...manifest.files.filter((entry) => entry.path !== 'build-identity.json'),
+    { path: 'build-identity.json', bytes: identityBytes.length, sha256: sha256(identityBytes) },
+  ]
+  manifest.fileCount = manifest.files.length
+  manifest.digest = digestEntries(manifest.files)
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
+}
 
 function junction(link, target) {
   execFileSync('cmd', ['/c', 'mklink', '/J', link, target], { stdio: 'pipe' })
@@ -231,6 +267,7 @@ export function runDrill({ repo, commit }) {
   const root = mkdtempSync(join(tmpdir(), 'g366t4-'))
   const staged = join(root, 'staged')
   buildRelease({ repo, commit, outDir: staged })
+  sealIdentity(staged, commit)
 
   const results = []
   for (const scenario of scenarios) {
