@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "sourceCommit": "a213b0610f3796e71db95a95cebcc653ab31b0bb",
+  "generatedAt": "2026-12-09T12:56:47.474Z",
+  "files": {
+    "index.js": "20db117bcf0f9237c5b8a9a34f91afb5640583c4332be3b99b660754da292b41",
+    "build-identity.js": "3cd852057a063294c6de64b9ab3cebe9841be8339d8b246394bed3e5e47f0872",
+    "v5-status.js": "66c328a61ac342ad24f19c597fbe76fb03c3bad527f5a046a5100057f80856ef",
+    "v5-http.js": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717",
+    "v5-release.js": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c",
+    "v5-endpoints.js": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578",
+    "v5-audit.js": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0",
+    "queue.js": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722",
+    "release-auth.js": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5",
+    "client.js": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803",
+    "package.json": "8c35d7a4ad82a97124df089df9fef99c5bef07bad0016b7df4c45f4ae826d95a"
+  }
+}
