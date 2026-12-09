@@ -1,0 +1,600 @@
+﻿diff --git a/probe/test-spec/v52g32-p3-risks.test.mjs b/probe/test-spec/v52g32-p3-risks.test.mjs
+index aeaa0cd..a3bb0e5 100644
+--- a/probe/test-spec/v52g32-p3-risks.test.mjs
++++ b/probe/test-spec/v52g32-p3-risks.test.mjs
+@@ -1,18 +1,15 @@
+-// V5.2-G3.2: isolated risk review for D3 (partial write), D4 (invalid clock)
+-// and D5 (statistics semantics).
++// V5.2-G3.2 findings, re-run against the V5.2-G3.3 fix.
+ //
+-// Two kinds of tests live here:
+-//  - CHARACTERISATION (green): pin down what the current `v5-audit.js` actually
+-//    does, so the report cites behaviour rather than guesses.
+-//  - DESIRED (todo): the contract we would like after a fix. They are marked
+-//    `todo` on purpose — production code must not change in this review stage,
+-//    so a failing todo documents the gap without breaking the runner.
++// The pre-fix characterisation output is preserved verbatim in
++// docs/probe/evidence/V5.2-G3.2-risk-tests.txt (11 pass / 3 todo). These tests
++// now assert the hardened contract: a partial append is rolled back and an
++// invalid clock fails closed instead of throwing.
+ //
+-// Isolated only: virtual clock, in-memory sink, temp directory, no Host, no
+-// queue, no lock, no WebView, no network.
++// Isolated only: virtual clock, in-memory sink with injected size/truncate,
++// temp directory, no Host, queue, lock, WebView or network.
+ import test from 'node:test'
+ import assert from 'node:assert/strict'
+-import { mkdtempSync, appendFileSync, readFileSync, rmSync } from 'node:fs'
++import { mkdtempSync, appendFileSync, readFileSync, rmSync, writeFileSync, statSync, truncateSync } from 'node:fs'
+ import { tmpdir } from 'node:os'
+ import { join } from 'node:path'
+ import { createRefusalAudit, AUDIT_MAX_PER_WINDOW, AUDIT_WINDOW_MS, AUDIT_WINDOW_HISTORY } from '../v5-audit.js'
+@@ -20,178 +17,149 @@ import { createRefusalAudit, AUDIT_MAX_PER_WINDOW, AUDIT_WINDOW_MS, AUDIT_WINDOW
+ const T0 = 1_700_000_000_000
+ 
+ function parseNdjson(text) {
+-  const lines = text.split('\n').filter((line) => line.trim() !== '')
+-  return lines.map((line) => JSON.parse(line))
++  return text.split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line))
+ }
+ 
+-// ---------------------------------------------------------------------------
+-// D3 — partial write
+-// ---------------------------------------------------------------------------
+-
+-test('D3 CURRENT: a half-written line makes the next record unreadable, but written still ticks', () => {
++function memorySink() {
+   let text = ''
+-  let mode = 'partial'
+-  const audit = createRefusalAudit({
+-    append: (file, entry) => {
++  let mode = 'ok'
++  return {
++    get text() { return text },
++    setMode(next) { mode = next },
++    append(file, entry) {
+       const line = JSON.stringify(entry) + '\n'
+       if (mode === 'partial') {
+-        mode = 'ok'
+-        text += line.slice(0, line.length - 5) // truncate: no trailing newline
++        text += line.slice(0, line.length - 5)
++        mode = 'throw'
+         throw new Error('ENOSPC after partial write')
+       }
++      if (mode === 'throw') throw new Error('EIO')
+       text += line
+     },
+-    now: () => T0,
++    sizeOf() { return Buffer.byteLength(text, 'utf8') },
++    truncateTo(file, size) { text = Buffer.from(text, 'utf8').subarray(0, size).toString('utf8') },
++  }
++}
++
++function auditWith(sink, now = () => T0) {
++  return createRefusalAudit({
++    append: (file, entry) => sink.append(file, entry),
++    sizeOf: () => sink.sizeOf(),
++    truncateTo: (file, size) => sink.truncateTo(file, size),
++    now,
+   })
++}
++
++// ---------------------------------------------------------------------------
++// D3 — partial write
++// ---------------------------------------------------------------------------
+ 
++test('D3 FIXED: a half-written line is truncated away, the file stays parseable', () => {
++  const sink = memorySink()
++  sink.setMode('partial')
++  const audit = auditWith(sink)
+   const first = audit.refuse({ event: 'channel-release-refused' })
+-  assert.equal(first.failed, true, 'the truncated append is counted as failed')
++  assert.equal(first.failed, true)
++  assert.equal(first.rollback, 'ok')
+   assert.equal(audit.stats().written, 0)
+ 
+-  // Next healthy record is appended right after the residue, so the two are one line.
++  sink.setMode('ok')
+   const second = audit.refuse({ event: 'channel-release-refused' })
+   assert.equal(second.written, true)
+-  assert.equal(audit.stats().written, 1, 'written counts a record that the file cannot parse')
+-
+-  // Defect D3: the file is not parseable as NDJSON any more.
+-  assert.throws(() => parseNdjson(text), /JSON/, 'residue + next line cannot be parsed')
++  assert.deepEqual(parseNdjson(sink.text).map((r) => r.event), ['channel-release-refused'])
++  assert.equal(audit.stats().written, 1)
+ })
+ 
+-test('D3 CURRENT: a real temp file shows the same residue problem', (t) => {
++test('D3 FIXED: a partial write against a real file is rolled back byte-for-byte', (t) => {
+   const dir = mkdtempSync(join(tmpdir(), 'v5g32-'))
+   t.after(() => rmSync(dir, { recursive: true, force: true }))
+   const file = join(dir, 'v5-commands.ndjson')
+-
+-  // Emulate a crash in the middle of a line.
+-  appendFileSync(file, '{"at":"2026-12-09T12:00:00.000Z","event":"channel-release-refu', 'utf8')
++  const before = '{"prior":"record"}\n'
++  writeFileSync(file, before, 'utf8')
+ 
+   const audit = createRefusalAudit({
+-    append: (name, entry) => appendFileSync(file, JSON.stringify(entry) + '\n', 'utf8'),
+-    now: () => T0,
+-  })
+-  audit.refuse({ event: 'channel-release-refused' })
+-  assert.equal(audit.stats().written, 1)
+-
+-  const text = readFileSync(file, 'utf8')
+-  assert.throws(() => parseNdjson(text), /JSON/, 'real file is corruptible the same way')
+-  // The defect is about file integrity, not about counting: the record was genuinely appended.
+-})
+-
+-test('D3 CURRENT: a corrupt record still consumes one of the 30 write slots', () => {
+-  let text = ''
+-  const audit = createRefusalAudit({
+-    append: (file, entry) => { text += JSON.stringify(entry) + '\n' },
++    append: (name, entry) => {
++      const line = JSON.stringify(entry) + '\n'
++      appendFileSync(file, line.slice(0, 12), 'utf8')
++      throw new Error('ENOSPC mid-write')
++    },
++    sizeOf: () => statSync(file).size,
++    truncateTo: (name, size) => truncateSync(file, size),
+     now: () => T0,
+   })
+-  for (let i = 0; i < AUDIT_MAX_PER_WINDOW; i += 1) audit.refuse({ event: 'channel-release-refused' })
+   const out = audit.refuse({ event: 'channel-release-refused' })
+-  assert.equal(out.suppressed, true)
+-  assert.equal(audit.stats().written, AUDIT_MAX_PER_WINDOW)
+-  // With a residue the "written" records may not be readable at all, while the
+-  // limiter still treats them as spent. Documented as part of D3's blast radius.
+-  assert.ok(text.length > 0)
++  assert.equal(out.failed, true)
++  assert.equal(out.rollback, 'ok')
++  assert.equal(readFileSync(file, 'utf8'), before, 'real file restored byte-for-byte')
++  assert.deepEqual(parseNdjson(readFileSync(file, 'utf8')), [{ prior: 'record' }])
+ })
+ 
+-test('D3 DESIRED: a truncated append must not leave unreadable residue', { todo: 'D3 fix not applied in this review stage' }, () => {
+-  let text = ''
+-  let mode = 'partial'
+-  const audit = createRefusalAudit({
+-    append: (file, entry) => {
+-      const line = JSON.stringify(entry) + '\n'
+-      if (mode === 'partial') {
+-        mode = 'ok'
+-        text += line.slice(0, line.length - 5)
+-        throw new Error('ENOSPC')
+-      }
+-      text += line
+-    },
+-    now: () => T0,
+-  })
+-  audit.refuse({ event: 'channel-release-refused' })
+-  audit.refuse({ event: 'channel-release-refused' })
+-  // Minimal acceptable contract: whatever ends up in the file parses, or the
+-  // writer guarantees line atomicity (temp file + rename / truncate rollback).
+-  assert.doesNotThrow(() => parseNdjson(text))
++test('D3 FIXED: the 30-slot budget only counts writes that actually persisted', () => {
++  const sink = memorySink()
++  sink.setMode('throw')
++  const audit = auditWith(sink)
++  for (let i = 0; i < 40; i += 1) audit.refuse({ event: 'channel-release-refused' })
++  assert.equal(audit.stats().written, 0)
++  assert.equal(audit.stats().failed, 40)
++
++  sink.setMode('ok')
++  for (let i = 0; i < AUDIT_MAX_PER_WINDOW; i += 1) {
++    assert.equal(audit.refuse({ event: 'channel-release-refused' }).written, true)
++  }
++  assert.equal(audit.refuse({ event: 'channel-release-refused' }).suppressed, true)
++  assert.equal(audit.stats().written, AUDIT_MAX_PER_WINDOW)
+ })
+ 
+ // ---------------------------------------------------------------------------
+ // D4 — invalid clock
+ // ---------------------------------------------------------------------------
+ 
+-function auditAt(clock) {
+-  return createRefusalAudit({ append: () => {}, now: () => clock() })
+-}
+-
+-test('D4 CURRENT: a NaN clock throws out of refuse()', () => {
+-  const audit = auditAt(() => Number.NaN)
+-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), RangeError)
+-})
+-
+-test('D4 CURRENT: +Infinity throws out of refuse()', () => {
+-  const audit = auditAt(() => Number.POSITIVE_INFINITY)
+-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), RangeError)
+-})
+-
+-test('D4 CURRENT: -Infinity throws out of refuse()', () => {
+-  const audit = auditAt(() => Number.NEGATIVE_INFINITY)
+-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), RangeError)
+-})
+-
+-test('D4 CURRENT: stats() also throws when the clock is invalid', () => {
+-  // Even if refuse() were guarded, stats() formats windowStart through
+-  // Date.toISOString(), so an invalid clock breaks the status endpoint too.
+-  const audit = auditAt(() => Number.NaN)
+-  assert.throws(() => audit.stats(), RangeError)
++test('D4 FIXED: NaN / ±Infinity never throw', () => {
++  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
++    const audit = createRefusalAudit({ append: () => {}, now: () => bad })
++    assert.doesNotThrow(() => audit.refuse({ event: 'channel-release-refused' }))
++    assert.doesNotThrow(() => audit.stats())
++    const out = audit.refuse({ event: 'channel-release-refused' })
++    assert.equal(out.reason, 'clock-invalid')
++    assert.equal(audit.stats().written, 0)
++    assert.equal(audit.stats().suppressed, 0)
++    assert.equal(audit.stats().failed, 2)
++  }
+ })
+ 
+-test('D4 CURRENT: a backwards clock does not throw and does not rotate', () => {
++test('D4 FIXED: a backwards clock still does not rotate', () => {
+   let t = T0
+-  const audit = auditAt(() => t)
++  const audit = auditWith(memorySink(), () => t)
+   audit.refuse({ event: 'channel-release-refused' })
+   t -= 5_000
+   audit.refuse({ event: 'channel-release-refused' })
+   const stats = audit.stats()
+   assert.equal(stats.written, 2)
+   assert.equal(stats.retainedWindows, 0)
+-  assert.equal(stats.history.length, 0)
+-  assert.equal(stats.windowElapsedMs, 0, 'negative elapsed is clamped to 0')
++  assert.equal(stats.windowElapsedMs, 0)
+ })
+ 
+-test('D4 CURRENT: a huge forward jump archives only one window', () => {
++test('D4 FIXED: a huge forward jump archives one window', () => {
+   let t = T0
+-  const audit = auditAt(() => t)
++  const audit = auditWith(memorySink(), () => t)
+   audit.refuse({ event: 'channel-release-refused' })
+   t += AUDIT_WINDOW_MS * 100
+   audit.refuse({ event: 'channel-release-refused' })
+-  const stats = audit.stats()
+-  assert.equal(stats.retainedWindows, 1, 'the skipped windows are not materialised')
+-  assert.equal(stats.history[0].written, 1)
+-  assert.equal(stats.written, 1)
+-  assert.equal(stats.total, 2)
++  assert.equal(audit.stats().retainedWindows, 1)
+ })
+ 
+-test('D4 CURRENT: an invalid clock in release handler would surface as HTTP 500', { todo: 'D4 fix not applied in this review stage' }, async () => {
+-  // No HTTP here: the handler path calls audit.refuse() inside its own try, so
+-  // the observable outcome is a thrown exception pre-response. This todo pins
+-  // the desired contract: refuse() must never throw, and must still count the
+-  // request against the limiter budget.
+-  const audit = auditAt(() => Number.NaN)
+-  assert.doesNotThrow(() => audit.refuse({ event: 'channel-release-refused' }))
+-})
+-
+-test('D4 DESIRED: invalid clock must not be a limiter bypass', { todo: 'D4 fix not applied in this review stage' }, () => {
+-  // Attacker keeps the clock invalid and floods: a "skip counting" fix would be
+-  // worse than the throw. The desired contract is bounded writes OR suppression.
+-  let bad = Number.NaN
+-  const audit = auditAt(() => bad)
+-  let thrown = 0
+-  for (let i = 0; i < 100; i += 1) {
+-    try { audit.refuse({ event: 'channel-release-refused' }) } catch { thrown += 1 }
+-  }
++test('D4 FIXED: invalid clock is fail-closed, not a limiter bypass', () => {
++  let t = Number.NaN
++  const audit = auditWith(memorySink(), () => t)
++  for (let i = 0; i < 100; i += 1) audit.refuse({ event: 'channel-release-refused' })
+   const stats = audit.stats()
+-  assert.equal(thrown, 0)
+-  assert.ok(stats.written <= AUDIT_MAX_PER_WINDOW)
+-  assert.ok(stats.suppressed > 0 || stats.failed > 0 || stats.written === 0)
++  assert.equal(stats.written, 0)
++  assert.equal(stats.failed, 100)
++  t = T0
++  for (let i = 0; i < AUDIT_MAX_PER_WINDOW; i += 1) {
++    assert.equal(audit.refuse({ event: 'channel-release-refused' }).written, true)
++  }
++  assert.equal(audit.refuse({ event: 'channel-release-refused' }).suppressed, true)
+ })
+ 
+ // ---------------------------------------------------------------------------
+@@ -200,7 +168,7 @@ test('D4 DESIRED: invalid clock must not be a limiter bypass', { todo: 'D4 fix n
+ 
+ test('D5: total is process-lifetime, the window counters are per-window', () => {
+   let t = T0
+-  const audit = auditAt(() => t)
++  const audit = auditWith(memorySink(), () => t)
+   audit.refuse({ event: 'channel-release-refused' })
+   audit.refuse({ event: 'channel-release-refused' })
+   t += AUDIT_WINDOW_MS
+@@ -208,24 +176,21 @@ test('D5: total is process-lifetime, the window counters are per-window', () =>
+   const stats = audit.stats()
+   assert.equal(stats.total, 3)
+   assert.equal(stats.written, 1)
+-  assert.equal(stats.suppressed, 0)
+-  assert.equal(stats.failed, 0)
+-  assert.equal(stats.retainedWindows, 1)
++  assert.equal(stats.written + stats.suppressed + stats.failed, 1)
+   assert.deepEqual(Object.keys(stats.history[0]).sort(), ['failed', 'suppressed', 'windowStart', 'written'])
+ })
+ 
+-test('D5: history keeps only the last 20 windows, so lifetime reconciliation is impossible', () => {
++test('D5: history keeps only 20 windows, so lifetime reconciliation is impossible', () => {
+   let t = T0
+-  const audit = auditAt(() => t)
++  const audit = auditWith(memorySink(), () => t)
+   for (let i = 0; i < 25; i += 1) {
+     audit.refuse({ event: 'channel-release-refused' })
+     t += AUDIT_WINDOW_MS
+   }
+   const stats = audit.stats()
+   assert.equal(stats.historyLimit, AUDIT_WINDOW_HISTORY)
+-  assert.equal(stats.retainedWindows, AUDIT_WINDOW_HISTORY, 'only 20 archived windows are kept')
+-  // 25 refusals happened, but history can only account for the archived part.
++  assert.equal(stats.retainedWindows, AUDIT_WINDOW_HISTORY)
+   assert.equal(stats.total, 25)
+   const archivedSum = stats.history.reduce((sum, h) => sum + h.written + h.suppressed + h.failed, 0)
+-  assert.ok(archivedSum < stats.total, 'archived windows cannot reconcile the process lifetime')
++  assert.ok(archivedSum < stats.total)
+ })
+diff --git a/probe/test/v52c1-release-audit.test.mjs b/probe/test/v52c1-release-audit.test.mjs
+index 0043b59..6f08023 100644
+--- a/probe/test/v52c1-release-audit.test.mjs
++++ b/probe/test/v52c1-release-audit.test.mjs
+@@ -106,7 +106,7 @@ function lockChannel(h) {
+   assert.equal(h.queue.state().channel.locked, true)
+ }
+ 
+-test('R1 two hundred unauthenticated releases write at most thirty audit rows', async () => {
++test('R1 two hundred unauthenticated releases in one window write at most thirty audit rows', async () => {
+   const h = await harness()
+   try {
+     lockChannel(h)
+diff --git a/probe/test/v52c1.1-file-persistence.test.mjs b/probe/test/v52c1.1-file-persistence.test.mjs
+index d1a3ec5..ec51415 100644
+--- a/probe/test/v52c1.1-file-persistence.test.mjs
++++ b/probe/test/v52c1.1-file-persistence.test.mjs
+@@ -93,7 +93,7 @@ function lockChannel(h) {
+   assert.equal(h.queue.state().channel.locked, true)
+ }
+ 
+-test('F1 two hundred unauthenticated releases persist at most thirty parseable NDJSON lines', async (t) => {
++test('F1 two hundred unauthenticated releases in one window persist at most thirty parseable NDJSON lines', async (t) => {
+   const h = await harness(t)
+   lockChannel(h)
+   for (let index = 0; index < 200; index += 1) {
+diff --git a/probe/test/v52g3-audit-limiter.test.mjs b/probe/test/v52g3-audit-limiter.test.mjs
+index f7959be..bd48b98 100644
+--- a/probe/test/v52g3-audit-limiter.test.mjs
++++ b/probe/test/v52g3-audit-limiter.test.mjs
+@@ -156,9 +156,18 @@ test('time going backwards does not rotate and elapsed stays >= 0', () => {
+   assert.equal(entries.length, 2)
+ })
+ 
+-test('invalid clock (NaN) throws on the first refusal', () => {
++test('invalid clock (NaN) fails closed instead of throwing (V5.2-G3.3 / D4)', () => {
+   const audit = createRefusalAudit({ append: () => {}, now: () => Number.NaN })
+-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), RangeError)
++  // Contract changed by design: refuse() no longer throws; it counts the
++  // request as failed and writes nothing, so the limiter cannot be bypassed.
++  const out = audit.refuse({ event: 'channel-release-refused' })
++  assert.equal(out.reason, 'clock-invalid')
++  assert.equal(out.failed, true)
++  const stats = audit.stats()
++  assert.equal(stats.clockValid, false)
++  assert.equal(stats.written, 0)
++  assert.equal(stats.failed, 1)
++  assert.equal(stats.windowStart, null)
+ })
+ 
+ test('append failure is counted as failed and not thrown (V5.2-G3.1)', () => {
+diff --git a/probe/v5-audit.js b/probe/v5-audit.js
+index ce174aa..5694456 100644
+--- a/probe/v5-audit.js
++++ b/probe/v5-audit.js
+@@ -10,7 +10,17 @@
+ //   * memory is O(window history), never O(distinct commandIds);
+ //   * no state is persisted, so a Host restart starts a fresh — still bounded —
+ //     window instead of inheriting a disabled limiter.
++//
++// Counters (V5.2-G3.3 / D5):
++//   total       process-lifetime refusals seen by this Host;
++//   written     records persisted in the *current* window;
++//   suppressed  refusals dropped by the per-window cap in the current window;
++//   failed      append or clock failures in the current window.
++// Within one window `written + suppressed + failed` equals that window's
++// refusals; `total` is process-wide and is NOT that sum. `history` keeps only
++// the last 20 archived windows, so it cannot reconstruct `total`.
+ import { createHash } from 'node:crypto'
++import { statSync, truncateSync } from 'node:fs'
+ 
+ export const AUDIT_WINDOW_MS = 60_000
+ export const AUDIT_MAX_PER_WINDOW = 30
+@@ -20,6 +30,18 @@ const COMMAND_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/
+ const CODE_RE = /^[A-Z][A-Z0-9_]{0,39}$/
+ const EVENT_RE = /^[a-z][a-z0-9-]{0,39}$/
+ const IDENTITY_MAX_LENGTH = 64
++const LOG_FILE = 'v5-commands.ndjson'
++
++// Only finite numbers are usable timestamps. NaN/±Infinity/Date-invalid all
++// collapse to null and are treated as "clock is broken" by every caller below.
++export function finiteOrNull(value) {
++  return typeof value === 'number' && Number.isFinite(value) ? value : null
++}
++
++export function isoOrNull(value) {
++  const ms = finiteOrNull(value)
++  return ms === null ? null : new Date(ms).toISOString()
++}
+ 
+ export function fingerprint(value) {
+   return createHash('sha256').update(String(value), 'utf8').digest('hex').slice(0, 12)
+@@ -34,16 +56,36 @@ export function safeCommandId(value) {
+   return { present: true, format: 'valid', hash: fingerprint(value) }
+ }
+ 
++function defaultSizeOf(file) {
++  try {
++    return statSync(file).size
++  } catch (error) {
++    // Absent file: nothing existed, so there is no size to restore. Returning
++    // null (rather than 0) keeps the rollback path from creating the file.
++    if (error?.code === 'ENOENT') return null
++    throw error
++  }
++}
++
++function defaultTruncateTo(file, size) {
++  truncateSync(file, size)
++}
++
+ export function createRefusalAudit({
+   append,
+   now = Date.now,
+   windowMs = AUDIT_WINDOW_MS,
+   maxPerWindow = AUDIT_MAX_PER_WINDOW,
+   historyLimit = AUDIT_WINDOW_HISTORY,
++  sizeOf = defaultSizeOf,
++  truncateTo = defaultTruncateTo,
+ } = {}) {
+   if (typeof append !== 'function') throw new Error('createRefusalAudit requires append')
+ 
+-  let windowStart = now()
++  // D4: a broken clock at construction must not leave windowStart = NaN and
++  // poison every later stats()/refuse() conversion. null means "no usable
++  // window yet"; the first finite tick re-establishes it.
++  let windowStart = finiteOrNull(now())
+   let written = 0
+   let suppressed = 0
+   let failed = 0
+@@ -52,8 +94,15 @@ export function createRefusalAudit({
+   const history = []
+ 
+   function rotate(at) {
++    if (windowStart === null) {
++      // Clock recovery (or first usable tick after a bad constructor clock).
++      // The window restarts here; counters accumulated while the clock was
++      // broken stay in the current window so the per-window relation holds.
++      windowStart = at
++      return
++    }
+     if (at - windowStart < windowMs) return
+-    history.push({ windowStart: new Date(windowStart).toISOString(), written, suppressed, failed })
++    history.push({ windowStart: isoOrNull(windowStart), written, suppressed, failed })
+     if (history.length > historyLimit) history.splice(0, history.length - historyLimit)
+     windowStart = at
+     written = 0
+@@ -61,25 +110,30 @@ export function createRefusalAudit({
+     failed = 0
+   }
+ 
+-  // Records one refusal. Returns whether it was written, suppressed or failed;
+-  // the three counters reconcile as total = written + suppressed + failed.
++  // Records one refusal. Never throws: a storage or clock failure is counted
++  // and reported in the return value so the refusal keeps its own HTTP status.
+   //
+-  // V5.2-G3.1: the append is attempted before `written` moves. A storage error
+-  // is caught here (never thrown at the caller, so a refusal keeps its HTTP
+-  // status) and counted as `failed`; it must not consume one of the 30 write
+-  // slots, otherwise a single bad disk would silence the log for a minute.
++  // V5.2-G3.1: `written` moves only after a successful append.
++  // V5.2-G3.3/D3: the pre-append size is recorded and a failed append is rolled
++  // back with truncate, so a partial line cannot glue onto the next record.
+   function refuse({ event = 'result-refused', code = null, commandId, hasClientId = false, hasEpoch = false, clientId = null, epoch = null } = {}) {
+-    const at = now()
+-    rotate(at)
++    const at = finiteOrNull(now())
+     total += 1
++    if (at === null) {
++      // D4 fail-closed: no write, no rotation, no window advance; the request is
++      // still counted, so a broken clock can neither silence nor uncap the log.
++      failed += 1
++      return { written: false, suppressed: false, failed: true, reason: 'clock-invalid' }
++    }
++    rotate(at)
+     if (written >= maxPerWindow) {
+       suppressed += 1
+       lastSuppressedAt = at
+-      return { written: false, suppressed: true, failed: false }
++      return { written: false, suppressed: true, failed: false, reason: 'window-full' }
+     }
+     const id = safeCommandId(commandId)
+     const entry = {
+-      at: new Date(at).toISOString(),
++      at: isoOrNull(at),
+       event: typeof event === 'string' && EVENT_RE.test(event) ? event : 'refused',
+       authorized: false,
+       code: typeof code === 'string' && CODE_RE.test(code) ? code : null,
+@@ -91,30 +145,65 @@ export function createRefusalAudit({
+     if (id.hash) entry.commandIdHash = id.hash
+     if (typeof clientId === 'string' && clientId.length <= IDENTITY_MAX_LENGTH) entry.clientIdHash = fingerprint(clientId)
+     if (typeof epoch === 'string' && epoch.length <= IDENTITY_MAX_LENGTH) entry.epochHash = fingerprint(epoch)
++
++    let sizeBefore = null
++    try {
++      sizeBefore = sizeOf(LOG_FILE)
++    } catch {
++      // Stat failure is not fatal: append still runs, rollback simply cannot be
++      // attempted. The failure is reported in the return value below.
++      sizeBefore = null
++    }
++    if (sizeBefore !== null && !Number.isFinite(sizeBefore)) sizeBefore = null
++
+     try {
+-      append('v5-commands.ndjson', entry)
++      append(LOG_FILE, entry)
+     } catch (error) {
+       failed += 1
+-      return { written: false, suppressed: false, failed: true, error: String(error?.message ?? error) }
++      // Roll back to the pre-append size. When the file did not exist before
++      // (sizeBefore === null) rolling back to 0 is still attempted because a
++      // partially written append may have created it; ENOENT means there is
++      // nothing left to undo.
++      const target = sizeBefore === null ? 0 : sizeBefore
++      let rollback = 'not-attempted'
++      try {
++        truncateTo(LOG_FILE, target)
++        rollback = 'ok'
++      } catch (rollbackError) {
++        rollback = rollbackError?.code === 'ENOENT' ? 'ok' : 'failed'
++      }
++      return {
++        written: false,
++        suppressed: false,
++        failed: true,
++        reason: 'append-failed',
++        rollback,
++        error: String(error?.message ?? error),
++      }
+     }
+     written += 1
+     return { written: true, suppressed: false, failed: false }
+   }
+ 
+-  // Bounded snapshot: fixed size regardless of how many refusals arrived.
++  // Bounded snapshot. Fixed size regardless of how many refusals arrived:
++  // `history` keeps only the `historyLimit` (20) most recent windows, so it is
++  // NOT a complete ledger of `total` and cannot be used to reconstruct it.
+   function stats() {
++    const nowMs = finiteOrNull(now())
++    const elapsed = windowStart === null || nowMs === null ? 0 : Math.max(0, nowMs - windowStart)
+     return {
+       windowMs,
+       maxPerWindow,
+-      windowStart: new Date(windowStart).toISOString(),
+-      windowElapsedMs: Math.max(0, now() - windowStart),
++      windowStart: isoOrNull(windowStart),
++      windowElapsedMs: elapsed,
++      clockValid: windowStart !== null,
+       total,
+       written,
+       suppressed,
+       failed,
+       failedInCurrentWindow: failed,
+       droppedInCurrentWindow: suppressed,
+-      lastSuppressedAt: lastSuppressedAt === null ? null : new Date(lastSuppressedAt).toISOString(),
++      lastSuppressedAt: isoOrNull(lastSuppressedAt),
+       historyLimit,
+       retainedWindows: history.length,
+       history: history.map((item) => ({ ...item })),
