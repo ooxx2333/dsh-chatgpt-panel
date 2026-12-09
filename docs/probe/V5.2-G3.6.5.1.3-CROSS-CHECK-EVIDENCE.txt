@@ -1,0 +1,35 @@
+# V5.2-G3.6.5.1.3 cross-consistency evidence
+
+generated: 2026-12-09T14:03:06.896Z
+mode: docs-only; no Host HTTP; no writes except this report
+
+| id | kind | check | result | detail |
+| --- | --- | --- | --- | --- |
+| T1 | text | 部署顺序 4<5<6<7<8 | PASS |  |
+| T2 | text | 状态清单以扫描为基准、不得硬编码 | PASS |  |
+| T3 | text | 扫描/分类计数不一致 → BACKUP_INVENTORY_MISMATCH | PASS |  |
+| T4 | text | 恢复边界：锁/队列语义不自动处理 | PASS |  |
+| T5 | text | A 为唯一回滚目标，B 非回滚目标 | PASS |  |
+| T6 | text | previous.old 非回滚点且验收前不删除 | PASS |  |
+| T7 | text | 8.5 失败严格规则：拓扑不完整不启动 A | PASS |  |
+| T8 | text | 附录 B 含 TOPOLOGY_INCOMPLETE → BLOCKED_STOPPED | PASS |  |
+| T9 | text | 逆向矩阵含 6 种情形 | PASS |  |
+| T10 | text | 逆向矩阵无“可启动 A”的例外 | PASS |  |
+| T11 | text | 统一规则含：停机、保锁、不重试、不删除、证据、TOPOLOGY_INCOMPLETE | PASS |  |
+| T12 | text | 清理仅在 step 11 通过后 | PASS |  |
+| T13 | text | 禁止自动清锁/队列恢复 | PASS |  |
+| S1 | semantic | scanned.count == classified.count（证据 JSON） | PASS |  |
+| S2 | semantic | 扫描集合与分类集合一一对应（无缺项/多项） | PASS |  |
+| S3 | semantic | 证据 JSON 自检字段全为真 | PASS |  |
+| S4 | semantic | 矩阵文档列出全部 10 个扫描对象 | PASS |  |
+| S5 | semantic | 每个扫描对象在矩阵中恰好有一行（`| \`name\` | class |`） | PASS |  |
+| S6 | semantic | R 类恢复许可与文档一致（R→允许字节，E/N→禁止） | PASS |  |
+| S7 | semantic | X 类均带理由 | PASS |  |
+| S8 | semantic | audit 缺失有显式记录（persisted=false） | PASS |  |
+| S9 | semantic | 锁文件缺失有显式记录 | PASS |  |
+| S10 | semantic | 清单判定规则包含“部署时扫描为准，不沿用本文” | PASS |  |
+| S11 | semantic | 主文 §3.1 参考矩阵与证据 JSON 分类一致（抽样校验 R 类三件） | PASS |  |
+| S12 | semantic | v5-events.ndjson 为 N（禁止恢复） | PASS |  |
+
+total: 25, pass: 25, fail: 0
+VERDICT: CONSISTENT

@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-12-09T14:06:00.000Z",
+  "method": "read-only directory enumeration + Get-FileHash SHA256; no Host HTTP, no writes",
+  "dir": "C:\\Users\\123\\.dsh\\chatgpt-bridge-probe",
+  "scanned": {
+    "count": 10,
+    "items": [
+      { "name": "events.ndjson", "size": 2718351, "sha256": "8d8318a38f50e31e37317fa3f7c98643322636c0ed9fa880dabe40a2a19b020c" },
+      { "name": "result.json", "size": 1724, "sha256": "439bbdd22ebde6da40f94403c472f9258d2c177b3aaa469c24a1f701fa147b10" },
+      { "name": "v51-queue.json", "size": 1677, "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581" },
+      { "name": "v52-postcheck-dryrun.json", "size": 5358, "sha256": "de7b534b4196950a1086566deee1a2c857c2862defc8c30e8b671c2e4741d3b1" },
+      { "name": "v52-postcheck.json", "size": 5084, "sha256": "1c46b05c574a051ebd2964a20729d8be3cfbf0c3fafc49a8b60ae6459226d240" },
+      { "name": "v52-preflight.json", "size": 3083, "sha256": "2e5f83d096f916f523babe1888b3e2d217dbfba07e6b9d75f0206c48e302e93c" },
+      { "name": "v5-commands.ndjson", "size": 8619, "sha256": "d22aa437d49b0646a04c926f6254325a49909ec48e7bfa1ec8260b63add8800b" },
+      { "name": "v5-events.ndjson", "size": 82560, "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781" },
+      { "name": "v5-results.ndjson", "size": 4502, "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57" },
+      { "name": "v5-verdicts.ndjson", "size": 5742, "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33" }
+    ]
+  },
+  "classified": {
+    "count": 10,
+    "items": [
+      { "name": "v51-queue.json", "class": "R", "restore": true, "reason": "queue + channel.locked/reason/since (host-restart lock field) + outcome_unknown" },
+      { "name": "v5-commands.ndjson", "class": "R", "restore": true, "reason": "command lifecycle; used to judge outcome_unknown on recovery" },
+      { "name": "v5-results.ndjson", "class": "R", "restore": true, "reason": "result records; dedupe/re-read basis" },
+      { "name": "v5-events.ndjson", "class": "N", "restore": false, "reason": "append-only audit/lifecycle stream; restore would rewrite history" },
+      { "name": "v5-verdicts.ndjson", "class": "E", "restore": false, "reason": "verdict records; evidence only" },
+      { "name": "result.json", "class": "E", "restore": false, "reason": "panel/client snapshot; evidence only" },
+      { "name": "events.ndjson", "class": "E", "restore": false, "reason": "panel event stream (~2.7MB); evidence only" },
+      { "name": "v52-preflight.json", "class": "E", "restore": false, "reason": "deployment preflight log; evidence only" },
+      { "name": "v52-postcheck.json", "class": "E", "restore": false, "reason": "deployment postcheck log; evidence only" },
+      { "name": "v52-postcheck-dryrun.json", "class": "E", "restore": false, "reason": "deployment dry-run log; evidence only" }
+    ]
+  },
+  "excluded": [
+    { "name": "(audit persistent file)", "class": "X", "reason": "this build has status.audit.persisted=false (in-memory only); no file exists on disk; refusals land in v5-events.ndjson" },
+    { "name": "(*.lock files)", "class": "X", "reason": "no lock files in directory; host-restart/channel locks are fields of v51-queue.json" },
+    { "name": "(releases/ staging/ backups/ logs/ current/ previous/ next)", "class": "X", "reason": "deployment namespace, handled by main doc §1/§4" },
+    { "name": "(*.tmp, ~*)", "class": "X", "reason": "none present; any future occurrence is an unknown object and must fail inventory coverage" }
+  ],
+  "checks": {
+    "scannedEqualsClassified": true,
+    "everyScannedClassified": true,
+    "unknownClassified": [],
+    "missingScan": [],
+    "extraClassified": []
+  }
+}
