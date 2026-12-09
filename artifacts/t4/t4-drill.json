@@ -1,0 +1,427 @@
+{
+  "schema": "g366t4-drill/1",
+  "runAt": "2026-12-09T15:33:14.845Z",
+  "repo": ".",
+  "commit": "3eda44b275c4c2bb68e134fb70566ecf25be9d6d",
+  "tempRoot": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd",
+  "passed": 15,
+  "total": 15,
+  "scenarios": [
+    {
+      "id": "S01-normal",
+      "pass": true,
+      "expect": "SUCCESS",
+      "terminal": "SUCCESS",
+      "note": null,
+      "facts": {
+        "backupVerified": true,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": true,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-s1iWNF\\releases\\B",
+        "identityAccepted": true,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "SUCCESS",
+        "stage": "post-verify",
+        "error": null
+      },
+      "switch": {
+        "ok": true,
+        "filesRestored": null,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-s1iWNF\\releases\\B",
+        "identityAccepted": null,
+        "stage": "swapped",
+        "error": null,
+        "previous": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-s1iWNF\\current.prev-2026-12-09T15-33-12-504Z",
+        "recovered": null,
+        "orphan": null
+      },
+      "rollback": null
+    },
+    {
+      "id": "S02-identity-source-mismatch",
+      "pass": true,
+      "expect": "IDENTITY_INVALID",
+      "terminal": "IDENTITY_INVALID",
+      "note": null,
+      "facts": {
+        "backupVerified": false,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": false,
+        "junctionSwitched": false,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-iphfBl\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "IDENTITY_INVALID",
+        "stage": "input",
+        "error": "IDENTITY_SOURCE_MISMATCH"
+      },
+      "switch": null,
+      "rollback": null
+    },
+    {
+      "id": "S03-release-file-modified",
+      "pass": true,
+      "expect": "RELEASE_INVALID",
+      "terminal": "RELEASE_INVALID",
+      "note": null,
+      "facts": {
+        "backupVerified": false,
+        "releaseVerified": false,
+        "expectedCurrentAccepted": false,
+        "junctionSwitched": false,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-huhBZQ\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "RELEASE_INVALID",
+        "stage": "input",
+        "error": "FILE_MODIFIED"
+      },
+      "switch": null,
+      "rollback": null
+    },
+    {
+      "id": "S04-backup-verify-fails",
+      "pass": true,
+      "expect": "BACKUP_INVALID",
+      "terminal": "BACKUP_INVALID",
+      "note": null,
+      "facts": {
+        "backupVerified": false,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": true,
+        "junctionSwitched": false,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-PtZWYQ\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "BACKUP_INVALID",
+        "stage": "backup",
+        "error": "BACKUP_NOT_VERIFIED"
+      },
+      "switch": null,
+      "rollback": null
+    },
+    {
+      "id": "S05-expectedCurrent-mismatch",
+      "pass": true,
+      "expect": "EXPECTED_CURRENT_MISMATCH",
+      "terminal": "EXPECTED_CURRENT_MISMATCH",
+      "note": null,
+      "facts": {
+        "backupVerified": false,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": false,
+        "junctionSwitched": false,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-0P40JR\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "EXPECTED_CURRENT_MISMATCH",
+        "stage": "input",
+        "error": "UNEXPECTED_CURRENT"
+      },
+      "switch": null,
+      "rollback": null
+    },
+    {
+      "id": "S06-fail-before-switch",
+      "pass": true,
+      "expect": "SWITCH_FAILED",
+      "terminal": "SWITCH_FAILED",
+      "note": null,
+      "facts": {
+        "backupVerified": true,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": true,
+        "junctionSwitched": false,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-qabI65\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "SWITCH_FAILED",
+        "stage": "switch",
+        "error": "PREPARE_FAILED:injected prepare failure"
+      },
+      "switch": {
+        "ok": false,
+        "stage": "prepare",
+        "error": "PREPARE_FAILED:injected prepare failure"
+      },
+      "rollback": null
+    },
+    {
+      "id": "S07-fail-between-renames",
+      "pass": true,
+      "expect": "SWITCH_FAILED_RECOVERED",
+      "terminal": "SWITCH_FAILED_RECOVERED",
+      "note": null,
+      "facts": {
+        "backupVerified": true,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": true,
+        "junctionSwitched": false,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-UNpw9t\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "SWITCH_FAILED_RECOVERED",
+        "stage": "switch",
+        "error": "SWAP_FAILED:INJECTED_BETWEEN_RENAMES"
+      },
+      "switch": {
+        "ok": false,
+        "filesRestored": null,
+        "junctionSwitched": false,
+        "currentPointsTo": null,
+        "identityAccepted": null,
+        "stage": "between-renames",
+        "error": "SWAP_FAILED:INJECTED_BETWEEN_RENAMES",
+        "previous": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-UNpw9t\\current.prev-2026-12-09T15-33-13-309Z",
+        "recovered": true,
+        "orphan": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-UNpw9t\\current.next-2026-12-09T15-33-13-309Z"
+      },
+      "rollback": null
+    },
+    {
+      "id": "S08-stop-after-swap-rollback-ok",
+      "pass": true,
+      "expect": "ROLLED_BACK",
+      "terminal": "ROLLED_BACK",
+      "note": null,
+      "facts": {
+        "backupVerified": true,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": true,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-13WrOL\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": true,
+        "rollbackSuccess": true,
+        "terminalState": "ROLLED_BACK",
+        "stage": "switch",
+        "error": "INTERRUPTED_AFTER_SWAP"
+      },
+      "switch": {
+        "ok": false,
+        "filesRestored": null,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-13WrOL\\releases\\B",
+        "identityAccepted": null,
+        "stage": "interrupted-after-swap",
+        "error": "INTERRUPTED_AFTER_SWAP",
+        "previous": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-13WrOL\\current.prev-2026-12-09T15-33-13-504Z",
+        "recovered": null,
+        "orphan": null
+      },
+      "rollback": {
+        "ok": true,
+        "stage": "swapped",
+        "error": null
+      }
+    },
+    {
+      "id": "S09-post-identity-fails-rollback-ok",
+      "pass": true,
+      "expect": "ROLLED_BACK",
+      "terminal": "ROLLED_BACK",
+      "note": null,
+      "facts": {
+        "backupVerified": true,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": true,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-wdKBae\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": true,
+        "rollbackSuccess": true,
+        "terminalState": "ROLLED_BACK",
+        "stage": "post-verify",
+        "error": "POST_VERIFY_FAILED"
+      },
+      "switch": {
+        "ok": true,
+        "filesRestored": null,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-wdKBae\\releases\\B",
+        "identityAccepted": null,
+        "stage": "swapped",
+        "error": null,
+        "previous": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-wdKBae\\current.prev-2026-12-09T15-33-13-839Z",
+        "recovered": null,
+        "orphan": null
+      },
+      "rollback": {
+        "ok": true,
+        "stage": "swapped",
+        "error": null
+      }
+    },
+    {
+      "id": "S10-rollback-fails-blocked",
+      "pass": true,
+      "expect": "BLOCKED",
+      "terminal": "BLOCKED",
+      "note": null,
+      "facts": {
+        "backupVerified": true,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": true,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-78GEgR\\releases\\B",
+        "identityAccepted": false,
+        "rollbackAttempted": true,
+        "rollbackSuccess": false,
+        "terminalState": "BLOCKED",
+        "stage": "post-verify",
+        "error": "POST_VERIFY_FAILED"
+      },
+      "switch": {
+        "ok": true,
+        "filesRestored": null,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-78GEgR\\releases\\B",
+        "identityAccepted": null,
+        "stage": "swapped",
+        "error": null,
+        "previous": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-78GEgR\\current.prev-2026-12-09T15-33-14-174Z",
+        "recovered": null,
+        "orphan": null
+      },
+      "rollback": {
+        "ok": false,
+        "stage": "start",
+        "error": "TARGET_MISSING"
+      }
+    },
+    {
+      "id": "S11-repeat-deploy-stale-expectation",
+      "pass": true,
+      "expect": "EXPECTED_CURRENT_MISMATCH",
+      "terminal": "EXPECTED_CURRENT_MISMATCH",
+      "note": null,
+      "facts": {
+        "backupVerified": false,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": false,
+        "junctionSwitched": false,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-57276T\\releases\\B",
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "EXPECTED_CURRENT_MISMATCH",
+        "stage": "input",
+        "error": "UNEXPECTED_CURRENT"
+      },
+      "switch": null,
+      "rollback": null
+    },
+    {
+      "id": "S12-current-missing",
+      "pass": true,
+      "expect": "EXPECTED_CURRENT_MISMATCH",
+      "terminal": "EXPECTED_CURRENT_MISMATCH",
+      "note": null,
+      "facts": {
+        "backupVerified": false,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": false,
+        "junctionSwitched": false,
+        "currentPointsTo": null,
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "EXPECTED_CURRENT_MISMATCH",
+        "stage": "input",
+        "error": "UNEXPECTED_CURRENT"
+      },
+      "switch": null,
+      "rollback": null
+    },
+    {
+      "id": "S13-target-outside-allowed-root",
+      "pass": true,
+      "expect": "INPUT_REJECTED",
+      "terminal": "INPUT_REJECTED",
+      "note": null,
+      "facts": {
+        "backupVerified": false,
+        "releaseVerified": false,
+        "expectedCurrentAccepted": false,
+        "junctionSwitched": false,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-xyzLSJ\\releases\\A",
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "INPUT_REJECTED",
+        "stage": "input",
+        "error": "PATH_OUTSIDE_ALLOWED_ROOT"
+      },
+      "switch": null,
+      "rollback": null
+    },
+    {
+      "id": "S14-current-outside-allowed-root",
+      "pass": true,
+      "expect": "INPUT_REJECTED",
+      "terminal": "INPUT_REJECTED",
+      "note": null,
+      "facts": {
+        "backupVerified": false,
+        "releaseVerified": false,
+        "expectedCurrentAccepted": false,
+        "junctionSwitched": false,
+        "currentPointsTo": null,
+        "identityAccepted": false,
+        "rollbackAttempted": false,
+        "rollbackSuccess": false,
+        "terminalState": "INPUT_REJECTED",
+        "stage": "input",
+        "error": "PATH_OUTSIDE_ALLOWED_ROOT"
+      },
+      "switch": null,
+      "rollback": null
+    },
+    {
+      "id": "S15-blocked-scene-retained",
+      "pass": true,
+      "expect": "BLOCKED",
+      "terminal": "BLOCKED",
+      "note": null,
+      "facts": {
+        "backupVerified": true,
+        "releaseVerified": true,
+        "expectedCurrentAccepted": true,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-HPP8gP\\releases\\B",
+        "identityAccepted": false,
+        "rollbackAttempted": true,
+        "rollbackSuccess": false,
+        "terminalState": "BLOCKED",
+        "stage": "post-verify",
+        "error": "POST_VERIFY_FAILED"
+      },
+      "switch": {
+        "ok": true,
+        "filesRestored": null,
+        "junctionSwitched": true,
+        "currentPointsTo": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-HPP8gP\\releases\\B",
+        "identityAccepted": null,
+        "stage": "swapped",
+        "error": null,
+        "previous": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t4-n6J8Qd\\case-HPP8gP\\current.prev-2026-12-09T15-33-14-820Z",
+        "recovered": null,
+        "orphan": null
+      },
+      "rollback": {
+        "ok": false,
+        "stage": "start",
+        "error": "TARGET_MISSING"
+      }
+    }
+  ]
+}
