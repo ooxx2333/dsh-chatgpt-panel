@@ -4,7 +4,8 @@
 //   backup/      (fresh), current/ (junction -> A)
 // No real Host, junction, profile, state file, queue or lock is touched.
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildRelease } from './g364-release.js'
@@ -12,6 +13,25 @@ import { junctionTarget, runDeploy, TERMINAL } from './g366t4-runner.js'
 
 function junction(link, target) {
   execFileSync('cmd', ['/c', 'mklink', '/J', link, target], { stdio: 'pipe' })
+}
+
+function removeJunction(link) {
+  execFileSync('cmd', ['/c', 'rmdir', link], { stdio: 'pipe' })
+}
+
+function treeHash(root) {
+  const hash = createHash('sha256')
+  const walk = (dir, prefix) => {
+    for (const name of readdirSync(dir).sort()) {
+      const abs = join(dir, name)
+      const rel = prefix ? `${prefix}/${name}` : name
+      const stat = lstatSync(abs)
+      if (stat.isDirectory()) walk(abs, rel)
+      else hash.update(`${rel}:${createHash('sha256').update(readFileSync(abs)).digest('hex')}\n`)
+    }
+  }
+  walk(root, '')
+  return hash.digest('hex')
 }
 
 function makeCase(root, staged) {
@@ -24,7 +44,7 @@ function makeCase(root, staged) {
   mkdirSync(backup, { recursive: true })
   const current = join(caseDir, 'current')
   junction(current, a)
-  return { caseDir, a, b, backup, current }
+  return { caseDir, a, b, backup, current, root, staged }
 }
 
 const scenarios = [
@@ -144,6 +164,67 @@ const scenarios = [
       return backupFiles > 0 && existsSync(c.b) && f.terminalState === TERMINAL.BLOCKED
     },
   },
+  {
+    id: 'S16-rollback-guarded-expected-current',
+    expect: TERMINAL.BLOCKED,
+    mutate: (c) => {
+      c.c = join(c.caseDir, 'releases', 'C')
+      cpSync(c.staged, c.c, { recursive: true })
+      c.cHash = treeHash(c.c)
+    },
+    opts: (c) => ({
+      hooks: {
+        postIdentity: () => {
+          removeJunction(c.current)
+          junction(c.current, c.c)
+          return false
+        },
+      },
+    }),
+    check: (f, e, c) =>
+      f.rollbackAttempted === true &&
+      f.rollbackSuccess === false &&
+      f.terminalState === TERMINAL.BLOCKED &&
+      e.rollback?.error === 'UNEXPECTED_CURRENT' &&
+      treeHash(c.c) === c.cHash &&
+      existsSync(c.backup),
+  },
+  {
+    id: 'S17-external-junction-pointing-inside',
+    expect: TERMINAL.INPUT_REJECTED,
+    mutate: (c) => {
+      const outside = join(c.root, 'outside-junction')
+      mkdirSync(outside, { recursive: true })
+      c.externalLink = join(outside, 'current-link')
+      junction(c.externalLink, c.a)
+      c.linkBefore = readlinkSync(c.externalLink)
+      c.aHash = treeHash(c.a)
+    },
+    opts: (c) => ({ currentOverride: c.externalLink }),
+    check: (f, e, c) =>
+      f.terminalState === TERMINAL.INPUT_REJECTED &&
+      e.linkBoundary?.code === 'LINK_ITEM_OUTSIDE_ROOT' &&
+      lstatSync(c.externalLink).isSymbolicLink() &&
+      readlinkSync(c.externalLink) === c.linkBefore &&
+      treeHash(c.a) === c.aHash,
+  },
+  {
+    id: 'S18-current-junction-pointing-outside',
+    expect: TERMINAL.INPUT_REJECTED,
+    mutate: (c) => {
+      c.outsideTarget = join(c.root, 'outside-target')
+      mkdirSync(c.outsideTarget, { recursive: true })
+      writeFileSync(join(c.outsideTarget, 'marker.txt'), 'outside\n')
+      c.currentOutside = join(c.caseDir, 'current-outside')
+      junction(c.currentOutside, c.outsideTarget)
+      c.outsideHash = treeHash(c.outsideTarget)
+    },
+    opts: (c) => ({ currentOverride: c.currentOutside }),
+    check: (f, e, c) =>
+      f.terminalState === TERMINAL.INPUT_REJECTED &&
+      e.linkBoundary?.code === 'LINK_TARGET_OUTSIDE_ROOT' &&
+      treeHash(c.outsideTarget) === c.outsideHash,
+  },
 ]
 
 export function runDrill({ repo, commit }) {
@@ -154,8 +235,8 @@ export function runDrill({ repo, commit }) {
   const results = []
   for (const scenario of scenarios) {
     const c = makeCase(root, staged)
-    const opts = typeof scenario.opts === 'function' ? scenario.opts(c) : scenario.opts ?? {}
     if (typeof scenario.mutate === 'function') scenario.mutate(c)
+    const opts = typeof scenario.opts === 'function' ? scenario.opts(c) : scenario.opts ?? {}
     const target = opts.targetOverride ?? c.b
     const current = opts.currentOverride ?? c.current
     const call = () =>

@@ -9,7 +9,7 @@
 //   rollbackAttempted / rollbackSuccess / terminalState
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { buildBackupManifest, copyBackup, verifyBackup } from './g364-backup.js'
 import { verifyRelease } from './g364-release.js'
 import { switchCurrent } from './g366t31-switch-drill.js'
@@ -39,11 +39,44 @@ function canonSafe(path) {
   }
 }
 
-function inside(root, path) {
-  const r = canonSafe(root)
-  const p = canonSafe(path) ?? canonSafe(join(path, '..'))
-  if (!r || !p) return false
-  return p === r || p.startsWith(`${r}\\`) || p.startsWith(`${r}/`)
+function insideCanon(rootReal, pathReal) {
+  if (!rootReal || !pathReal) return false
+  return pathReal === rootReal || pathReal.startsWith(rootReal + sep)
+}
+
+function canonParent(path) {
+  try {
+    return realpathSync.native(dirname(path))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Location check for a link item (T4.1 P1).
+ *
+ * `realpath(link)` follows the link, so an external junction that points back
+ * into allowedRoot would look "inside" if we only checked the final target.
+ * The link item's own parent and the link's target are therefore checked
+ * separately:
+ *   - the junction directory entry itself must live inside allowedRoot;
+ *   - when the entry resolves, its target must also be inside allowedRoot.
+ */
+export function checkLinkBoundary(rootReal, link) {
+  const parent = canonParent(link)
+  if (!insideCanon(rootReal, parent)) {
+    return { ok: false, code: 'LINK_ITEM_OUTSIDE_ROOT', parent, target: null }
+  }
+  let target = null
+  try {
+    target = realpathSync.native(readlinkSync(link))
+  } catch {
+    return { ok: true, code: null, parent, target: null, missing: true }
+  }
+  if (!insideCanon(rootReal, target)) {
+    return { ok: false, code: 'LINK_TARGET_OUTSIDE_ROOT', parent, target }
+  }
+  return { ok: true, code: null, parent, target }
 }
 
 export function junctionTarget(link) {
@@ -107,12 +140,23 @@ export function runDeploy({ current, target, expectedCurrent, allowedRoot, backu
     return { facts, evidence }
   }
 
-  // 1. inputs / allowed root
-  if (!inside(allowedRoot, current) || !inside(allowedRoot, target) || !inside(allowedRoot, backupDir)) {
-    return finish(TERMINAL.INPUT_REJECTED, { error: 'PATH_OUTSIDE_ALLOWED_ROOT' })
+  // 1. inputs / allowed root (T4.1: link item and link target are checked separately)
+  const rootReal = canonSafe(allowedRoot)
+  if (!rootReal) {
+    return finish(TERMINAL.INPUT_REJECTED, { error: 'ALLOWED_ROOT_MISSING' })
   }
-  if (!canonSafe(target)) {
-    return finish(TERMINAL.INPUT_REJECTED, { error: 'TARGET_MISSING' })
+  const linkBoundary = checkLinkBoundary(rootReal, current)
+  evidence.linkBoundary = linkBoundary
+  if (!linkBoundary.ok) {
+    return finish(TERMINAL.INPUT_REJECTED, { error: linkBoundary.code })
+  }
+  const targetReal = canonSafe(target)
+  if (!targetReal || !insideCanon(rootReal, targetReal)) {
+    return finish(TERMINAL.INPUT_REJECTED, { error: 'TARGET_OUTSIDE_ALLOWED_ROOT' })
+  }
+  const backupReal = canonSafe(backupDir)
+  if (!backupReal || !insideCanon(rootReal, backupReal)) {
+    return finish(TERMINAL.INPUT_REJECTED, { error: 'BACKUP_OUTSIDE_ALLOWED_ROOT' })
   }
 
   // 2. release integrity
@@ -179,11 +223,14 @@ export function runDeploy({ current, target, expectedCurrent, allowedRoot, backu
 
   const attemptRollback = (terminalIfOk, errorCode) => {
     facts.rollbackAttempted = true
-    const rb = switchCurrent({ current, target: expectedCurrent })
+    // T4.1 P2: the rollback must only proceed when current still points at the
+    // release we just switched to; otherwise an external state change would be
+    // silently overwritten by the rollback rename.
+    const rb = switchCurrent({ current, target: expectedCurrent, expectedCurrent: target })
     facts.rollbackSuccess = rb.ok === true && junctionTarget(current) === canonSafe(expectedCurrent)
     facts.currentPointsTo = junctionTarget(current)
-    evidence.rollback = { ok: rb.ok, stage: rb.stage, error: rb.error ?? null }
-    facts.error = errorCode
+    evidence.rollback = { ok: rb.ok, stage: rb.stage, error: rb.error ?? null, expectedCurrent: target }
+    facts.error = rb.ok ? errorCode : (rb.error ?? errorCode)
     return finish(facts.rollbackSuccess ? terminalIfOk : TERMINAL.BLOCKED, {})
   }
 

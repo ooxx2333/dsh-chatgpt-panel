@@ -13,8 +13,8 @@ const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding:
 const run = runDrill({ repo, commit })
 const byId = Object.fromEntries(run.results.map((r) => [r.id, r]))
 
-test('drill runs 15 isolated scenarios and every expectation holds', () => {
-  assert.equal(run.results.length, 15)
+test('drill runs 18 isolated scenarios and every expectation holds', () => {
+  assert.equal(run.results.length, 18)
   const failed = run.results.filter((r) => !r.pass).map((r) => `${r.id}:${r.terminal}`)
   assert.deepEqual(failed, [])
 })
@@ -66,6 +66,28 @@ test('paths outside the allowed root are rejected before any filesystem action',
 test('stale expectation and missing current are honest mismatches', () => {
   assert.equal(byId['S11-repeat-deploy-stale-expectation'].facts.terminalState, TERMINAL.EXPECTED_CURRENT_MISMATCH)
   assert.equal(byId['S12-current-missing'].facts.currentPointsTo, null)
+})
+
+test('T4.1 P1: an external junction pointing into A is rejected and left untouched', () => {
+  const { facts, evidence } = byId['S17-external-junction-pointing-inside']
+  assert.equal(facts.terminalState, TERMINAL.INPUT_REJECTED)
+  assert.equal(evidence.linkBoundary?.code, 'LINK_ITEM_OUTSIDE_ROOT')
+  assert.equal(facts.junctionSwitched, false)
+})
+
+test('T4.1 P1: a junction inside the root pointing outside is rejected', () => {
+  const { facts, evidence } = byId['S18-current-junction-pointing-outside']
+  assert.equal(facts.terminalState, TERMINAL.INPUT_REJECTED)
+  assert.equal(evidence.linkBoundary?.code, 'LINK_TARGET_OUTSIDE_ROOT')
+})
+
+test('T4.1 P2: rollback refuses to overwrite an unexpected current', () => {
+  const { facts, evidence } = byId['S16-rollback-guarded-expected-current']
+  assert.equal(facts.rollbackAttempted, true)
+  assert.equal(facts.rollbackSuccess, false)
+  assert.equal(facts.terminalState, TERMINAL.BLOCKED)
+  assert.equal(evidence.rollback?.error, 'UNEXPECTED_CURRENT')
+  assert.equal(evidence.rollback?.expectedCurrent !== undefined, true)
 })
 
 test.after(() => {
