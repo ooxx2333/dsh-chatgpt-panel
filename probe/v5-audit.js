@@ -38,9 +38,33 @@ export function finiteOrNull(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+// Never throws for any input: non-finite numbers, values outside the Date range
+// (which produce an Invalid Date), Symbols or objects with a throwing coercion
+// all map to null.
 export function isoOrNull(value) {
-  const ms = finiteOrNull(value)
-  return ms === null ? null : new Date(ms).toISOString()
+  try {
+    const ms = finiteOrNull(value)
+    if (ms === null) return null
+    const date = new Date(ms)
+    if (Number.isNaN(date.getTime())) return null
+    return date.toISOString()
+  } catch {
+    return null
+  }
+}
+
+// V5.2-G3.3.1/D4: a clock is any function, and it may throw. Every read goes
+// through here so a throwing now() is indistinguishable from a non-finite or
+// out-of-Date-range one. Finite numbers whose Date is invalid (|ms| > 8.64e15)
+// are also treated as a broken clock, never written as a null timestamp.
+function safeNow(now) {
+  try {
+    const ms = finiteOrNull(now())
+    if (ms === null) return null
+    return Number.isNaN(new Date(ms).getTime()) ? null : ms
+  } catch {
+    return null
+  }
 }
 
 export function fingerprint(value) {
@@ -83,9 +107,10 @@ export function createRefusalAudit({
   if (typeof append !== 'function') throw new Error('createRefusalAudit requires append')
 
   // D4: a broken clock at construction must not leave windowStart = NaN and
-  // poison every later stats()/refuse() conversion. null means "no usable
-  // window yet"; the first finite tick re-establishes it.
-  let windowStart = finiteOrNull(now())
+  // poison every later stats()/refuse() conversion, and a throwing now() must
+  // not fail plugin initialisation. null means "no usable window yet"; the
+  // first finite tick re-establishes it.
+  let windowStart = safeNow(now)
   let written = 0
   let suppressed = 0
   let failed = 0
@@ -117,7 +142,7 @@ export function createRefusalAudit({
   // V5.2-G3.3/D3: the pre-append size is recorded and a failed append is rolled
   // back with truncate, so a partial line cannot glue onto the next record.
   function refuse({ event = 'result-refused', code = null, commandId, hasClientId = false, hasEpoch = false, clientId = null, epoch = null } = {}) {
-    const at = finiteOrNull(now())
+    const at = safeNow(now)
     total += 1
     if (at === null) {
       // D4 fail-closed: no write, no rotation, no window advance; the request is
@@ -146,15 +171,31 @@ export function createRefusalAudit({
     if (typeof clientId === 'string' && clientId.length <= IDENTITY_MAX_LENGTH) entry.clientIdHash = fingerprint(clientId)
     if (typeof epoch === 'string' && epoch.length <= IDENTITY_MAX_LENGTH) entry.epochHash = fingerprint(epoch)
 
+    // V5.2-G3.3.1/D3: only an explicit ENOENT may be treated as "no file yet".
+    // Any other stat failure leaves the pre-append size unknown, and an append
+    // that then fails partially could not be rolled back safely — truncating to
+    // 0 would destroy the existing log. Refuse to write instead.
     let sizeBefore = null
     try {
-      sizeBefore = sizeOf(LOG_FILE)
-    } catch {
-      // Stat failure is not fatal: append still runs, rollback simply cannot be
-      // attempted. The failure is reported in the return value below.
+      const size = sizeOf(LOG_FILE)
+      if (size !== null && !Number.isFinite(size)) {
+        failed += 1
+        return { written: false, suppressed: false, failed: true, reason: 'stat-invalid' }
+      }
+      sizeBefore = size
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        failed += 1
+        return {
+          written: false,
+          suppressed: false,
+          failed: true,
+          reason: 'stat-failed',
+          error: String(error?.message ?? error),
+        }
+      }
       sizeBefore = null
     }
-    if (sizeBefore !== null && !Number.isFinite(sizeBefore)) sizeBefore = null
 
     try {
       append(LOG_FILE, entry)
@@ -189,14 +230,17 @@ export function createRefusalAudit({
   // `history` keeps only the `historyLimit` (20) most recent windows, so it is
   // NOT a complete ledger of `total` and cannot be used to reconstruct it.
   function stats() {
-    const nowMs = finiteOrNull(now())
+    const nowMs = safeNow(now)
     const elapsed = windowStart === null || nowMs === null ? 0 : Math.max(0, nowMs - windowStart)
     return {
       windowMs,
       maxPerWindow,
       windowStart: isoOrNull(windowStart),
       windowElapsedMs: elapsed,
-      clockValid: windowStart !== null,
+      // D4: clockValid describes THIS read; windowStart describes whether a
+      // usable window start exists. They must not be conflated: a broken read
+      // while a valid window exists is clockValid=false with windowStart set.
+      clockValid: nowMs !== null,
       total,
       written,
       suppressed,

@@ -130,17 +130,32 @@ test('5. an absent file is not created by a failed append', () => {
   assert.equal(calls.length, 1)
 })
 
-test('6. stat failure does not crash the refusal path', () => {
-  const sink = memorySink()
+test('6. stat failure aborts the write instead of appending blind (V5.2-G3.3.1)', () => {
+  let appends = 0
+  let truncates = 0
   const audit = createRefusalAudit({
-    append: (file, entry) => sink.append(file, entry),
-    sizeOf: () => { throw new Error('EBUSY') },
-    truncateTo: () => {},
+    append: () => {
+      appends += 1
+    },
+    sizeOf: () => {
+      const error = new Error('device busy')
+      error.code = 'EBUSY'
+      throw error
+    },
+    truncateTo: () => {
+      truncates += 1
+    },
     now: () => T0,
   })
   const out = audit.refuse({ event: 'channel-release-refused' })
-  assert.equal(out.written, true)
-  assert.equal(audit.stats().written, 1)
+  assert.equal(out.written, false)
+  assert.equal(out.reason, 'stat-failed')
+  assert.equal(appends, 0, 'append must not run when the pre-append size is unknown')
+  assert.equal(truncates, 0, 'an unknown size must never truncate')
+  const stats = audit.stats()
+  assert.equal(stats.written, 0)
+  assert.equal(stats.failed, 1)
+  assert.equal(stats.total, 1)
 })
 
 test('7. release handler stays 403 when append fails', async () => {
