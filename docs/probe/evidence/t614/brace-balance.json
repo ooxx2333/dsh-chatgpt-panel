@@ -1,0 +1,123 @@
+{
+  "tool": "V5.2-G3.6.6 T6.1.4",
+  "generatedAt": "2026-12-09T16:16:48.767Z",
+  "cases": 14,
+  "passed": 14,
+  "failed": 0,
+  "rejected": 8,
+  "accepted": 6,
+  "results": [
+    {
+      "id": "R1-leading-close",
+      "expectedError": "TRACKED_SOURCE_INVALID",
+      "actualError": "TRACKED_SOURCE_INVALID",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R2-close-after-block",
+      "expectedError": "TRACKED_SOURCE_INVALID",
+      "actualError": "TRACKED_SOURCE_INVALID",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R3-unclosed-after-decl",
+      "expectedError": "TRACKED_SOURCE_INVALID",
+      "actualError": "TRACKED_SOURCE_INVALID",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R4-unclosed-function",
+      "expectedError": "TRACKED_SOURCE_INVALID",
+      "actualError": "TRACKED_SOURCE_INVALID",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R5-unclosed-class",
+      "expectedError": "TRACKED_SOURCE_INVALID",
+      "actualError": "TRACKED_SOURCE_INVALID",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R6-extra-and-missing",
+      "expectedError": "TRACKED_SOURCE_INVALID",
+      "actualError": "TRACKED_SOURCE_INVALID",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R7-only-close",
+      "expectedError": "TRACKED_SOURCE_INVALID",
+      "actualError": "TRACKED_SOURCE_INVALID",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R8-only-open",
+      "expectedError": "TRACKED_SOURCE_INVALID",
+      "actualError": "TRACKED_SOURCE_INVALID",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "A1-normal",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A2-blocks",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A3-object-literal",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A4-class",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A5-lexical-braces",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A6-freeze",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    }
+  ]
+}

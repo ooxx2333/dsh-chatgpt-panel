@@ -236,14 +236,25 @@ function hasIndirectExport(tokens, depths) {
 export function parseTrackedFiles(source) {
   const tokens = tokenize(source)
   const text = String(source)
-  // T6.1.3: brace depth per token, so a declaration nested in a function, block,
-  // class body or conditional is not mistaken for the module's binding.
+  // T6.1.3/T6.1.4: brace depth per token, so a declaration nested in a function,
+  // block, class body or conditional is not mistaken for the module's binding.
+  // T6.1.4: an unbalanced `}` or an unclosed `{` is a structure error, not
+  // something to silently clamp -- otherwise extra braces could shift the
+  // depth of the declaration and make a nested binding look top-level.
   const depths = []
   let depth = 0
   for (const token of tokens) {
-    if (isPunct(token, '}')) depth = Math.max(0, depth - 1)
+    if (isPunct(token, '}')) {
+      if (depth === 0) {
+        throw new ReleaseBuildError('TRACKED_SOURCE_INVALID', 'build-identity.js has an unmatched "}"')
+      }
+      depth -= 1
+    }
     depths.push(depth)
     if (isPunct(token, '{')) depth += 1
+  }
+  if (depth !== 0) {
+    throw new ReleaseBuildError('TRACKED_SOURCE_INVALID', 'build-identity.js has an unclosed "{"')
   }
   // Count every binding of the name, at any depth. More than one is rejected
   // even when exactly one of them is the exported module-level binding, so a
