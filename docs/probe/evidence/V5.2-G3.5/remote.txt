@@ -1,0 +1,5 @@
+remote head: 24f6c340c53962f71dcd1f4dcbabe67ebb4f8964 (git ls-remote origin refs/heads/feat/v5.2-build-identity)
+local head:  24f6c340c53962f71dcd1f4dcbabe67ebb4f8964
+git status --porcelain: (empty)
+real host: pid 13808 still running since 2026-12-09 20:46:08
+original worktree: audit/v5.2g34-runtime-preparation @ fe90881, clean
