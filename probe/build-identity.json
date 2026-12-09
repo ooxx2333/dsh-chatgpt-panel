@@ -1,18 +1,20 @@
 {
   "schema": 1,
-  "sourceCommit": "4724e4827caadc0c089073b6c479f97fa6c555fb",
-  "generatedAt": "2026-12-09T15:00:48.330Z",
+  "sourceCommit": "3fa1d9dc60f6537aa32c31a7b904c16e0578f103",
+  "generatedAt": "2026-12-09T15:55:44.921Z",
   "files": {
-    "index.js": "ab857438a71e97c0fb9fea4b204da866c6a432b6ad2953b9e73dcf2087200653",
-    "build-identity.js": "95fabe457182a9a899d0605a0ffe9345be635b0495bda5ccad1c63ef947fc5cf",
-    "v5-status.js": "66c328a61ac342ad24f19c597fbe76fb03c3bad527f5a046a5100057f80856ef",
+    "index.js": "a573492a0006229fa656c0200640fe914d1d84f04c980aabe917ad238b2e99a0",
+    "build-identity.js": "932d18a2e7e0c32ea4c3391e2f0259c4466636ca522b9fd84de6030dedbdc39e",
+    "v5-status.js": "3621ca8cf50926dec30d08ef783d6ecd6101382f1b5a64191a075f1f998c059b",
     "v5-http.js": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717",
     "v5-release.js": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c",
     "v5-endpoints.js": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578",
     "v5-audit.js": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0",
     "queue.js": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722",
     "release-auth.js": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5",
-    "load-probe.js": "e3054ff451773591d1397cb0d1c73bd1cc481b59ce223c117ae9e966cbd2f17a",
+    "load-probe.js": "a843bb8683af48be984e8dd3a9c9476fcaf24f267ec3ab0c3214eb909c6482e1",
+    "v6-release.js": "f70d187544e4c78174d8ead7b72f98c0070b4579da90d9cfab8179e0131716ec",
+    "v6-instance.js": "aa0cb17cd055cc455b3294d47cc28072fd0550af8a87292b41a0f12abbcc3231",
     "client.js": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803",
     "package.json": "8c35d7a4ad82a97124df089df9fef99c5bef07bad0016b7df4c45f4ae826d95a"
   }
