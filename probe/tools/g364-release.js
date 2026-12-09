@@ -1,0 +1,169 @@
+// V5.2-G3.6.4: deterministic release builder + verifier.
+//
+// A release is built *from a Git commit*, not from a checked-out worktree:
+// every shipped file is read with `git show <commit>:probe/<path>`, so the
+// build result does not depend on the current branch, on uncommitted edits, or
+// on which worktree happens to be open.
+//
+// What this file does NOT do: it is not a signature and it is not tamper-proof.
+// A local process with write access to the release directory can change a file
+// and also rewrite the manifest. The digest only makes changes *detectable*.
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+
+export const MANIFEST_FILE = 'release-manifest.json'
+export const FILE_LIST = 'release-files.json'
+export const SCHEMA = 'g364-release/1'
+const PREFIX = 'probe/'
+const DEV_DIR = /^(test|test-spec|tools)(\/|$)/
+const SAFE_PATH = /^[A-Za-z0-9._/-]+$/
+
+function gitBuffer(repo, args) {
+  return execFileSync('git', ['-C', repo, ...args], {
+    windowsHide: true,
+    maxBuffer: 128 * 1024 * 1024,
+  })
+}
+
+function gitText(repo, args) {
+  return gitBuffer(repo, args).toString('utf8')
+}
+
+export function sha256(buffer) {
+  return createHash('sha256').update(buffer).digest('hex')
+}
+
+export function digestEntries(entries) {
+  const lines = entries
+    .slice()
+    .sort((a, b) => a.path.localeCompare(b.path))
+    .map((e) => `${e.sha256} ${e.bytes} ${e.path}`)
+  return sha256(Buffer.from(`${lines.join('\n')}\n`, 'utf8'))
+}
+
+export function normalizeCommit(repo, ref) {
+  return gitText(repo, ['rev-parse', '--verify', `${ref}^{commit}`]).trim()
+}
+
+export function commitTime(repo, commit) {
+  return gitText(repo, ['show', '-s', '--format=%cI', commit]).trim()
+}
+
+export function listReleaseFiles(repo, commit) {
+  let raw
+  try {
+    raw = gitText(repo, ['show', `${commit}:${PREFIX}${FILE_LIST}`])
+  } catch {
+    throw new Error(`release list missing at ${commit}:${PREFIX}${FILE_LIST}`)
+  }
+  const parsed = JSON.parse(raw)
+  const files = parsed && Array.isArray(parsed.files) ? parsed.files : null
+  if (!files || files.length === 0) throw new Error('release-files.json: empty list')
+  const seen = new Set()
+  for (const file of files) {
+    if (typeof file !== 'string' || !SAFE_PATH.test(file)) throw new Error(`unsafe path: ${String(file)}`)
+    if (file.startsWith('/') || file.split('/').includes('..')) throw new Error(`unsafe path: ${file}`)
+    if (DEV_DIR.test(file)) throw new Error(`dev file in release set: ${file}`)
+    if (seen.has(file)) throw new Error(`duplicate path: ${file}`)
+    seen.add(file)
+  }
+  return files.slice().sort()
+}
+
+export function readCommitFile(repo, commit, file) {
+  return gitBuffer(repo, ['show', `${commit}:${PREFIX}${file}`])
+}
+
+/**
+ * Build the release into `outDir` from `commit`.
+ * Deterministic: same commit + same release-files.json => identical bytes
+ * (the manifest uses the commit time, never the wall clock).
+ */
+export function buildRelease({ repo, commit, outDir }) {
+  const full = normalizeCommit(repo, commit)
+  const files = listReleaseFiles(repo, full)
+  mkdirSync(outDir, { recursive: true })
+  const entries = []
+  for (const file of files) {
+    const bytes = readCommitFile(repo, full, file)
+    const target = join(outDir, file)
+    mkdirSync(join(target, '..'), { recursive: true })
+    writeFileSync(target, bytes)
+    entries.push({ path: file, bytes: bytes.length, sha256: sha256(bytes) })
+  }
+  const manifest = {
+    schema: SCHEMA,
+    generator: 'probe/tools/g364-release.js',
+    sourceCommit: full,
+    commitTime: commitTime(repo, full),
+    releaseRoot: PREFIX.slice(0, -1),
+    fileCount: entries.length,
+    totalBytes: entries.reduce((sum, e) => sum + e.bytes, 0),
+    digest: digestEntries(entries),
+    files: entries,
+  }
+  writeFileSync(join(outDir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`)
+  return { outDir, manifest }
+}
+
+function walk(root, base = root, acc = []) {
+  for (const name of readdirSync(base).sort()) {
+    const abs = join(base, name)
+    const st = statSync(abs)
+    if (st.isDirectory()) walk(root, abs, acc)
+    else if (st.isFile()) acc.push(relative(root, abs).split('\\').join('/'))
+  }
+  return acc
+}
+
+export function readManifest(dir, manifestPath = join(dir, MANIFEST_FILE)) {
+  return JSON.parse(readFileSync(manifestPath, 'utf8'))
+}
+
+/**
+ * Recompute the directory against the manifest and report every divergence.
+ * `reasons[].code`: MANIFEST_MISSING | FILE_MISSING | FILE_EXTRA | FILE_MODIFIED |
+ * COUNT_MISMATCH | DIGEST_MISMATCH.
+ */
+export function verifyRelease({ dir, manifest: given }) {
+  let manifest = given
+  if (!manifest) {
+    try {
+      manifest = readManifest(dir)
+    } catch {
+      return { ok: false, reasons: [{ code: 'MANIFEST_MISSING' }], fileCount: 0, totalBytes: 0, digest: null }
+    }
+  }
+  const reasons = []
+  const actual = []
+  const present = new Set()
+  for (const file of walk(dir)) {
+    if (file === MANIFEST_FILE) continue
+    present.add(file)
+    const bytes = readFileSync(join(dir, file))
+    actual.push({ path: file, bytes: bytes.length, sha256: sha256(bytes) })
+  }
+  const expected = new Map(manifest.files.map((f) => [f.path, f]))
+  for (const entry of manifest.files) {
+    if (!present.has(entry.path)) reasons.push({ code: 'FILE_MISSING', path: entry.path })
+    else {
+      const found = actual.find((a) => a.path === entry.path)
+      if (found.sha256 !== entry.sha256 || found.bytes !== entry.bytes) {
+        reasons.push({ code: 'FILE_MODIFIED', path: entry.path })
+      }
+    }
+  }
+  for (const file of present) if (!expected.has(file)) reasons.push({ code: 'FILE_EXTRA', path: file })
+  if (actual.length !== manifest.fileCount) reasons.push({ code: 'COUNT_MISMATCH' })
+  const digest = digestEntries(actual)
+  if (digest !== manifest.digest) reasons.push({ code: 'DIGEST_MISMATCH' })
+  return {
+    ok: reasons.length === 0,
+    reasons,
+    fileCount: actual.length,
+    totalBytes: actual.reduce((sum, e) => sum + e.bytes, 0),
+    digest,
+  }
+}

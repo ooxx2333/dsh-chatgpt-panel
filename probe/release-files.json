@@ -1,0 +1,20 @@
+{
+  "comment": "V5.2-G3.6.4: the release set is defined by this file, which lives in the commit being released. tools/, test/ and test-spec/ are never shipped.",
+  "files": [
+    "index.js",
+    "client.js",
+    "package.json",
+    "cordis.patch.yml",
+    "README.md",
+    "load-probe.js",
+    "build-identity.js",
+    "build-identity.json",
+    "queue.js",
+    "release-auth.js",
+    "v5-audit.js",
+    "v5-endpoints.js",
+    "v5-http.js",
+    "v5-release.js",
+    "v5-status.js"
+  ]
+}
