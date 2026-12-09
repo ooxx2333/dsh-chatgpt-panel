@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-09T16:03:48.894Z",
+  "cases": [
+    {
+      "name": "number-element",
+      "rejectedWith": "TRACKED_ELEMENT_INVALID",
+      "outDirCreated": false
+    },
+    {
+      "name": "call-element",
+      "rejectedWith": "TRACKED_ELEMENT_INVALID",
+      "outDirCreated": false
+    },
+    {
+      "name": "spread-element",
+      "rejectedWith": "TRACKED_ELEMENT_INVALID",
+      "outDirCreated": false
+    },
+    {
+      "name": "template-element",
+      "rejectedWith": "TRACKED_ELEMENT_INVALID",
+      "outDirCreated": false
+    },
+    {
+      "name": "object-element",
+      "rejectedWith": "TRACKED_ELEMENT_INVALID",
+      "outDirCreated": false
+    },
+    {
+      "name": "comment-only",
+      "rejectedWith": "TRACKED_DECL_MISSING",
+      "outDirCreated": false
+    },
+    {
+      "name": "two-declarations",
+      "rejectedWith": "TRACKED_DECL_MULTIPLE",
+      "outDirCreated": false
+    },
+    {
+      "name": "missing",
+      "rejectedWith": "TRACKED_DECL_MISSING",
+      "outDirCreated": false
+    },
+    {
+      "name": "unclosed-array",
+      "rejectedWith": "TRACKED_DECL_UNCLOSED",
+      "outDirCreated": false
+    },
+    {
+      "name": "unclosed-freeze",
+      "rejectedWith": "TRACKED_DECL_UNCLOSED",
+      "outDirCreated": false
+    },
+    {
+      "name": "empty",
+      "rejectedWith": "TRACKED_LIST_EMPTY",
+      "outDirCreated": false
+    },
+    {
+      "name": "duplicate",
+      "rejectedWith": "TRACKED_LIST_INVALID",
+      "outDirCreated": false
+    },
+    {
+      "name": "traversal",
+      "rejectedWith": "TRACKED_PATH_UNSAFE",
+      "outDirCreated": false
+    },
+    {
+      "name": "non-array",
+      "rejectedWith": "TRACKED_DECL_UNSUPPORTED",
+      "outDirCreated": false
+    }
+  ],
+  "allRejected": true
+}
