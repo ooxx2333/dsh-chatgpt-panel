@@ -35,7 +35,9 @@ makes no network calls.
 | `lib/crl.js` | CRL issue/verify, freshness and grace boundaries |
 | `lib/receipt.js` | verifier with the single `issueReceipt({ nonce })` interface |
 | `lib/auditor.js` | independent auditor + evidence normalization |
+| `lib/evidence.js` | creator evidence (T7.1-A.1): issuer-signed, independently verified |
 | `test/t71a.test.mjs` | 28 tests covering the 20 required groups |
+| `test/t71a1.test.mjs` | 15 creator-evidence tests (A.1) |
 | `scripts/demo.mjs` | end-to-end demo (enroll → receipt → audit → boundaries) |
 
 ## Run
@@ -52,6 +54,19 @@ node "probe/t71-prototype/scripts/demo.mjs"
 - If you extend the prototype to persist test keys, write them only under a temporary directory,
   mark them `TEST ONLY`, and delete them when done. Never add a test root to a production trust
   store.
+
+## Creator evidence (T7.1-A.1)
+
+`creatorEvidence` is a strict, issuer-signed object. The auditor verifies it against an
+independently configured issuer trust store (`expected.creatorIssuers`), never against the
+receipt itself. It checks schema, issuer key, signature, receipt-key hash, installId, build
+cert serial, build SHA-256, creation-event uniqueness, `createdAt` freshness, nonce binding and
+type capability. `tpm-activate-credential` binds EK/AK only and cannot prove a creator;
+`protected-install-transaction` is the only strong type; `tpm-certify-creation` supports L4b-
+only. A self-reported `verificationResult` field is rejected by the strict schema.
+
+`normalizeEvidence` (policy-only helper) is retained for the original T7.1-A unit tests and is
+not used by the auditor's decision path.
 
 ## Known limitations (deliberately not solved here)
 
