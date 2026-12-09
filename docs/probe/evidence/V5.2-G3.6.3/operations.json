@@ -8,9 +8,10 @@
   },
   "http": {
     "got": [
-      "GET /plugins/dsh-chatgpt-bridge-probe/v5/status"
+      "GET /v5/status (pre-snapshot)",
+      "GET /v5/status (post-snapshot)"
     ],
-    "count": 1,
+    "count": 2,
     "post": 0
   },
   "files": {
@@ -26,5 +27,9 @@
     "queueSend": 0,
     "unlock": 0,
     "webview": 0
+  },
+  "windowsReadOnlyQueries": {
+    "cimProcess": 1,
+    "netTcpConnection": 1
   }
 }
