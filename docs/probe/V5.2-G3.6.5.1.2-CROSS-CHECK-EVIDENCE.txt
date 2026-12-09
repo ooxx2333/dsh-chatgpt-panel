@@ -1,0 +1,35 @@
+# V5.2-G3.6.5.1.2 cross-consistency evidence
+
+generated: 2026-12-09T13:59:06.842Z
+main: C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-g364\docs\probe\V5.2-G3.6.5.1.2-BACKUP-ROLLBACK-CONSISTENCY.md
+appendix: C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-g364\docs\probe\V5.2-G3.6.5.1.2-APPENDIX-TABLES.md
+
+| id | check | result | detail |
+| --- | --- | --- | --- |
+| O1 | 部署顺序 4<5<6<7<8（静态备份先于停机，停写采集在停机后，校验在切换前） | PASS | §4 表格行顺序 |
+| O2 | 明确禁止热备份冒充可回滚备份 | PASS |  |
+| O3 | 所有备份（含停写采集）都在 step 8 切换之前完成 | PASS |  |
+| O4 | 停 Host 后备份失败时定义了“保持停止/安全恢复 A” | PASS |  |
+| O5 | A 定义为部署前 current 且为唯一回滚目标 | PASS |  |
+| O6 | B 明确不是本次回滚目标 | PASS |  |
+| O7 | 任一时点只有一个唯一回滚点（时间线表） | PASS |  |
+| O8 | previous.old 定义为历史归档、非回滚点 | PASS |  |
+| O9 | previous.old 在 C 验收前不得删除 | PASS |  |
+| O10 | 第 9 步失败会隔离 current → failed-<ts> | PASS |  |
+| O11 | 恢复流程先校验 A 再恢复 A → current | PASS |  |
+| O12 | 恢复流程恢复 B → previous | PASS |  |
+| O13 | 恢复后核对 realpath 四方 | PASS |  |
+| O14 | 拓扑无法确认时 Host 停止、锁保留、不重试、不删除 | PASS |  |
+| O15 | 命名冲突使用递增后缀且禁止覆盖 | PASS |  |
+| O16 | rename EBUSY 立即停止且不重试 | PASS |  |
+| O17 | 状态表包含 ABORT/BLOCKED_STOPPED/ROLLING_BACK/ROLLED_BACK | PASS |  |
+| O18 | 备份失败码 C1–C5 与主文 §3.2 一致 | PASS |  |
+| O19 | 回滚主文固定目标 A | PASS |  |
+| O20 | 回滚流程先隔离 C 再恢复 A，并恢复 B 名称 | PASS |  |
+| O21.0 | 文档不含旧矛盾表述：“第 4、5 步完成全部备份” | PASS |  |
+| O21.1 | 文档不含旧矛盾表述：“全部备份在停 Host 之前完成” | PASS |  |
+| O21.2 | 文档不含旧矛盾表述：“state 文件可在 Host 运行时热备份后回滚” | PASS |  |
+| O22 | 附录 B 与主文使用相同的 step 编号（5 停止、6 采集、7 校验、8 切换、9 校验、10 启动、11 验收） | PASS |  |
+
+total: 24, pass: 24, fail: 0
+VERDICT: CONSISTENT
