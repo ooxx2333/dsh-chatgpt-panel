@@ -21,7 +21,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import { digestEntries, sha256 } from './g364-release.js'
+import { digestEntries, sameObject, sha256 } from './g364-release.js'
 
 export const BACKUP_MANIFEST = 'backup-manifest.json'
 export const BACKUP_SCHEMA = 'g364-backup/1'
@@ -104,16 +104,15 @@ export function inspectAncestorChain(absRoot, { requireAll = false } = {}) {
   return { ok: problems.length === 0, problems, missingFrom }
 }
 
-function sameObject(a, b) {
-  if (!a || !b) return false
-  if (!Number.isFinite(a.ino) || a.ino === 0) return true // platform gives no stable id: degraded
-  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs
-}
-
 /**
  * Open, type-check, identity-check and read one file through a single handle.
  * Returns `{ bytes }` or `{ code }`. The pre-open lstat is passed in so the
  * caller can keep its existing "is this a link / a regular file" decisions.
+ *
+ * Identity semantics are shared with the release reader (`sameObject` in
+ * g364-release.js): stable inode compares dev/ino/size/mtime; without a stable
+ * inode it degrades to dev/size/mtime and fails closed when those cannot be
+ * compared.
  */
 export function readVerifiedFile(file, before) {
   const flags = IS_WINDOWS ? constants.O_RDONLY : constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)

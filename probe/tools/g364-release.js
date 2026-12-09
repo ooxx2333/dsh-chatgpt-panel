@@ -35,12 +35,6 @@ const DEV_DIR = /^(test|test-spec|tools)(\/|$)/
 const SAFE_PATH = /^[A-Za-z0-9._/-]+$/
 const IS_WINDOWS = process.platform === 'win32'
 
-function sameObject(a, b) {
-  if (!a || !b) return false
-  if (!Number.isFinite(a.ino) || a.ino === 0) return true // no stable id on this platform: degraded
-  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs
-}
-
 /**
  * Open, type-check, identity-check and read one file through a single handle.
  * Windows has no O_NOFOLLOW, so identity is compared after open: this narrows
@@ -179,8 +173,11 @@ export function buildRelease({ repo, commit, outDir, files: override }) {
       rmSync(outDir, { recursive: true, force: true })
     } else {
       const check = verifyRelease({ dir: outDir })
-      if (check.ok && readManifest(outDir).sourceCommit === full) {
-        return { outDir, manifest: readManifest(outDir), reused: true }
+      if (check.ok && check.manifest && check.manifest.sourceCommit === full) {
+        // Reuse the manifest that verification read through a checked handle.
+        // Re-opening it by path here would reintroduce the very race the
+        // verifier is meant to close.
+        return { outDir, manifest: check.manifest, reused: true }
       }
       throw new Error(`refusing to build into a non-empty directory: ${outDir}`)
     }
@@ -239,6 +236,39 @@ function scanRelease(root, base = root, acc = { files: [], links: [], unsupporte
   return acc
 }
 
+/**
+ * Identity comparison between the lstat taken before a read and the fstat of the
+ * handle that was actually read.
+ *
+ * With a stable inode on both sides, dev/ino/size/mtime must all match. When the
+ * platform does not expose a stable inode (Windows reports 0 for some file
+ * systems), the comparison degrades to the fields the platform does provide —
+ * dev, size and mtime — and is reported as degraded by `fdReadSafety()`. If
+ * even those fields are unavailable the comparison fails closed: an object that
+ * cannot be identified is never treated as the same object.
+ */
+export function sameObject(a, b) {
+  if (!a || !b) return false
+  const sameSize = Number.isFinite(a.size) && Number.isFinite(b.size) && a.size === b.size
+  const sameMtime = Number.isFinite(a.mtimeMs) && Number.isFinite(b.mtimeMs) && a.mtimeMs === b.mtimeMs
+  const devKnown = Number.isFinite(a.dev) && Number.isFinite(b.dev)
+  const sameDev = devKnown ? a.dev === b.dev : null
+  const stableIno = (s) => Number.isFinite(s.ino) && s.ino !== 0
+  if (stableIno(a) && stableIno(b)) {
+    return sameDev !== false && a.ino === b.ino && sameSize && sameMtime
+  }
+  // Degraded: no stable inode. dev (when both expose it) plus size and mtime is
+  // the strongest comparison available; a missing field means "cannot tell".
+  return sameDev !== false && sameSize && sameMtime
+}
+
+/**
+ * Convenience reader for callers that already trust the path. It is NOT the
+ * safety interface: it opens the manifest by path and cannot detect a swap
+ * between the directory scan and the open. Verification must use
+ * `verifyRelease()`, whose returned `manifest` comes from a single checked
+ * handle.
+ */
 export function readManifest(dir, manifestPath = join(dir, MANIFEST_FILE)) {
   return JSON.parse(readFileSync(manifestPath, 'utf8'))
 }
@@ -255,7 +285,7 @@ export function readManifest(dir, manifestPath = join(dir, MANIFEST_FILE)) {
  * Windows this narrows, but cannot eliminate, the replace race.
  */
 export function verifyRelease({ dir, manifest: given }) {
-  const fail = (code) => ({ ok: false, reasons: [{ code }], fileCount: 0, totalBytes: 0, digest: null })
+  const fail = (code) => ({ ok: false, reasons: [{ code }], fileCount: 0, totalBytes: 0, digest: null, manifest: null })
   let rootStat
   try {
     rootStat = lstatSync(dir)
@@ -319,6 +349,7 @@ export function verifyRelease({ dir, manifest: given }) {
     fileCount: actual.length,
     totalBytes: actual.reduce((sum, e) => sum + e.bytes, 0),
     digest,
+    manifest,
   }
 }
 
