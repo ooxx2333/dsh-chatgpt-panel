@@ -1,0 +1,563 @@
+{
+  "schema": "g366t31-switch-drill/1",
+  "ranAt": "2026-12-09T15:28:58.526Z",
+  "releaseDigest": "b2a584010bec9e63a33bb3aff8a879e3476ca584aa991c355cba1666fafd48b7",
+  "scenarios": [
+    {
+      "id": "T1",
+      "scenario": "current starts on A",
+      "expected": {
+        "pointsTo": "A"
+      },
+      "actual": {
+        "pointsTo": "A"
+      },
+      "pass": true
+    },
+    {
+      "id": "T2",
+      "scenario": "A baseline recorded",
+      "expected": {
+        "fileCount": 17
+      },
+      "actual": {
+        "fileCount": 17
+      },
+      "pass": true,
+      "digest": "eba8289ab50b2695405b3623896971c7cf1bc12577b594e9ecfa4393e07f32c7"
+    },
+    {
+      "id": "T3",
+      "scenario": "A backup verified (tool + independent)",
+      "expected": {
+        "toolOk": true,
+        "sameSet": true
+      },
+      "actual": {
+        "toolOk": true,
+        "sameSet": true
+      },
+      "pass": true,
+      "fileCount": 17,
+      "digest": "eba8289ab50b2695405b3623896971c7cf1bc12577b594e9ecfa4393e07f32c7"
+    },
+    {
+      "id": "T4",
+      "scenario": "B built and verified (15 files, digest)",
+      "expected": {
+        "toolOk": true,
+        "fileCount": 15,
+        "digest": "b2a584010bec9e63a33bb3aff8a879e3476ca584aa991c355cba1666fafd48b7"
+      },
+      "actual": {
+        "toolOk": true,
+        "fileCount": 15,
+        "digest": "b2a584010bec9e63a33bb3aff8a879e3476ca584aa991c355cba1666fafd48b7"
+      },
+      "pass": true
+    },
+    {
+      "id": "T5",
+      "scenario": "switch to B: four facts separate",
+      "expected": {
+        "junctionSwitched": true,
+        "currentPointsTo": "B"
+      },
+      "actual": {
+        "junctionSwitched": true,
+        "currentPointsTo": "B"
+      },
+      "pass": true,
+      "previousKept": true
+    },
+    {
+      "id": "T6",
+      "scenario": "B identity accepted",
+      "expected": {
+        "accepted": true
+      },
+      "actual": {
+        "accepted": true
+      },
+      "pass": true
+    },
+    {
+      "id": "T7",
+      "scenario": "B acceptance failure blocks switch (current stays B)",
+      "expected": {
+        "ok": false,
+        "code": "RELEASE_VERIFY_FAILED",
+        "currentStillB": true
+      },
+      "actual": {
+        "ok": false,
+        "code": "RELEASE_VERIFY_FAILED",
+        "currentStillB": true
+      },
+      "pass": true
+    },
+    {
+      "id": "T8",
+      "scenario": "interrupted switch does not report success and leaves current intact",
+      "expected": {
+        "ok": false,
+        "stage": "interrupted",
+        "currentStillB": true,
+        "orphanNext": true
+      },
+      "actual": {
+        "ok": false,
+        "stage": "interrupted",
+        "currentStillB": true,
+        "orphanNext": true
+      },
+      "pass": true,
+      "orphan": "current.next-2026-12-09T15-28-57-967Z"
+    },
+    {
+      "id": "T9",
+      "scenario": "rollback to A restores the full four-fact success",
+      "expected": {
+        "junctionSwitched": true,
+        "currentPointsTo": "A",
+        "filesSame": true,
+        "digestSame": true
+      },
+      "actual": {
+        "junctionSwitched": true,
+        "currentPointsTo": "A",
+        "filesSame": true,
+        "digestSame": true
+      },
+      "pass": true,
+      "independentDigest": "eba8289ab50b2695405b3623896971c7cf1bc12577b594e9ecfa4393e07f32c7",
+      "baselineDigest": "eba8289ab50b2695405b3623896971c7cf1bc12577b594e9ecfa4393e07f32c7"
+    },
+    {
+      "id": "T10",
+      "scenario": "restore-to-empty is not rollback success (junction still B)",
+      "expected": {
+        "restoreOk": true,
+        "rollbackSuccess": false
+      },
+      "actual": {
+        "restoreOk": true,
+        "rollbackSuccess": false
+      },
+      "pass": true,
+      "afterEmptyOk": true
+    },
+    {
+      "id": "T11",
+      "scenario": "T33-1 target A missing => TARGET_MISSING, current stays B",
+      "expected": {
+        "ok": false,
+        "code": "TARGET_MISSING",
+        "currentStillB": true
+      },
+      "actual": {
+        "ok": false,
+        "code": "TARGET_MISSING",
+        "currentStillB": true
+      },
+      "pass": true,
+      "stage": "start"
+    },
+    {
+      "id": "T11b",
+      "scenario": "T33-1 corrupt backup detected by real verifyBackup",
+      "expected": {
+        "ok": false,
+        "detected": true,
+        "codeIsMeasurable": true
+      },
+      "actual": {
+        "ok": false,
+        "detected": true,
+        "codeIsMeasurable": true
+      },
+      "pass": true,
+      "reasons": [
+        {
+          "code": "FILE_MODIFIED",
+          "path": "queue.js"
+        },
+        {
+          "code": "DIGEST_MISMATCH"
+        }
+      ]
+    },
+    {
+      "id": "T12",
+      "scenario": "restoreBackup refuses a non-empty target",
+      "expected": {
+        "ok": false,
+        "code": "TARGET_NOT_EMPTY"
+      },
+      "actual": {
+        "ok": false,
+        "code": "TARGET_NOT_EMPTY"
+      },
+      "pass": true
+    },
+    {
+      "id": "T13",
+      "scenario": "T33-2 assertCurrentIs helper reports the mismatch",
+      "expected": {
+        "ok": false,
+        "code": "UNEXPECTED_CURRENT"
+      },
+      "actual": {
+        "ok": false,
+        "code": "UNEXPECTED_CURRENT"
+      },
+      "pass": true
+    },
+    {
+      "id": "T13b",
+      "scenario": "T33-2 switchCurrent rejects a real call with the wrong expectedCurrent",
+      "expected": {
+        "ok": false,
+        "code": "UNEXPECTED_CURRENT",
+        "currentStillB": true,
+        "noNewSwapLeftovers": true,
+        "targetUnchanged": true
+      },
+      "actual": {
+        "ok": false,
+        "code": "UNEXPECTED_CURRENT",
+        "currentStillB": true,
+        "noNewSwapLeftovers": true,
+        "targetUnchanged": true
+      },
+      "pass": true,
+      "stage": "precheck",
+      "newLeftovers": []
+    },
+    {
+      "id": "T13c",
+      "scenario": "T33-2 switchCurrent succeeds with the correct expectedCurrent",
+      "expected": {
+        "ok": true,
+        "currentPointsTo": "A"
+      },
+      "actual": {
+        "ok": true,
+        "currentPointsTo": "A"
+      },
+      "pass": true,
+      "stage": "swapped"
+    },
+    {
+      "id": "T14",
+      "scenario": "repeated deploy/rollback is stable",
+      "expected": {
+        "allOk": true,
+        "finalA": true,
+        "filesSame": true
+      },
+      "actual": {
+        "allOk": true,
+        "finalA": true,
+        "filesSame": true
+      },
+      "pass": true
+    },
+    {
+      "id": "T15",
+      "scenario": "T32-1 real restore from backup then switch back",
+      "expected": {
+        "backupVerified": true,
+        "filesRestored": true,
+        "restoreTargetVerified": true,
+        "junctionSwitched": true,
+        "currentPointsTo": "A",
+        "identityAccepted": true,
+        "rollbackSuccess": true
+      },
+      "actual": {
+        "backupVerified": true,
+        "filesRestored": true,
+        "restoreTargetVerified": true,
+        "junctionSwitched": true,
+        "currentPointsTo": "A",
+        "identityAccepted": true,
+        "rollbackSuccess": true
+      },
+      "pass": true,
+      "identity": {
+        "ok": true,
+        "sourceCommit": "4724e4827caadc0c089073b6c479f97fa6c555fb",
+        "filesChecked": 12,
+        "mismatches": 0
+      },
+      "digestAfterRestore": "eba8289ab50b2695405b3623896971c7cf1bc12577b594e9ecfa4393e07f32c7"
+    },
+    {
+      "id": "T16",
+      "scenario": "T32-2 corrupt backup refused by real restoreBackup",
+      "expected": {
+        "restoreOk": false,
+        "codeIsCorrupt": true,
+        "notTargetMissing": true,
+        "currentStillB": true
+      },
+      "actual": {
+        "restoreOk": false,
+        "codeIsCorrupt": true,
+        "notTargetMissing": true,
+        "currentStillB": true
+      },
+      "pass": true,
+      "code": "BACKUP_SIZE_MISMATCH",
+      "problems": [
+        {
+          "code": "BACKUP_SIZE_MISMATCH",
+          "path": "queue.js"
+        }
+      ],
+      "partialFilesAfterFailure": 0,
+      "restoredCount": 0
+    },
+    {
+      "id": "T17",
+      "scenario": "T32-3a injected failure between renames recovers the old junction",
+      "expected": {
+        "ok": false,
+        "stage": "between-renames",
+        "recovered": true,
+        "currentPointsTo": "B",
+        "orphanNext": true
+      },
+      "actual": {
+        "ok": false,
+        "stage": "between-renames",
+        "recovered": true,
+        "currentPointsTo": "B",
+        "orphanNext": true
+      },
+      "pass": true,
+      "error": "SWAP_FAILED:INJECTED_BETWEEN_RENAMES",
+      "orphan": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t31-NOkrvP\\current.next-2026-12-09T15-28-58-490Z",
+      "previousKept": false
+    },
+    {
+      "id": "T18",
+      "scenario": "T32-3b interruption after swap is not a success terminal state",
+      "expected": {
+        "ok": false,
+        "stage": "interrupted-after-swap",
+        "junctionSwitched": true,
+        "currentPointsTo": "A"
+      },
+      "actual": {
+        "ok": false,
+        "stage": "interrupted-after-swap",
+        "junctionSwitched": true,
+        "currentPointsTo": "A"
+      },
+      "pass": true,
+      "error": "INTERRUPTED_AFTER_SWAP"
+    },
+    {
+      "id": "T19",
+      "scenario": "after injected failures current=A and the tree is unchanged",
+      "expected": {
+        "currentPointsTo": "A",
+        "filesSame": true,
+        "identityOk": true
+      },
+      "actual": {
+        "currentPointsTo": "A",
+        "filesSame": true,
+        "identityOk": true
+      },
+      "pass": true,
+      "restoreA2Ok": true,
+      "digest": "eba8289ab50b2695405b3623896971c7cf1bc12577b594e9ecfa4393e07f32c7"
+    }
+  ],
+  "passed": 22,
+  "failed": 0,
+  "workdir": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t31-NOkrvP",
+  "junction": {
+    "initialTarget": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t31-NOkrvP\\releases\\A",
+    "finalTarget": "C:\\Users\\123\\AppData\\Local\\Temp\\g366t31-NOkrvP\\releases\\A"
+  },
+  "evidence": {
+    "baseline": [
+      {
+        "path": ".old-marker",
+        "bytes": 6,
+        "sha256": "1db517451e7cdaf1b32f96ffb1a2abc3873b375c784b0a77eee0525ece892527"
+      },
+      {
+        "path": "README.md",
+        "bytes": 5736,
+        "sha256": "56c7bd5902edfd0f45139ddb58ccc635cb2b34d5b1fbb5f5b8f7e2838fb69ae4"
+      },
+      {
+        "path": "build-identity.js",
+        "bytes": 8218,
+        "sha256": "95fabe457182a9a899d0605a0ffe9345be635b0495bda5ccad1c63ef947fc5cf"
+      },
+      {
+        "path": "build-identity.json",
+        "bytes": 1197,
+        "sha256": "b141598be1791e879dcb832c8b402a0193d9d91640b9cb5739a284d523c0d965"
+      },
+      {
+        "path": "client.js",
+        "bytes": 75996,
+        "sha256": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803"
+      },
+      {
+        "path": "cordis.patch.yml",
+        "bytes": 87,
+        "sha256": "1c96f56c84b2516c9e5d81b0c6a67541668f06d475b4ed08f3a294b231e7b2bf"
+      },
+      {
+        "path": "data/state.json",
+        "bytes": 10,
+        "sha256": "971b040b3d14fd4e2d98d3fb913c7bd2b8b6710647c348c3d31c63f7b003c88b"
+      },
+      {
+        "path": "index.js",
+        "bytes": 11246,
+        "sha256": "ab857438a71e97c0fb9fea4b204da866c6a432b6ad2953b9e73dcf2087200653"
+      },
+      {
+        "path": "load-probe.js",
+        "bytes": 2288,
+        "sha256": "e3054ff451773591d1397cb0d1c73bd1cc481b59ce223c117ae9e966cbd2f17a"
+      },
+      {
+        "path": "package.json",
+        "bytes": 924,
+        "sha256": "8c35d7a4ad82a97124df089df9fef99c5bef07bad0016b7df4c45f4ae826d95a"
+      },
+      {
+        "path": "queue.js",
+        "bytes": 14103,
+        "sha256": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722"
+      },
+      {
+        "path": "release-auth.js",
+        "bytes": 2706,
+        "sha256": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5"
+      },
+      {
+        "path": "v5-audit.js",
+        "bytes": 10020,
+        "sha256": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0"
+      },
+      {
+        "path": "v5-endpoints.js",
+        "bytes": 4394,
+        "sha256": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578"
+      },
+      {
+        "path": "v5-http.js",
+        "bytes": 5097,
+        "sha256": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717"
+      },
+      {
+        "path": "v5-release.js",
+        "bytes": 3191,
+        "sha256": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c"
+      },
+      {
+        "path": "v5-status.js",
+        "bytes": 1597,
+        "sha256": "66c328a61ac342ad24f19c597fbe76fb03c3bad527f5a046a5100057f80856ef"
+      }
+    ],
+    "restoredFromBackup": [
+      {
+        "path": ".old-marker",
+        "bytes": 6,
+        "sha256": "1db517451e7cdaf1b32f96ffb1a2abc3873b375c784b0a77eee0525ece892527"
+      },
+      {
+        "path": "README.md",
+        "bytes": 5736,
+        "sha256": "56c7bd5902edfd0f45139ddb58ccc635cb2b34d5b1fbb5f5b8f7e2838fb69ae4"
+      },
+      {
+        "path": "build-identity.js",
+        "bytes": 8218,
+        "sha256": "95fabe457182a9a899d0605a0ffe9345be635b0495bda5ccad1c63ef947fc5cf"
+      },
+      {
+        "path": "build-identity.json",
+        "bytes": 1197,
+        "sha256": "b141598be1791e879dcb832c8b402a0193d9d91640b9cb5739a284d523c0d965"
+      },
+      {
+        "path": "client.js",
+        "bytes": 75996,
+        "sha256": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803"
+      },
+      {
+        "path": "cordis.patch.yml",
+        "bytes": 87,
+        "sha256": "1c96f56c84b2516c9e5d81b0c6a67541668f06d475b4ed08f3a294b231e7b2bf"
+      },
+      {
+        "path": "data/state.json",
+        "bytes": 10,
+        "sha256": "971b040b3d14fd4e2d98d3fb913c7bd2b8b6710647c348c3d31c63f7b003c88b"
+      },
+      {
+        "path": "index.js",
+        "bytes": 11246,
+        "sha256": "ab857438a71e97c0fb9fea4b204da866c6a432b6ad2953b9e73dcf2087200653"
+      },
+      {
+        "path": "load-probe.js",
+        "bytes": 2288,
+        "sha256": "e3054ff451773591d1397cb0d1c73bd1cc481b59ce223c117ae9e966cbd2f17a"
+      },
+      {
+        "path": "package.json",
+        "bytes": 924,
+        "sha256": "8c35d7a4ad82a97124df089df9fef99c5bef07bad0016b7df4c45f4ae826d95a"
+      },
+      {
+        "path": "queue.js",
+        "bytes": 14103,
+        "sha256": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722"
+      },
+      {
+        "path": "release-auth.js",
+        "bytes": 2706,
+        "sha256": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5"
+      },
+      {
+        "path": "v5-audit.js",
+        "bytes": 10020,
+        "sha256": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0"
+      },
+      {
+        "path": "v5-endpoints.js",
+        "bytes": 4394,
+        "sha256": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578"
+      },
+      {
+        "path": "v5-http.js",
+        "bytes": 5097,
+        "sha256": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717"
+      },
+      {
+        "path": "v5-release.js",
+        "bytes": 3191,
+        "sha256": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c"
+      },
+      {
+        "path": "v5-status.js",
+        "bytes": 1597,
+        "sha256": "66c328a61ac342ad24f19c597fbe76fb03c3bad527f5a046a5100057f80856ef"
+      }
+    ]
+  }
+}

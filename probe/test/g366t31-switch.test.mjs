@@ -1,4 +1,4 @@
-// V5.2-G3.6.6 T3.2: junction switch / rollback drill (19 scenarios) as node:test.
+﻿// V5.2-G3.6.6 T3.2: junction switch / rollback drill (19 scenarios) as node:test.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -12,7 +12,7 @@ const probeRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = resolve(probeRoot, '..')
 const RELEASE_COMMIT = process.env.T31_RELEASE_COMMIT || '00d5fed01c43bf64f55c732a01e06e4a443414b5'
 
-test('T3.2 junction switch / restore / rollback lifecycle passes every scenario', () => {
+test('T3.2 scenarios (T1..T19) keep passing after T3.3', () => {
   const work = mkdtempSync(join(tmpdir(), 'g366t32-test-'))
   try {
     const releaseDir = join(work, 'release')
@@ -20,7 +20,8 @@ test('T3.2 junction switch / restore / rollback lifecycle passes every scenario'
     const { report } = runSwitchDrill({ releaseDir, identityPath: join(releaseDir, 'build-identity.json'), repoRoot })
     const failed = report.scenarios.filter((s) => !s.pass)
     assert.equal(failed.length, 0, `failed: ${failed.map((s) => s.id).join(',')}`)
-    assert.equal(report.passed, 19)
+    assert.equal(report.passed, report.scenarios.length)
+    assert.equal(report.passed, 22)
     const by = (id) => report.scenarios.find((s) => s.id === id)
 
     assert.equal(by('T15').actual.rollbackSuccess, true)
@@ -36,3 +37,4 @@ test('T3.2 junction switch / restore / rollback lifecycle passes every scenario'
     rmSync(work, { recursive: true, force: true })
   }
 })
+

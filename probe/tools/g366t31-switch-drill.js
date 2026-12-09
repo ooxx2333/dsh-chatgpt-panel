@@ -118,6 +118,7 @@ const canon = (p) => realpathSync.native(p)
 export function switchCurrent({
   current,
   target,
+  expectedCurrent = null,
   validate = null,
   stopAfterPrepare = false,
   failBeforeSwap = false,
@@ -147,6 +148,27 @@ export function switchCurrent({
   if (!targetReal) {
     facts.error = 'TARGET_MISSING'
     return facts
+  }
+  if (expectedCurrent !== null && expectedCurrent !== undefined) {
+    const expectedReal = (() => {
+      try {
+        return canon(expectedCurrent)
+      } catch {
+        return null
+      }
+    })()
+    if (!expectedReal) {
+      facts.stage = 'precheck'
+      facts.error = 'EXPECTED_CURRENT_MISSING'
+      return facts
+    }
+    const nowTarget = junctionTarget(current)
+    if (nowTarget !== expectedReal) {
+      facts.stage = 'precheck'
+      facts.currentPointsTo = nowTarget
+      facts.error = 'UNEXPECTED_CURRENT'
+      return facts
+    }
   }
   if (validate) {
     const verdict = validate(targetReal)
@@ -384,47 +406,84 @@ export function runSwitchDrill({ releaseDir, identityPath, repoRoot }) {
     { afterEmptyOk: afterEmpty.ok },
   )
 
-  // 11. A backup corrupt + A destroyed: rollback must fail closed, junction stays B.
+  // 11. T33-1: target directory missing is its own scenario. It does NOT prove
+  // anything about backups — that was the previous T11's flaw.
   const corrupted = join(work, 'backups', 'A-corrupt')
   cpSync(backupA, corrupted, { recursive: true })
   writeFileSync(join(corrupted, 'queue.js'), 'corrupt\n')
   const aMoved = join(work, 'A-moved-away')
   renameSync(A, aMoved)
-  const corruptCheck = verifyBackup({ dir: corrupted })
-  const failedRollback = switchCurrent({
-    current,
-    target: A,
-    validate: () => {
-      const b = verifyBackup({ dir: corrupted })
-      return { ok: b.ok, code: b.ok ? null : 'BACKUP_CORRUPT' }
-    },
-  })
+  const missingTargetSwitch = switchCurrent({ current, target: A })
   record(
     'T11',
-    'corrupt A backup fails rollback closed (junction stays B)',
-    { backupDetected: true, rollbackOk: false, currentStillB: true },
-    { backupDetected: corruptCheck.ok === false, rollbackOk: failedRollback.ok, currentStillB: junctionTarget(current) === canon(B) },
+    'T33-1 target A missing => TARGET_MISSING, current stays B',
+    { ok: false, code: 'TARGET_MISSING', currentStillB: true },
+    { ok: missingTargetSwitch.ok, code: missingTargetSwitch.error, currentStillB: junctionTarget(current) === canon(B) },
+    { stage: missingTargetSwitch.stage },
   )
 
-  // 12. rollback with the A junction target missing fails and reports explicitly.
-  const missingTarget = switchCurrent({ current, target: join(releases, 'A-missing') })
+  // 11b. Real verifyBackup on the corrupt backup records the real reason. This
+  // is backup verification evidence, explicitly NOT a switchCurrent rejection.
+  const corruptCheck = verifyBackup({ dir: corrupted })
+  record(
+    'T11b',
+    'T33-1 corrupt backup detected by real verifyBackup',
+    { ok: false, detected: true, codeIsMeasurable: true },
+    { ok: corruptCheck.ok, detected: corruptCheck.ok === false, codeIsMeasurable: Array.isArray(corruptCheck.reasons) && corruptCheck.reasons.length > 0 },
+    { reasons: corruptCheck.reasons?.slice(0, 3) },
+  )
+
+  // 12. restoreBackup refuses a non-empty target (distinct from missing target
+  // and from corrupt backup).
+  const nonEmpty = join(work, 'non-empty-target')
+  mkdirSync(nonEmpty, { recursive: true })
+  writeFileSync(join(nonEmpty, 'leftover.txt'), 'x\n')
+  const nonEmptyRestore = restoreBackup({ backupDir: backupA, toDir: nonEmpty })
   record(
     'T12',
-    'rollback to missing target reports failure (no false success)',
-    { ok: false, code: 'TARGET_MISSING', currentStillB: true },
-    { ok: missingTarget.ok, code: missingTarget.error, currentStillB: junctionTarget(current) === canon(B) },
+    'restoreBackup refuses a non-empty target',
+    { ok: false, code: 'TARGET_NOT_EMPTY' },
+    { ok: nonEmptyRestore.ok, code: nonEmptyRestore.problems?.[0]?.code ?? null },
   )
 
-  // 13. current pointing at an unexpected release is detected before switching.
+  // 13. T33-2: switchCurrent itself must enforce expectedCurrent. First the
+  // helper-only reading, then the real call path.
   renameSync(aMoved, A)
   junction(current, B)
   const wrongGuard = assertCurrentIs(current, A)
-  junction(current, A)
   record(
     'T13',
-    'current pointing at the wrong release is detected',
+    'T33-2 assertCurrentIs helper reports the mismatch',
     { ok: false, code: 'UNEXPECTED_CURRENT' },
     { ok: wrongGuard.ok, code: wrongGuard.code },
+  )
+
+  const aBefore = files(A)
+  const swapLeftovers = () => readdirSync(work).filter((n) => n.startsWith('current.prev-') || n.startsWith('current.next-'))
+  const leftoversBefore = swapLeftovers()
+  const expectedWrong = switchCurrent({ current, target: A, expectedCurrent: A })
+  const newLeftovers = swapLeftovers().filter((n) => !leftoversBefore.includes(n))
+  record(
+    'T13b',
+    'T33-2 switchCurrent rejects a real call with the wrong expectedCurrent',
+    { ok: false, code: 'UNEXPECTED_CURRENT', currentStillB: true, noNewSwapLeftovers: true, targetUnchanged: true },
+    {
+      ok: expectedWrong.ok,
+      code: expectedWrong.error,
+      currentStillB: junctionTarget(current) === canon(B),
+      noNewSwapLeftovers: newLeftovers.length === 0,
+      targetUnchanged: sameEntries(aBefore, files(A)),
+    },
+    { stage: expectedWrong.stage, newLeftovers },
+  )
+
+  const expectedRight = switchCurrent({ current, target: A, expectedCurrent: B })
+  record(
+    'T13c',
+    'T33-2 switchCurrent succeeds with the correct expectedCurrent',
+    { ok: true, currentPointsTo: 'A' },
+    { ok: expectedRight.ok, currentPointsTo: junctionTarget(current) === canon(A) ? 'A' : 'OTHER' },
+    { stage: expectedRight.stage },
   )
 
   // 14. repeated deploy/rollback is stable.
