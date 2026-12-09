@@ -1,0 +1,5 @@
+check: node probe/tools/make-build-identity.mjs --check
+identity ok: 0526262ec74b75fa18dc8b705b0156ffc464b79d (2026-12-09T13:01:58.867Z)
+
+real bracket (isolated import of probe/load-probe.js against the real probe dir):
+{"valid":true,"reason":"ok","sourceCommit":"0526262ec74b75fa18dc8b705b0156ffc464b79d","consistent":true,"method":"hash-bracket-dynamic-import"}

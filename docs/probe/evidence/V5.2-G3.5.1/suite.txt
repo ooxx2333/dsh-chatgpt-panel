@@ -1,0 +1,20 @@
+command: node --test "test/*.test.mjs"
+
+✔ a stable window seals to a consistent identity (19.9669ms)
+✔ a change inside the window is refusal, not a clean result (15.2911ms)
+✔ a manifest appearing inside the window is also a change (20.6108ms)
+✔ a stable degraded identity keeps its reason and is marked consistent (9.2689ms)
+✔ loadProbe reports a file written by the loader as source-changed-during-load (15.3195ms)
+✔ loadProbe keeps a stable window valid and returns the modules (14.7015ms)
+✔ the real bracket imports every bracketed module and never reports a false ok (13.1057ms)
+✔ a static import evaluates before the importing module body, a dynamic one after the call (25.5365ms)
+
+✔ a static import evaluates before the importing module body, a dynamic one after the call (25.5365ms)
+ℹ tests 305
+ℹ suites 0
+ℹ pass 305
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2011.9914

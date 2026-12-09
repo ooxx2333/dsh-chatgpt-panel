@@ -1,0 +1,5 @@
+command: node probe/tools/g351-race-demo.mjs
+
+stable  {"beforeValid":true,"afterValid":true,"valid":true,"reason":"ok","consistent":true}
+raced   {"beforeValid":true,"afterReason":"source-mismatch","valid":false,"reason":"source-changed-during-load","changed":["queue.js"],"consistent":false}
+RESULT ok: stable window accepted, raced window refused
