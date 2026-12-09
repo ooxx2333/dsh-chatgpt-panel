@@ -93,7 +93,7 @@ function lockChannel(h) {
   assert.equal(h.queue.state().channel.locked, true)
 }
 
-test('F1 two hundred unauthenticated releases persist at most thirty parseable NDJSON lines', async (t) => {
+test('F1 two hundred unauthenticated releases in one window persist at most thirty parseable NDJSON lines', async (t) => {
   const h = await harness(t)
   lockChannel(h)
   for (let index = 0; index < 200; index += 1) {

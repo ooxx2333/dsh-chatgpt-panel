@@ -106,7 +106,7 @@ function lockChannel(h) {
   assert.equal(h.queue.state().channel.locked, true)
 }
 
-test('R1 two hundred unauthenticated releases write at most thirty audit rows', async () => {
+test('R1 two hundred unauthenticated releases in one window write at most thirty audit rows', async () => {
   const h = await harness()
   try {
     lockChannel(h)

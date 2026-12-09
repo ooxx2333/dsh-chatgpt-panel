@@ -156,9 +156,18 @@ test('time going backwards does not rotate and elapsed stays >= 0', () => {
   assert.equal(entries.length, 2)
 })
 
-test('invalid clock (NaN) throws on the first refusal', () => {
+test('invalid clock (NaN) fails closed instead of throwing (V5.2-G3.3 / D4)', () => {
   const audit = createRefusalAudit({ append: () => {}, now: () => Number.NaN })
-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), RangeError)
+  // Contract changed by design: refuse() no longer throws; it counts the
+  // request as failed and writes nothing, so the limiter cannot be bypassed.
+  const out = audit.refuse({ event: 'channel-release-refused' })
+  assert.equal(out.reason, 'clock-invalid')
+  assert.equal(out.failed, true)
+  const stats = audit.stats()
+  assert.equal(stats.clockValid, false)
+  assert.equal(stats.written, 0)
+  assert.equal(stats.failed, 1)
+  assert.equal(stats.windowStart, null)
 })
 
 test('append failure is counted as failed and not thrown (V5.2-G3.1)', () => {
