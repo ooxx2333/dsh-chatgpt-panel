@@ -1,0 +1,33 @@
+﻿# V5.2-G3.6.6-T2-PRE 静态审查证据
+
+命令：`git diff-tree --no-commit-id --name-only -r <sha>`，按 probe 运行时 / tools / tests / docs 分类。
+
+| commit | 说明 | 变更文件 | runtime | tools | tests | docs | other |
+|---|---|---:|---:|---:|---:|---:|---:|
+| fe90881 | G3.4 docs (T1 disk baseline) | 2 | 0 | 0 | 0 | 2 | 0 |
+| a213b06 | G3.5 identity feature | 7 | 4 | 1 | 2 | 0 | 0 |
+| 0526262 | G3.5.1 identity TOCTOU fix | 5 | 3 | 0 | 1 | 1 | 0 |
+| c2cf9d3 | G3.5.1 manifest for 0526262 | 1 | 1 | 0 | 0 | 0 | 0 |
+| 06e2576 | G3.5.1 docs tip | 1 | 0 | 0 | 0 | 1 | 0 |
+| 508440c | G3.6 deployment plan + tools | 9 | 0 | 2 | 0 | 7 | 0 |
+| 553f9eb | G3.6.1 verification hardening | 10 | 0 | 4 | 1 | 5 | 0 |
+| 6527951 | G3.6.2 evidence hardening | 8 | 0 | 2 | 1 | 5 | 0 |
+| 762c486 | G3.6.4 release tooling | 1 | 0 | 0 | 0 | 1 | 0 |
+| 021c296 | G3.6.4.3.2 code fix (last code commit) | 2 | 0 | 1 | 1 | 0 | 0 |
+| 4724e48 | G3.6.4.3.2 docs tip | 3 | 0 | 0 | 0 | 3 | 0 |
+| cd9e42a | G3.6.5.1.10 docs tip (newest) | 6 | 0 | 0 | 0 | 6 | 0 |
+
+## 运行时代码提交是否在 0526262 之后还有变化
+c2cf9d3 chore(v5.2g35.1): build identity manifest for 0526262
+
+## 关键路径树对比
+- `fe90881..4724e48` probe: 30 files changed, 4762 insertions(+), 19 deletions(-)
+- `4724e48..cd9e42a` probe: 无差异
+- `06e2576..4724e48` probe: 19 files changed, 3802 insertions(+)
+- `0526262..c2cf9d3` probe: 1 file changed, 5 insertions(+), 4 deletions(-)
+
+## 祖先关系
+- fe90881 是 4724e48 的祖先：true
+- 0526262 是 4724e48 的祖先：true
+- 06e2576 是 4724e48 的祖先：true
+- 4724e48 是 cd9e42a 的祖先：true
