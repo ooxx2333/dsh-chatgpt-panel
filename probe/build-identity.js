@@ -37,6 +37,8 @@ export const TRACKED_FILES = Object.freeze([
   'queue.js',
   'release-auth.js',
   'load-probe.js',
+  'v6-release.js',
+  'v6-instance.js',
   'client.js',
   'package.json',
 ])

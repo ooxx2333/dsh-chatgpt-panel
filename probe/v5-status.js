@@ -18,6 +18,10 @@ export function buildStatusBody({
   audit = null,
   queueState = null,
   identity = null,
+  release = null,
+  instance = null,
+  trust = null,
+  disk = null,
   results = null,
 } = {}) {
   const commands = Array.isArray(queueState?.commands) ? queueState.commands : []
@@ -42,5 +46,12 @@ export function buildStatusBody({
     results,
     // Additive: verifiable identity of the code this Host imported at start.
     identity,
+    // Additive (T6): the release directory, this host instance and the trust
+    // decision. `trusted:false` means every protected route answers 503.
+    release,
+    instance,
+    trust,
+    // Additive (T6): read-only recheck of the directory at request time.
+    disk,
   }
 }

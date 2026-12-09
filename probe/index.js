@@ -17,6 +17,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { loadProbe } from './load-probe.js'
+import { inspectRelease } from './v6-release.js'
+import { inspectBuildIdentity } from './build-identity.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
@@ -41,7 +43,13 @@ const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.ur
 // bracketed by two hashes (see load-probe.js). Top-level await makes the module
 // graph load only after the first hash; `/v5/status` exposes the sealed result.
 const PROBE_DIR = dirname(fileURLToPath(import.meta.url))
-const { identity: BUILD_IDENTITY, mods } = await loadProbe({ root: PROBE_DIR })
+const {
+  identity: BUILD_IDENTITY,
+  mods,
+  release: RELEASE_IDENTITY,
+  instance: HOST_INSTANCE,
+  trust: IDENTITY_TRUST,
+} = await loadProbe({ root: PROBE_DIR, version: VERSION })
 const { createQueue } = mods.queue
 const { createEndpoints } = mods.endpoints
 const { createResultHandler } = mods.http
@@ -72,6 +80,23 @@ function readBody(req) {
 function sendJson(res, code, payload) {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' })
   res.end(JSON.stringify(payload))
+}
+
+// V5.2-G3.6.6 T6-A: fail closed. If the release directory, the load window or
+// the host instance identity cannot be established, every protected route
+// answers 503 instead of operating on code the Host cannot vouch for. Only
+// /v5/status and /v5/state stay readable so an operator can see why.
+function protectedHandler(handler) {
+  return async (req, res) => {
+    if (!IDENTITY_TRUST.trusted) {
+      return sendJson(res, 503, {
+        ok: false,
+        error: 'IDENTITY_UNTRUSTED',
+        reasons: IDENTITY_TRUST.reasons,
+      })
+    }
+    return handler(req, res)
+  }
 }
 
 function append(file, entry) {
@@ -228,6 +253,12 @@ function stateHandler() {
 // beyond GET /report.
 function statusHandler() {
   return async (req, res) => {
+    // The disk recheck answers "is the directory still what the Host loaded?"
+    // It is read-only and never feeds back into the load-time identity; a
+    // mismatch here is evidence of a concurrent writer, not a reason to
+    // silently re-trust the new bytes.
+    const diskRelease = inspectRelease({ root: PROBE_DIR })
+    const diskLoaded = inspectBuildIdentity({ root: PROBE_DIR })
     sendJson(res, 200, buildStatusBody({
       version: VERSION,
       pid: process.pid,
@@ -236,6 +267,13 @@ function statusHandler() {
       audit: audit.stats(),
       queueState: queue.state(),
       identity: BUILD_IDENTITY,
+      release: RELEASE_IDENTITY,
+      instance: HOST_INSTANCE,
+      trust: IDENTITY_TRUST,
+      disk: {
+        release: { ok: diskRelease.ok, reason: diskRelease.reason, digest: diskRelease.digest, mismatch: diskRelease.mismatch },
+        loaded: { valid: diskLoaded.valid, reason: diskLoaded.reason, mismatch: diskLoaded.mismatch },
+      },
       results: { stored: results.length, seenReplies: seenReplies.size },
     }))
   }
@@ -271,15 +309,15 @@ export function apply(ctx) {
   ctx.inject(['webServer'], (webCtx) => {
     ctx.effect(() => {
       const disposes = [
-        webCtx.webServer.register({ kind: 'exact', path: REPORT, handler: reportHandler() }),
-        webCtx.webServer.register({ kind: 'exact', path: RUN, handler: runHandler() }),
-        webCtx.webServer.register({ kind: 'exact', path: NEXT, handler: nextHandler() }),
-        webCtx.webServer.register({ kind: 'exact', path: START, handler: bodyHandler((body) => endpoints.start(body)) }),
-        webCtx.webServer.register({ kind: 'exact', path: RENEW, handler: bodyHandler((body) => endpoints.renew(body)) }),
-        webCtx.webServer.register({ kind: 'exact', path: RESULT, handler: resultHandler() }),
+        webCtx.webServer.register({ kind: 'exact', path: REPORT, handler: protectedHandler(reportHandler()) }),
+        webCtx.webServer.register({ kind: 'exact', path: RUN, handler: protectedHandler(runHandler()) }),
+        webCtx.webServer.register({ kind: 'exact', path: NEXT, handler: protectedHandler(nextHandler()) }),
+        webCtx.webServer.register({ kind: 'exact', path: START, handler: protectedHandler(bodyHandler((body) => endpoints.start(body))) }),
+        webCtx.webServer.register({ kind: 'exact', path: RENEW, handler: protectedHandler(bodyHandler((body) => endpoints.renew(body))) }),
+        webCtx.webServer.register({ kind: 'exact', path: RESULT, handler: protectedHandler(resultHandler()) }),
         webCtx.webServer.register({ kind: 'exact', path: STATE, handler: stateHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: STATUS, handler: statusHandler() }),
-        webCtx.webServer.register({ kind: 'exact', path: RELEASE, handler: createReleaseHandler({ endpoints, audit, append }) }),
+        webCtx.webServer.register({ kind: 'exact', path: RELEASE, handler: protectedHandler(createReleaseHandler({ endpoints, audit, append })) }),
       ]
       return () => {
         for (const dispose of disposes) dispose()
