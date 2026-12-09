@@ -43,19 +43,186 @@ export function gitShowFile({ repo, commit, path, run }) {
   return out.stdout
 }
 
+const IDENT_START = /[A-Za-z_$]/
+const IDENT_PART = /[\w$]/
+
+function tokenize(source) {
+  const text = String(source)
+  const tokens = []
+  let i = 0
+  const fail = (message) => {
+    throw new ReleaseBuildError('TRACKED_SOURCE_INVALID', message)
+  }
+  while (i < text.length) {
+    const ch = text[i]
+    if (/\s/.test(ch)) {
+      i += 1
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '/') {
+      const nl = text.indexOf('\n', i)
+      i = nl === -1 ? text.length : nl + 1
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2)
+      if (end === -1) fail('unterminated block comment')
+      i = end + 2
+      continue
+    }
+    if (ch === "'" || ch === '"') {
+      let j = i + 1
+      let value = ''
+      let closed = false
+      while (j < text.length) {
+        const c = text[j]
+        if (c === '\\') {
+          if (j + 1 >= text.length) break
+          value += text[j + 1]
+          j += 2
+          continue
+        }
+        if (c === ch) {
+          closed = true
+          j += 1
+          break
+        }
+        if (c === '\n') break
+        value += c
+        j += 1
+      }
+      if (!closed) fail('unterminated string literal')
+      tokens.push({ type: 'string', value })
+      i = j
+      continue
+    }
+    if (ch === '`') {
+      let j = i + 1
+      let closed = false
+      while (j < text.length) {
+        const c = text[j]
+        if (c === '\\') {
+          j += 2
+          continue
+        }
+        if (c === '`') {
+          closed = true
+          j += 1
+          break
+        }
+        j += 1
+      }
+      if (!closed) fail('unterminated template literal')
+      tokens.push({ type: 'template' })
+      i = j
+      continue
+    }
+    if (IDENT_START.test(ch)) {
+      let j = i + 1
+      while (j < text.length && IDENT_PART.test(text[j])) j += 1
+      tokens.push({ type: 'ident', value: text.slice(i, j) })
+      i = j
+      continue
+    }
+    if (/[0-9]/.test(ch)) {
+      let j = i + 1
+      while (j < text.length && /[0-9a-fA-FxX._]/.test(text[j])) j += 1
+      tokens.push({ type: 'number', value: text.slice(i, j) })
+      i = j
+      continue
+    }
+    tokens.push({ type: 'punct', value: ch })
+    i += 1
+  }
+  return tokens
+}
+
+function isPunct(token, value) {
+  return token?.type === 'punct' && token.value === value
+}
+
+function isIdent(token, value) {
+  return token?.type === 'ident' && token.value === value
+}
+
+function describeToken(token) {
+  if (!token) return 'end of file'
+  return token.type === 'punct' || token.type === 'ident' ? `${token.type} ${JSON.stringify(token.value)}` : token.type
+}
+
 /**
  * Parse TRACKED_FILES out of the build-identity.js source of a commit.
  *
- * The file is a plain ES module exporting one string array; a targeted parse is
- * enough and avoids importing code straight out of the object database.
+ * T6.1.1: this is a strict reader, not a regex extractor. The declaration must
+ * be a single static array of string literals (optionally wrapped in
+ * Object.freeze(...)); any other element -- numbers, calls, spreads, template
+ * literals -- rejects the whole declaration instead of being skipped. A file
+ * with zero or several declarations is rejected too, so a malformed list can
+ * never yield a partially populated identity manifest.
  */
 export function parseTrackedFiles(source) {
-  const text = String(source)
-  // The declaration is either a plain array or `Object.freeze([...])`.
-  const match = /TRACKED_FILES\s*=\s*(?:Object\.freeze\()?\s*\[([\s\S]*?)\]/.exec(text)
-  if (!match) throw new ReleaseBuildError('TRACKED_LIST_INVALID', 'build-identity.js has no TRACKED_FILES array')
-  const names = [...match[1].matchAll(/'([^']*)'|"([^"]*)"/g)].map((m) => m[1] ?? m[2])
-  if (names.length === 0) throw new ReleaseBuildError('TRACKED_LIST_INVALID', 'TRACKED_FILES is empty')
+  const tokens = tokenize(source)
+  const declarations = []
+  for (let k = 0; k < tokens.length - 1; k += 1) {
+    if (isIdent(tokens[k], 'TRACKED_FILES') && isPunct(tokens[k + 1], '=')) declarations.push(k + 2)
+  }
+  if (declarations.length === 0) {
+    throw new ReleaseBuildError('TRACKED_DECL_MISSING', 'build-identity.js has no TRACKED_FILES declaration')
+  }
+  if (declarations.length > 1) {
+    throw new ReleaseBuildError('TRACKED_DECL_MULTIPLE', 'build-identity.js declares TRACKED_FILES more than once')
+  }
+
+  let p = declarations[0]
+  let frozen = false
+  if (isIdent(tokens[p], 'Object') && isPunct(tokens[p + 1], '.') && isIdent(tokens[p + 2], 'freeze') && isPunct(tokens[p + 3], '(')) {
+    frozen = true
+    p += 4
+  }
+  if (!isPunct(tokens[p], '[')) {
+    throw new ReleaseBuildError('TRACKED_DECL_UNSUPPORTED', `TRACKED_FILES must be an array literal, got ${describeToken(tokens[p])}`)
+  }
+  p += 1
+
+  const names = []
+  let expectingValue = true
+  let closed = false
+  while (p < tokens.length) {
+    const token = tokens[p]
+    if (isPunct(token, ']')) {
+      closed = true
+      p += 1
+      break
+    }
+    if (expectingValue) {
+      if (token.type !== 'string') {
+        throw new ReleaseBuildError(
+          'TRACKED_ELEMENT_INVALID',
+          `TRACKED_FILES accepts only string literals, got ${describeToken(token)}`,
+        )
+      }
+      names.push(token.value)
+      expectingValue = false
+      p += 1
+      continue
+    }
+    if (isPunct(token, ',')) {
+      expectingValue = true
+      p += 1
+      continue
+    }
+    throw new ReleaseBuildError(
+      'TRACKED_ELEMENT_INVALID',
+      `TRACKED_FILES accepts only comma-separated string literals, got ${describeToken(token)}`,
+    )
+  }
+  if (!closed) throw new ReleaseBuildError('TRACKED_DECL_UNCLOSED', 'TRACKED_FILES array is not closed')
+  if (frozen) {
+    if (!isPunct(tokens[p], ')')) throw new ReleaseBuildError('TRACKED_DECL_UNCLOSED', 'Object.freeze( is not closed')
+    p += 1
+  }
+  if (names.length === 0) throw new ReleaseBuildError('TRACKED_LIST_EMPTY', 'TRACKED_FILES is empty')
+
   const seen = new Set()
   for (const name of names) {
     const problem = releasePathProblem(name)
