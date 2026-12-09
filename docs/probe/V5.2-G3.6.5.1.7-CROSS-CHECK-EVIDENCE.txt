@@ -1,0 +1,37 @@
+# V5.2-G3.6.5.1.7 cross-consistency evidence
+
+generated: 2026-12-09T14:27:35.609Z
+mode: docs-only; no Host HTTP; no writes except this report
+
+| id | kind | check | result |
+| --- | --- | --- | --- |
+| T1 | text | 主文给出 SC / 待验证 release / C 三身份表 | PASS |
+| T2 | text | 路径 A 3b 完成后不再称 SC | PASS |
+| T3 | text | 路径 B 复用后 SC 留在 staging 且不得标记已晋级 | PASS |
+| T4 | text | 两条晋级路径独立成立（A rename / B PROMOTION_REUSED） | PASS |
+| T5 | text | 复用路径不得跳过 3c | PASS |
+| T6 | text | 状态机顺序 BUILDING → STAGING_BUILT → STAGING_VERIFIED → PROMOTING → PROMOTED | PASS |
+| T7 | text | 只有 PROMOTED 允许进入 step 4 | PASS |
+| T8 | text | C 的定义不再要求本次一定发生 rename | PASS |
+| T9 | text | §4 step 2 含构建失败 ABORT，step 3 含 3b 或幂等复用 | PASS |
+| T10 | text | 正文/附录不再引用 5.1.6 逆向矩阵（仅“取代”说明可提及） | PASS |
+| S1 | semantic | 附录 A：SC 在 staging | PASS |
+| S2 | semantic | 附录 A：P（待验证 release）在 releases 且含复用确认 | PASS |
+| S3 | semantic | 附录 A：C 在 releases | PASS |
+| S4 | semantic | BUILDING → STAGING_BUILT | PASS |
+| S5 | semantic | STAGING_BUILT → STAGING_VERIFIED | PASS |
+| S6 | semantic | STAGING_VERIFIED → PROMOTING | PASS |
+| S7 | semantic | PROMOTING → PROMOTED | PASS |
+| S8 | semantic | PROMOTED → STATIC_BACKED_UP | PASS |
+| S9 | semantic | PROMOTING 行失败去向含隔离待验证 release 且 ABORT | PASS |
+| S10 | semantic | 状态表状态名唯一 | PASS |
+| S11 | semantic | D.0 3b-A 行状态含 PROMOTING 与 P | PASS |
+| S12 | semantic | D.0 3b-B 行状态含 PROMOTING 且成功判据含不覆盖 | PASS |
+| S13 | semantic | D.0 3c 行状态含 PROMOTING → PROMOTED / C | PASS |
+| S14 | semantic | D.0 3c 失败隔离待验证 release | PASS |
+| S15 | semantic | 状态表 ROLLING_BACK 仍恰好一行（回归） | PASS |
+| S16 | semantic | 主文与附录 A 的 C 位置字符串一致 | PASS |
+| S17 | semantic | 附录 B 不变量声明复用路径 SC 保留 | PASS |
+
+total: 27, pass: 27, fail: 0
+VERDICT: CONSISTENT
