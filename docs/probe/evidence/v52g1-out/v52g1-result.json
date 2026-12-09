@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-09T12:17:19.626Z",
+  "at": "2026-12-09T12:20:24.930Z",
   "base": "http://127.0.0.1:60698/plugins/dsh-chatgpt-bridge-probe",
   "stateDir": "C:\\Users\\123\\.dsh\\chatgpt-bridge-probe",
   "stateExplicit": true,
@@ -16,7 +16,7 @@
     "timeoutMs": 5000
   },
   "pre": {
-    "at": "2026-12-09T12:17:19.655Z",
+    "at": "2026-12-09T12:20:24.983Z",
     "status": {
       "http": 200,
       "body": {
@@ -26,13 +26,13 @@
         "build": "0.6.7",
         "hostLoaded": true,
         "pid": 1416,
-        "at": "2026-12-09T12:17:19.647Z",
+        "at": "2026-12-09T12:20:24.978Z",
         "claimed": 0,
         "audit": {
           "windowMs": 60000,
           "maxPerWindow": 30,
           "windowStart": "2026-12-09T12:04:43.091Z",
-          "windowElapsedMs": 756556,
+          "windowElapsedMs": 941887,
           "total": 0,
           "written": 0,
           "suppressed": 0,
@@ -139,7 +139,7 @@
           "windowMs": 60000,
           "maxPerWindow": 30,
           "windowStart": "2026-12-09T12:04:43.091Z",
-          "windowElapsedMs": 756563,
+          "windowElapsedMs": 941893,
           "total": 0,
           "written": 0,
           "suppressed": 0,

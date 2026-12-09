@@ -286,6 +286,80 @@ test('checkNewCommands rejects zero new lines', () => {
   assert.ok(out.failures.some((x) => x.id === 'commands-added-exactly-one'))
 })
 
+// ---------------------------------------------------------------- field values
+
+const one = (entry) => checkNewCommands({ beforeCount: 0, afterLines: [JSON.stringify(entry)] })
+
+test('code injected with arbitrary string -> FAIL', () => {
+  const out = one(cleanEntry({ code: 'HACKED' }))
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-code-whitelist'))
+})
+
+test('commandIdFormat not a production value -> FAIL', () => {
+  const out = one(cleanEntry({ commandIdFormat: 'weird' }))
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-command-id-format'))
+})
+
+test('commandIdPresent=true -> FAIL', () => {
+  const out = one(cleanEntry({ commandIdPresent: true, commandIdFormat: 'valid', commandIdHash: '0123456789ab' }))
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-command-id-present-false'))
+})
+
+test('hasClientId=true -> FAIL', () => {
+  const out = one(cleanEntry({ hasClientId: true }))
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-identity-flags-false'))
+})
+
+test('hasEpoch=true -> FAIL', () => {
+  const out = one(cleanEntry({ hasEpoch: true }))
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-identity-flags-false'))
+})
+
+test('any hash field present without identity -> FAIL', () => {
+  const out = one(cleanEntry({ clientIdHash: '0123456789ab' }))
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-no-identity-hashes'))
+})
+
+test('malformed hash format -> FAIL', () => {
+  const out = one(cleanEntry({ commandIdPresent: true, commandIdFormat: 'valid', commandIdHash: 'NOT-A-HASH' }))
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-hash-format'))
+})
+
+test('at is not a valid ISO timestamp -> FAIL', () => {
+  for (const at of ['2026-12-09', '2026-13-01T00:00:00.000Z', 'not-a-date']) {
+    const out = one(cleanEntry({ at }))
+    assert.equal(out.ok, false, at)
+    assert.ok(out.failures.some((x) => x.id === 'commands-at-iso8601'), at)
+  }
+})
+
+test('first line valid, second has malicious value -> FAIL on that line', () => {
+  const out = checkNewCommands({
+    beforeCount: 0,
+    afterLines: [JSON.stringify(cleanEntry()), JSON.stringify(cleanEntry({ code: 'RELEASE_DISABLED; DROP' }))],
+  })
+  assert.equal(out.ok, false)
+  assert.equal(out.lines[0].ok, true)
+  assert.equal(out.lines[1].ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-code-whitelist'))
+})
+
+test('all field names legal but values illegal -> every-line FAIL', () => {
+  const out = one(cleanEntry({ code: 'lowercase', commandIdFormat: 'x', hasClientId: true, hasEpoch: 'yes' }))
+  assert.equal(out.ok, false)
+  assert.equal(out.lines[0].ok, false)
+  for (const id of ['commands-code-whitelist', 'commands-command-id-format', 'commands-identity-flags-false', 'commands-field-types', 'commands-every-line-ok']) {
+    assert.ok(out.failures.some((x) => x.id === id), id)
+  }
+})
+
 // ---------------------------------------------------------------- post-POST faults
 
 test('post adds two command lines -> FAIL, still one POST', async () => {

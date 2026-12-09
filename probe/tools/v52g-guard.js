@@ -28,6 +28,19 @@ export const ALLOWED_ENTRY_KEYS = Object.freeze([
   'commandIdHash', 'clientIdHash', 'epochHash',
 ])
 
+// Production values, taken from probe/v5-audit.js and probe/release-auth.js:
+//   * release refusals can only carry one of the codes below;
+//   * safeCommandId() returns 'absent' when no commandId was supplied, and the
+//     release route never supplies one;
+//   * fingerprint() emits 12 lowercase hex chars; a refusal without identity
+//     never carries any hash field at all.
+export const REFUSAL_CODES = Object.freeze(['RELEASE_DISABLED', 'RELEASE_TOKEN_REQUIRED', 'RELEASE_TOKEN_INVALID'])
+export const COMMAND_ID_FORMATS = Object.freeze(['absent', 'invalid', 'valid'])
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+const HASH_RE = /^[0-9a-f]{12}$/
+const CODE_RE = /^[A-Z][A-Z0-9_]{0,39}$/
+const EVENT_RE = /^[a-z][a-z0-9-]{0,39}$/
+
 const fail = (id, detail) => ({ id, ok: false, detail })
 const pass = (id, detail = '') => ({ id, ok: true, detail })
 
@@ -86,18 +99,38 @@ export function checkNewCommands({ beforeCount = 0, afterLines = [], reason = ''
     } catch (error) {
       line.parseError = String(error?.message ?? error)
     }
-    const entry = line.entry
-    const keys = entry && typeof entry === 'object' ? Object.keys(entry) : []
+    const entry = line.entry && typeof line.entry === 'object' && !Array.isArray(line.entry) ? line.entry : null
+    const keys = entry ? Object.keys(entry) : []
     line.extraKeys = keys.filter((k) => !ALLOWED_ENTRY_KEYS.includes(k))
     line.sensitive = /authorization|bearer/i.test(raw)
     line.leaksReason = reason !== '' && raw.includes(reason)
-    line.identityOk = Boolean(entry) && entry.hasClientId === false && entry.hasEpoch === false
-    line.hashLeak = Boolean(entry) && entry.commandIdPresent === false
-      && (entry.commandIdHash !== undefined || entry.clientIdHash !== undefined || entry.epochHash !== undefined)
-    line.eventOk = entry?.event === expectedEvent
-    line.authorizedOk = entry?.authorized === false
-    line.ok = !line.parseError && line.extraKeys.length === 0 && !line.sensitive
-      && !line.leaksReason && line.identityOk && !line.hashLeak && line.eventOk && line.authorizedOk
+
+    const at = entry?.at
+    const atMs = typeof at === 'string' ? Date.parse(at) : Number.NaN
+    line.atOk = typeof at === 'string' && at.length === 24 && ISO_RE.test(at)
+      && Number.isFinite(atMs) && new Date(atMs).toISOString() === at
+    line.eventOk = Boolean(entry) && entry.event === expectedEvent
+    line.authorizedOk = Boolean(entry) && entry.authorized === false
+    line.codeOk = Boolean(entry) && typeof entry.code === 'string' && CODE_RE.test(entry.code) && REFUSAL_CODES.includes(entry.code)
+    line.presentOk = Boolean(entry) && entry.commandIdPresent === false
+    line.formatOk = Boolean(entry) && entry.commandIdFormat === 'absent'
+    line.flagsOk = Boolean(entry) && entry.hasClientId === false && entry.hasEpoch === false
+    line.hashesAbsent = Boolean(entry) && entry.commandIdHash === undefined && entry.clientIdHash === undefined && entry.epochHash === undefined
+    line.hashesOk = line.hashesAbsent || (
+      Boolean(entry) && typeof entry.commandIdHash === 'string' && HASH_RE.test(entry.commandIdHash)
+    )
+    line.typesOk = Boolean(entry)
+      && typeof entry.at === 'string'
+      && typeof entry.event === 'string' && EVENT_RE.test(entry.event) && entry.event.length <= 40
+      && typeof entry.authorized === 'boolean'
+      && (entry.code === null || (typeof entry.code === 'string' && entry.code.length <= 40))
+      && typeof entry.commandIdPresent === 'boolean'
+      && typeof entry.commandIdFormat === 'string' && COMMAND_ID_FORMATS.includes(entry.commandIdFormat)
+      && typeof entry.hasClientId === 'boolean'
+      && typeof entry.hasEpoch === 'boolean'
+    line.ok = !line.parseError && line.extraKeys.length === 0 && !line.sensitive && !line.leaksReason
+      && line.atOk && line.eventOk && line.authorizedOk && line.codeOk && line.presentOk
+      && line.formatOk && line.flagsOk && line.hashesAbsent && line.typesOk
     return line
   })
 
@@ -106,10 +139,16 @@ export function checkNewCommands({ beforeCount = 0, afterLines = [], reason = ''
   c('commands-added-exactly-one', lines.length === 1, `added=${lines.length}`)
   c('commands-json-valid', added.length > 0 && lines.every((l) => !l.parseError), lines.filter((l) => l.parseError).map((l) => l.index).join(','))
   c('commands-key-whitelist', added.length > 0 && lines.every((l) => l.extraKeys.length === 0), lines.flatMap((l) => l.extraKeys).join(','))
+  c('commands-at-iso8601', added.length > 0 && lines.every((l) => l.atOk), lines.filter((l) => !l.atOk).map((l) => l.index).join(','))
   c('commands-event', added.length > 0 && lines.every((l) => l.eventOk), lines.filter((l) => !l.eventOk).map((l) => l.index).join(','))
   c('commands-authorized-false', added.length > 0 && lines.every((l) => l.authorizedOk), lines.filter((l) => !l.authorizedOk).map((l) => l.index).join(','))
-  c('commands-identity-flags-false', added.length > 0 && lines.every((l) => l.identityOk), lines.filter((l) => !l.identityOk).map((l) => l.index).join(','))
-  c('commands-no-identity-hashes', added.length > 0 && lines.every((l) => !l.hashLeak), lines.filter((l) => l.hashLeak).map((l) => l.index).join(','))
+  c('commands-code-whitelist', added.length > 0 && lines.every((l) => l.codeOk), lines.filter((l) => !l.codeOk).map((l) => l.index).join(','))
+  c('commands-command-id-present-false', added.length > 0 && lines.every((l) => l.presentOk), lines.filter((l) => !l.presentOk).map((l) => l.index).join(','))
+  c('commands-command-id-format', added.length > 0 && lines.every((l) => l.formatOk), lines.filter((l) => !l.formatOk).map((l) => l.index).join(','))
+  c('commands-identity-flags-false', added.length > 0 && lines.every((l) => l.flagsOk), lines.filter((l) => !l.flagsOk).map((l) => l.index).join(','))
+  c('commands-no-identity-hashes', added.length > 0 && lines.every((l) => l.hashesAbsent), lines.filter((l) => !l.hashesAbsent).map((l) => l.index).join(','))
+  c('commands-hash-format', added.length > 0 && lines.every((l) => l.hashesOk), lines.filter((l) => !l.hashesOk).map((l) => l.index).join(','))
+  c('commands-field-types', added.length > 0 && lines.every((l) => l.typesOk), lines.filter((l) => !l.typesOk).map((l) => l.index).join(','))
   c('commands-no-test-reason', added.length > 0 && lines.every((l) => !l.leaksReason), reason === '' ? 'no reason supplied' : '')
   c('commands-no-auth-header', added.length > 0 && lines.every((l) => !l.sensitive), lines.filter((l) => l.sensitive).map((l) => l.index).join(','))
   c('commands-every-line-ok', added.length > 0 && lines.every((l) => l.ok), lines.filter((l) => !l.ok).map((l) => l.index).join(','))
