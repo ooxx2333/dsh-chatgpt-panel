@@ -1,0 +1,208 @@
+﻿diff --git a/probe/test-spec/v52g3-audit-spec.test.mjs b/probe/test-spec/v52g3-audit-spec.test.mjs
+index 7f7e725..41c5564 100644
+--- a/probe/test-spec/v52g3-audit-spec.test.mjs
++++ b/probe/test-spec/v52g3-audit-spec.test.mjs
+@@ -1,8 +1,8 @@
+-// V5.2-G3 spec assertions that the current implementation does NOT satisfy.
+-//
+-// Every test here encodes a requirement from the G3 brief, not current
+-// behaviour. A red test is evidence of a defect; the companion
+-// v52g3-audit-limiter.test.mjs documents what actually happens today.
++// V5.2-G3 spec assertions. Before V5.2-G3.1 the append-failure cases were red
++// (evidence kept in docs/probe/evidence/V5.2-G3-spec-gaps.txt); after the fix
++// they assert the required behaviour and pass. The assertions themselves were
++// never weakened: written must track persisted records and a storage failure
++// must not change the refusal's HTTP status.
+ import test from 'node:test'
+ import assert from 'node:assert/strict'
+ import http from 'node:http'
+@@ -17,21 +17,16 @@ function brokenAudit(onAppend) {
+ 
+ test('SPEC: a failed append must not increment written', () => {
+   const audit = brokenAudit(() => { throw new Error('disk full') })
+-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }))
+-  // Requirement 7: written must track persisted records, so a failed write must
+-  // leave written at 0.
++  audit.refuse({ event: 'channel-release-refused' })
++  // Requirement 7: written must track persisted records.
+   assert.equal(audit.stats().written, 0)
+ })
+ 
+ test('SPEC: a failed append must not be reported as written:true', () => {
+   const audit = brokenAudit(() => { throw new Error('disk full') })
+-  let result
+-  try {
+-    result = audit.refuse({ event: 'channel-release-refused' })
+-  } catch {
+-    result = null
+-  }
++  const result = audit.refuse({ event: 'channel-release-refused' })
+   assert.notEqual(result?.written, true)
++  assert.equal(result?.failed, true)
+ })
+ 
+ test('SPEC: written must equal the number of lines actually persisted', () => {
+@@ -41,7 +36,7 @@ test('SPEC: written must equal the number of lines actually persisted', () => {
+     lines.push(JSON.stringify(entry))
+   })
+   audit.refuse({ event: 'channel-release-refused' })
+-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }))
++  audit.refuse({ event: 'channel-release-refused' })
+   assert.equal(audit.stats().written, lines.length)
+ })
+ 
+@@ -52,7 +47,7 @@ test('SPEC: a partial write is not counted as persisted', () => {
+     persisted += line.slice(0, 10)
+     throw new Error('short write')
+   })
+-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }))
++  audit.refuse({ event: 'channel-release-refused' })
+   const completeLines = persisted.split('\n').filter((l) => l.trim() !== '' && l.trim().startsWith('{') && l.trim().endsWith('}'))
+   assert.equal(audit.stats().written, completeLines.length)
+ })
+@@ -76,9 +71,9 @@ test('SPEC: audit append failure must not turn a refusal into HTTP 500', async (
+       headers: { 'content-type': 'application/json' },
+       body: JSON.stringify({ reason: 'x' }),
+     })
+-    // Requirement 6: a storage failure must not crash the Host; the refusal
+-    // decision itself (403) must still be answered.
++    // Requirement 6: a storage failure must not change the refusal decision.
+     assert.equal(response.status, 403)
++    assert.equal((await response.json()).code, 'RELEASE_DISABLED')
+   } finally {
+     await new Promise((resolve) => server.close(resolve))
+   }
+diff --git a/probe/test/v52c1.1-file-persistence.test.mjs b/probe/test/v52c1.1-file-persistence.test.mjs
+index d0b7913..d1a3ec5 100644
+--- a/probe/test/v52c1.1-file-persistence.test.mjs
++++ b/probe/test/v52c1.1-file-persistence.test.mjs
+@@ -125,18 +125,20 @@ test('F2 the file never receives the raw reason, the Authorization header or the
+   assert.deepEqual(Object.keys(row).sort(), ['at', 'authorized', 'code', 'commandIdFormat', 'commandIdPresent', 'event', 'hasClientId', 'hasEpoch'])
+ })
+ 
+-test('F3 a failed file write is reported and does not crash the handler', async (t) => {
++test('F3 a failed file write does not change the refusal status or crash the handler', async (t) => {
+   const h = await harness(t)
+   lockChannel(h)
+   // Occupy the log path with a directory so appendFileSync() fails with EISDIR.
+   mkdirSync(join(h.dir, LOG))
+   const out = await postJson(h.base, { reason: 'write fails' })
+-  assert.equal(out.status, 500)
++  // V5.2-G3.1/D2: the audit failure is counted and swallowed, so the refusal
++  // keeps its own status instead of turning into a 500.
++  assert.ok(out.status === 401 || out.status === 403)
+   assert.equal(out.body.ok, false)
+-  // The handler survived: a later request is still answered (same 500 here,
+-  // because the path is still blocked; the point is that the server is alive).
++  // The handler survived: a later request is still answered the same way.
+   const again = await postJson(h.base, { reason: 'still fails' })
+-  assert.equal(again.status, 500)
++  assert.equal(again.status, out.status)
++  assert.equal(again.body.ok, false)
+ })
+ 
+ test('F4 an authorised over-long reason is bounded in the file and in the queue state', async (t) => {
+diff --git a/probe/test/v52g3-audit-limiter.test.mjs b/probe/test/v52g3-audit-limiter.test.mjs
+index 5ee5819..f7959be 100644
+--- a/probe/test/v52g3-audit-limiter.test.mjs
++++ b/probe/test/v52g3-audit-limiter.test.mjs
+@@ -56,7 +56,7 @@ test('window boundary: 59999 ms still counts, 60000 ms rotates', () => {
+   const stats = audit.stats()
+   assert.equal(stats.written, 1)
+   assert.equal(stats.retainedWindows, 1)
+-  assert.deepEqual(stats.history[0], { windowStart: new Date(1_700_000_000_000).toISOString(), written: 2, suppressed: 0 })
++  assert.deepEqual(stats.history[0], { windowStart: new Date(1_700_000_000_000).toISOString(), written: 2, suppressed: 0, failed: 0 })
+   assert.equal(entries.length, 3)
+ })
+ 
+@@ -161,10 +161,17 @@ test('invalid clock (NaN) throws on the first refusal', () => {
+   assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), RangeError)
+ })
+ 
+-test('append failure surfaces as a throw from refuse()', () => {
++test('append failure is counted as failed and not thrown (V5.2-G3.1)', () => {
+   const audit = createRefusalAudit({
+     append: () => { throw new Error('disk full') },
+     now: () => 1_700_000_000_000,
+   })
+-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), /disk full/)
++  const out = audit.refuse({ event: 'channel-release-refused' })
++  assert.equal(out.written, false)
++  assert.equal(out.failed, true)
++  assert.equal(out.error, 'disk full')
++  const stats = audit.stats()
++  assert.equal(stats.written, 0)
++  assert.equal(stats.failed, 1)
++  assert.equal(stats.total, 1)
+ })
+diff --git a/probe/v5-audit.js b/probe/v5-audit.js
+index 2d7d93e..ce174aa 100644
+--- a/probe/v5-audit.js
++++ b/probe/v5-audit.js
+@@ -46,21 +46,28 @@ export function createRefusalAudit({
+   let windowStart = now()
+   let written = 0
+   let suppressed = 0
++  let failed = 0
+   let total = 0
+   let lastSuppressedAt = null
+   const history = []
+ 
+   function rotate(at) {
+     if (at - windowStart < windowMs) return
+-    history.push({ windowStart: new Date(windowStart).toISOString(), written, suppressed })
++    history.push({ windowStart: new Date(windowStart).toISOString(), written, suppressed, failed })
+     if (history.length > historyLimit) history.splice(0, history.length - historyLimit)
+     windowStart = at
+     written = 0
+     suppressed = 0
++    failed = 0
+   }
+ 
+-  // Records one refusal. Returns whether it was written or suppressed; both are
+-  // counted so the report can reconcile total = written + suppressed.
++  // Records one refusal. Returns whether it was written, suppressed or failed;
++  // the three counters reconcile as total = written + suppressed + failed.
++  //
++  // V5.2-G3.1: the append is attempted before `written` moves. A storage error
++  // is caught here (never thrown at the caller, so a refusal keeps its HTTP
++  // status) and counted as `failed`; it must not consume one of the 30 write
++  // slots, otherwise a single bad disk would silence the log for a minute.
+   function refuse({ event = 'result-refused', code = null, commandId, hasClientId = false, hasEpoch = false, clientId = null, epoch = null } = {}) {
+     const at = now()
+     rotate(at)
+@@ -68,7 +75,7 @@ export function createRefusalAudit({
+     if (written >= maxPerWindow) {
+       suppressed += 1
+       lastSuppressedAt = at
+-      return { written: false, suppressed: true }
++      return { written: false, suppressed: true, failed: false }
+     }
+     const id = safeCommandId(commandId)
+     const entry = {
+@@ -84,9 +91,14 @@ export function createRefusalAudit({
+     if (id.hash) entry.commandIdHash = id.hash
+     if (typeof clientId === 'string' && clientId.length <= IDENTITY_MAX_LENGTH) entry.clientIdHash = fingerprint(clientId)
+     if (typeof epoch === 'string' && epoch.length <= IDENTITY_MAX_LENGTH) entry.epochHash = fingerprint(epoch)
++    try {
++      append('v5-commands.ndjson', entry)
++    } catch (error) {
++      failed += 1
++      return { written: false, suppressed: false, failed: true, error: String(error?.message ?? error) }
++    }
+     written += 1
+-    append('v5-commands.ndjson', entry)
+-    return { written: true, suppressed: false }
++    return { written: true, suppressed: false, failed: false }
+   }
+ 
+   // Bounded snapshot: fixed size regardless of how many refusals arrived.
+@@ -99,6 +111,8 @@ export function createRefusalAudit({
+       total,
+       written,
+       suppressed,
++      failed,
++      failedInCurrentWindow: failed,
+       droppedInCurrentWindow: suppressed,
+       lastSuppressedAt: lastSuppressedAt === null ? null : new Date(lastSuppressedAt).toISOString(),
+       historyLimit,
