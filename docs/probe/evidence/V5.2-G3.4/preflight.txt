@@ -1,0 +1,64 @@
+V5.2-G3.4 read-only preflight evidence
+captured 2026-12-09T12:51Z–12:53Z (local 20:51–20:53 +08:00)
+
+== host process ==
+pid=13808 parent=2008 (Electron main) start=2026-12-09T12:46:08.718Z
+listeners on pid 13808: 127.0.0.1:50266, 127.0.0.1:17891
+
+== git ==
+branch=audit/v5.2g34-runtime-preparation head=5821473e5d984ea47a6625d45e36f7c81b420297
+git log -- probe/v5-audit.js:
+6aaf125 2026-12-09T20:48:21+08:00 fix(v5.2g3.3.1): refuse rather than truncate on stat failure; harden the clock
+e343ab4 2026-12-09T20:44:30+08:00 fix(v5.2g3.3): roll back partial audit writes and fail closed on an invalid clock
+1b345d0 2026-12-09T20:32:03+08:00 fix(v5.2g3.1): count a refusal only after the audit append succeeds
+
+== GET /plugins/dsh-chatgpt-bridge-probe/v5/status ==
+{"ok":true,"name":"chatgpt-bridge-probe","version":"0.6.7","build":"0.6.7","hostLoaded":true,"pid":13808,"at":"2026-12-09T12:51:54.998Z","claimed":0,
+ "audit":{"windowMs":60000,"maxPerWindow":30,"windowStart":"2026-12-09T12:46:10.127Z","windowElapsedMs":344871,"clockValid":true,
+ "total":0,"written":0,"suppressed":0,"failed":0,"failedInCurrentWindow":0,"droppedInCurrentWindow":0,
+ "lastSuppressedAt":null,"historyLimit":20,"retainedWindows":0,"history":[],"persisted":false},
+ "commands":{"total":1,"byStatus":{"outcome_unknown":1},"activeId":null},
+ "channel":{"locked":true,"reason":"host-restart","since":"2026-12-08T17:20:31.665Z","commandId":null},
+ "results":{"stored":0,"seenReplies":0}}
+
+== GET /plugins/dsh-chatgpt-bridge-probe/v5/state ==
+HTTP 200
+queue.commands=[{"id":"v5-255dbffb-c9a9-4b6e-b5a3-1d643c7097c4","conversationId":"","text":"","status":"outcome_unknown",
+ "submittedAt":"2026-12-08T17:18:42.627Z","claimedBy":{"clientId":"c-mxeyq67k-62a3on9y","epoch":"c-mxeyq67k-62a3on9y-e6"},
+ "claimedAt":"2026-12-08T17:19:04.052Z","startedAt":"2026-12-08T17:19:04.079Z","leaseExpiresAt":1796750524052,"finishedAt":null,
+ "payload":null,"failureMode":null,"resend":false,
+ "history":[{"at":"2026-12-08T17:18:42.627Z","type":"submitted"},
+            {"at":"2026-12-08T17:19:04.052Z","type":"claimed"},
+            {"at":"2026-12-08T17:19:04.079Z","type":"sending"},
+            {"at":"2026-12-08T17:20:31.664Z","type":"host-restart-recovery","from":"sending","to":"outcome_unknown"}]}]
+queue.channel={"locked":true,"reason":"host-restart","since":"2026-12-08T17:20:31.665Z","commandId":null}
+queue.audit=[{"at":"2026-12-08T17:20:31.665Z","type":"channel-locked","commandId":null,"reason":"host-restart"}]
+release={"enabled":false,"code":"RELEASE_DISABLED","operator":null}
+audit={"windowMs":60000,"maxPerWindow":30,"windowStart":"2026-12-09T12:46:10.127Z","windowElapsedMs":388152,"clockValid":true,
+ "total":0,"written":0,"suppressed":0,"failed":0,"failedInCurrentWindow":0,"droppedInCurrentWindow":0,
+ "lastSuppressedAt":null,"historyLimit":20,"retainedWindows":0,"history":[],"persisted":false}
+
+== state file hashes (identical before/after the preflight) ==
+v51-queue.json     size=1677  lines=65   sha256=5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581
+v5-commands.ndjson size=8619  lines=47   sha256=d22aa437d49b0646a04c926f6254325a49909ec48e7bfa1ec8260b63add8800b
+v5-results.ndjson  size=4502  lines=11   sha256=43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57
+v5-events.ndjson   size=82560 lines=42   sha256=8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781
+v5-verdicts.ndjson size=5742  lines=6    sha256=f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33
+events.ndjson      size=2718351 lines=1445 sha256=8d8318a38f50e31e37317fa3f7c98643322636c0ed9fa880dabe40a2a19b020c
+result.json        size=1724  lines=59   sha256=439bbdd22ebde6da40f94403c472f9258d2c177b3aaa469c24a1f701fa147b10
+
+== route table (probe/index.js) ==
+/plugins/dsh-chatgpt-bridge-probe/report            exact
+/plugins/dsh-chatgpt-bridge-probe/v5/run            exact
+/plugins/dsh-chatgpt-bridge-probe/v5/next           exact
+/plugins/dsh-chatgpt-bridge-probe/v5/start          exact
+/plugins/dsh-chatgpt-bridge-probe/v5/renew          exact
+/plugins/dsh-chatgpt-bridge-probe/v5/result         exact
+/plugins/dsh-chatgpt-bridge-probe/v5/state          exact (GET, read-only)
+/plugins/dsh-chatgpt-bridge-probe/v5/status         exact (GET, read-only)
+/plugins/dsh-chatgpt-bridge-probe/v5/release-channel exact (the only write route in the plan)
+
+== identity check ==
+host boot 12:46:08.718Z < G3.3.1 v5-audit.js commit 12:48:21Z (local 20:48:21)
+=> the loaded module cannot contain G3.3.1; it is the e343ab4 (G3.3) content imported at boot.
+runtime fields failed/failedInCurrentWindow/clockValid only prove >= G3.1/G3.3; G3.3.1 adds no observable field.
