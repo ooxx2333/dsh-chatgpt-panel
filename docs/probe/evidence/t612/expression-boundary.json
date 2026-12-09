@@ -1,0 +1,180 @@
+{
+  "tool": "V5.2-G3.6.6 T6.1.2",
+  "generatedAt": "2026-12-09T16:08:39.575Z",
+  "cases": 21,
+  "passed": 21,
+  "failed": 0,
+  "normalForms": 6,
+  "trailingExpressions": 9,
+  "syntaxBoundaries": 6,
+  "results": [
+    {
+      "id": "N1-plain",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "N2-freeze",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "N3-no-semicolon",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "N4-trailing-comma",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "N5-comments",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "N6-multiline-freeze",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "T1-concat",
+      "expectedError": "TRACKED_TRAILING_EXPRESSION",
+      "actualError": "TRACKED_TRAILING_EXPRESSION",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "T2-plus",
+      "expectedError": "TRACKED_TRAILING_EXPRESSION",
+      "actualError": "TRACKED_TRAILING_EXPRESSION",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "T3-or",
+      "expectedError": "TRACKED_TRAILING_EXPRESSION",
+      "actualError": "TRACKED_TRAILING_EXPRESSION",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "T4-conditional",
+      "expectedError": "TRACKED_DECL_UNSUPPORTED",
+      "actualError": "TRACKED_DECL_UNSUPPORTED",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "T5-comma-expression",
+      "expectedError": "TRACKED_DECL_UNSUPPORTED",
+      "actualError": "TRACKED_DECL_UNSUPPORTED",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "T6-freeze-concat",
+      "expectedError": "TRACKED_TRAILING_EXPRESSION",
+      "actualError": "TRACKED_TRAILING_EXPRESSION",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "T7-freeze-index-call",
+      "expectedError": "TRACKED_TRAILING_EXPRESSION",
+      "actualError": "TRACKED_TRAILING_EXPRESSION",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "T8-call",
+      "expectedError": "TRACKED_TRAILING_EXPRESSION",
+      "actualError": "TRACKED_TRAILING_EXPRESSION",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "T9-property",
+      "expectedError": "TRACKED_TRAILING_EXPRESSION",
+      "actualError": "TRACKED_TRAILING_EXPRESSION",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "S1-regex",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "S2-string",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "S3-template",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "S4-comment",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "S5-property",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "S6-regex-plus-real",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    }
+  ]
+}

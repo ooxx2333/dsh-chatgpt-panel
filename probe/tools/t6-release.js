@@ -45,6 +45,11 @@ export function gitShowFile({ repo, commit, path, run }) {
 
 const IDENT_START = /[A-Za-z_$]/
 const IDENT_PART = /[\w$]/
+const DECLARATOR_IDENTS = new Set(['const', 'let', 'var'])
+const CONTINUATION_IDENTS = new Set(['instanceof', 'in', 'of'])
+// After these tokens a `/` starts a regular expression, not a division.
+const REGEX_START_PUNCT = new Set(['(', '[', '{', ',', ';', ':', '=', '!', '&', '|', '?', '+', '-', '*', '%', '<', '>', '~', '^'])
+const REGEX_START_IDENT = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'throw', 'else', 'do', 'yield', 'await'])
 
 function tokenize(source) {
   const text = String(source)
@@ -55,19 +60,63 @@ function tokenize(source) {
   }
   while (i < text.length) {
     const ch = text[i]
+    const start = i
     if (/\s/.test(ch)) {
       i += 1
       continue
     }
     if (ch === '/' && text[i + 1] === '/') {
       const nl = text.indexOf('\n', i)
-      i = nl === -1 ? text.length : nl + 1
+      i = nl === -1 ? text.length : nl
       continue
     }
     if (ch === '/' && text[i + 1] === '*') {
       const end = text.indexOf('*/', i + 2)
       if (end === -1) fail('unterminated block comment')
       i = end + 2
+      continue
+    }
+    if (ch === '/') {
+      const prev = tokens[tokens.length - 1]
+      const regexStart = !prev
+        || (prev.type === 'punct' && REGEX_START_PUNCT.has(prev.value))
+        || (prev.type === 'ident' && REGEX_START_IDENT.has(prev.value))
+      if (!regexStart) {
+        tokens.push({ type: 'punct', value: '/', pos: start })
+        i += 1
+        continue
+      }
+      let j = i + 1
+      let inClass = false
+      let closed = false
+      while (j < text.length) {
+        const c = text[j]
+        if (c === '\n') break
+        if (c === '\\') {
+          j += 2
+          continue
+        }
+        if (inClass) {
+          if (c === ']') inClass = false
+          j += 1
+          continue
+        }
+        if (c === '[') {
+          inClass = true
+          j += 1
+          continue
+        }
+        if (c === '/') {
+          closed = true
+          j += 1
+          break
+        }
+        j += 1
+      }
+      if (!closed) fail('unterminated regular expression literal')
+      while (j < text.length && /[a-z]/i.test(text[j])) j += 1
+      tokens.push({ type: 'regex', pos: start })
+      i = j
       continue
     }
     if (ch === "'" || ch === '"') {
@@ -92,7 +141,7 @@ function tokenize(source) {
         j += 1
       }
       if (!closed) fail('unterminated string literal')
-      tokens.push({ type: 'string', value })
+      tokens.push({ type: 'string', value, pos: start })
       i = j
       continue
     }
@@ -113,25 +162,25 @@ function tokenize(source) {
         j += 1
       }
       if (!closed) fail('unterminated template literal')
-      tokens.push({ type: 'template' })
+      tokens.push({ type: 'template', pos: start })
       i = j
       continue
     }
     if (IDENT_START.test(ch)) {
       let j = i + 1
       while (j < text.length && IDENT_PART.test(text[j])) j += 1
-      tokens.push({ type: 'ident', value: text.slice(i, j) })
+      tokens.push({ type: 'ident', value: text.slice(i, j), pos: start })
       i = j
       continue
     }
     if (/[0-9]/.test(ch)) {
       let j = i + 1
       while (j < text.length && /[0-9a-fA-FxX._]/.test(text[j])) j += 1
-      tokens.push({ type: 'number', value: text.slice(i, j) })
+      tokens.push({ type: 'number', value: text.slice(i, j), pos: start })
       i = j
       continue
     }
-    tokens.push({ type: 'punct', value: ch })
+    tokens.push({ type: 'punct', value: ch, pos: start })
     i += 1
   }
   return tokens
@@ -162,9 +211,20 @@ function describeToken(token) {
  */
 export function parseTrackedFiles(source) {
   const tokens = tokenize(source)
+  const text = String(source)
   const declarations = []
-  for (let k = 0; k < tokens.length - 1; k += 1) {
-    if (isIdent(tokens[k], 'TRACKED_FILES') && isPunct(tokens[k + 1], '=')) declarations.push(k + 2)
+  for (let k = 1; k < tokens.length - 1; k += 1) {
+    // Only a real declaration counts: `const|let|var TRACKED_FILES = ...`.
+    // An object property (`obj.TRACKED_FILES = ...`) or a name inside a regex,
+    // string, template or comment is not a declaration of this binding.
+    if (
+      isIdent(tokens[k], 'TRACKED_FILES')
+      && isPunct(tokens[k + 1], '=')
+      && tokens[k - 1].type === 'ident'
+      && DECLARATOR_IDENTS.has(tokens[k - 1].value)
+    ) {
+      declarations.push(k + 2)
+    }
   }
   if (declarations.length === 0) {
     throw new ReleaseBuildError('TRACKED_DECL_MISSING', 'build-identity.js has no TRACKED_FILES declaration')
@@ -220,6 +280,23 @@ export function parseTrackedFiles(source) {
   if (frozen) {
     if (!isPunct(tokens[p], ')')) throw new ReleaseBuildError('TRACKED_DECL_UNCLOSED', 'Object.freeze( is not closed')
     p += 1
+  }
+
+  // T6.1.2: the value must be the whole right-hand side. Only a statement
+  // terminator, end of file, or an automatic-semicolon boundary may follow;
+  // anything that could extend the expression (member access, call, operator,
+  // index) means the exported value is not the array we parsed.
+  const trailing = tokens[p]
+  if (trailing) {
+    const closesAt = tokens[p - 1].pos + 1
+    const newlineAfterValue = text.slice(closesAt, trailing.pos).includes('\n')
+    const continues = trailing.type !== 'ident' || CONTINUATION_IDENTS.has(trailing.value)
+    if (!isPunct(trailing, ';') && !(newlineAfterValue && !continues)) {
+      throw new ReleaseBuildError(
+        'TRACKED_TRAILING_EXPRESSION',
+        `unexpected token after TRACKED_FILES value: ${describeToken(trailing)}`,
+      )
+    }
   }
   if (names.length === 0) throw new ReleaseBuildError('TRACKED_LIST_EMPTY', 'TRACKED_FILES is empty')
 
