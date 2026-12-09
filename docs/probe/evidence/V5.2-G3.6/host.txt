@@ -1,0 +1,14 @@
+capturedAt: 2026-12-09T21:09:16+08:00
+hostPid: 13808
+hostStart: 2026-12-09T20:46:08.7187105+08:00
+hostCommandLine: "D:\DeepseekHarness\DeepSeek Harness.exe" --expose-internals D:\DeepseekHarness\resources\app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\index.js D:\DeepseekHarness\resources\app.asar\dsh C:\Users\123\.dsh\profiles\desktop D:\DeepseekHarness\resources\runtime\primary-runtime D:\DeepseekHarness\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs D:\DeepseekHarness\resources\runtime\bin
+listeners:
+  127.0.0.1:50266
+  127.0.0.1:17891
+junctionPath: C:\Users\123\.dsh\profiles\desktop\node_modules\@local\dsh-chatgpt-bridge-probe
+junctionLinkType: Junction
+junctionTarget: C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel\probe
+junctionRealpath: C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel\probe
+statusVersion: 0.6.7
+statusIdentity: absent
+note: v5-audit.js mtime 2026-12-09T20:47:24.1677699+08:00 is later than host start 2026-12-09T20:46:08.7187105+08:00

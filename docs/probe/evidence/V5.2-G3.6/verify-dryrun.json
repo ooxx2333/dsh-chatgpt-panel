@@ -1,0 +1,129 @@
+{
+  "checkedAt": "2026-12-09T13:08:39.668Z",
+  "statusUrl": "http://127.0.0.1:50266/plugins/dsh-chatgpt-bridge-probe/v5/status",
+  "expectSourceCommit": "0526262ec74b75fa18dc8b705b0156ffc464b79d",
+  "passed": 14,
+  "total": 24,
+  "results": [
+    {
+      "id": "status-http",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "id": "status-ok",
+      "ok": true,
+      "detail": "ok=true"
+    },
+    {
+      "id": "host-loaded",
+      "ok": true,
+      "detail": "hostLoaded=true"
+    },
+    {
+      "id": "version",
+      "ok": true,
+      "detail": "version=0.6.7 build=0.6.7 expected=0.6.7"
+    },
+    {
+      "id": "identity-present",
+      "ok": false,
+      "detail": "absent"
+    },
+    {
+      "id": "identity-valid",
+      "ok": false,
+      "detail": "valid=undefined"
+    },
+    {
+      "id": "identity-reason",
+      "ok": false,
+      "detail": "reason=undefined"
+    },
+    {
+      "id": "identity-consistent",
+      "ok": false,
+      "detail": "consistent=undefined"
+    },
+    {
+      "id": "identity-method",
+      "ok": false,
+      "detail": "method=undefined"
+    },
+    {
+      "id": "identity-source-commit",
+      "ok": false,
+      "detail": "sourceCommit=undefined expected=0526262ec74b75fa18dc8b705b0156ffc464b79d"
+    },
+    {
+      "id": "identity-files-match",
+      "ok": false,
+      "detail": "files=0 mismatched=none"
+    },
+    {
+      "id": "identity-files-count",
+      "ok": false,
+      "detail": "files=0 expected=12"
+    },
+    {
+      "id": "identity-has-load-probe",
+      "ok": false,
+      "detail": "has load-probe=false"
+    },
+    {
+      "id": "audit-present",
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "audit-shape",
+      "ok": true,
+      "detail": "windowMs=60000 max=30 clockValid=true"
+    },
+    {
+      "id": "pid-changed",
+      "ok": false,
+      "detail": "before=13808 after=13808"
+    },
+    {
+      "id": "status-at-newer",
+      "ok": true,
+      "detail": "at=2026-12-09T13:08:39.659Z beforeTakenAt=2026-12-09T13:08:39.496Z"
+    },
+    {
+      "id": "channel-locked",
+      "ok": true,
+      "detail": "channel={\"locked\":true,\"reason\":\"host-restart\",\"since\":\"2026-12-08T17:20:31.665Z\",\"commandId\":null}"
+    },
+    {
+      "id": "channel-unchanged",
+      "ok": true,
+      "detail": "before={\"locked\":true,\"reason\":\"host-restart\",\"since\":\"2026-12-08T17:20:31.665Z\",\"commandId\":null} after={\"locked\":true,\"reason\":\"host-restart\",\"since\":\"2026-12-08T17:20:31.665Z\",\"commandId\":null}"
+    },
+    {
+      "id": "commands-unchanged",
+      "ok": true,
+      "detail": "before={\"total\":1,\"byStatus\":{\"outcome_unknown\":1},\"activeId\":null} after={\"total\":1,\"byStatus\":{\"outcome_unknown\":1},\"activeId\":null}"
+    },
+    {
+      "id": "results-unchanged",
+      "ok": true,
+      "detail": "before={\"stored\":0,\"seenReplies\":0} after={\"stored\":0,\"seenReplies\":0}"
+    },
+    {
+      "id": "state-files-unchanged",
+      "ok": true,
+      "detail": "changed=none"
+    },
+    {
+      "id": "state-queue-present",
+      "ok": true,
+      "detail": "parsed"
+    },
+    {
+      "id": "state-queue-unchanged",
+      "ok": true,
+      "detail": "byte-identical"
+    }
+  ]
+}

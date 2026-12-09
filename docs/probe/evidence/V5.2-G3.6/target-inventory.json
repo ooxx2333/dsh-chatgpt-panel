@@ -1,0 +1,237 @@
+{
+  "root": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-g35\\probe",
+  "takenAt": "2026-12-09T13:09:16.024Z",
+  "count": 46,
+  "files": [
+    {
+      "path": "README.md",
+      "size": 5736,
+      "sha256": "56c7bd5902edfd0f45139ddb58ccc635cb2b34d5b1fbb5f5b8f7e2838fb69ae4"
+    },
+    {
+      "path": "build-identity.js",
+      "size": 8218,
+      "sha256": "95fabe457182a9a899d0605a0ffe9345be635b0495bda5ccad1c63ef947fc5cf"
+    },
+    {
+      "path": "build-identity.json",
+      "size": 1197,
+      "sha256": "7f66578bb60c7228a995600b1bc3f55f8c8a75f5fa48a2db012d4f90eb730b84"
+    },
+    {
+      "path": "client.js",
+      "size": 75996,
+      "sha256": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803"
+    },
+    {
+      "path": "cordis.patch.yml",
+      "size": 87,
+      "sha256": "1c96f56c84b2516c9e5d81b0c6a67541668f06d475b4ed08f3a294b231e7b2bf"
+    },
+    {
+      "path": "index.js",
+      "size": 11246,
+      "sha256": "ab857438a71e97c0fb9fea4b204da866c6a432b6ad2953b9e73dcf2087200653"
+    },
+    {
+      "path": "load-probe.js",
+      "size": 2288,
+      "sha256": "e3054ff451773591d1397cb0d1c73bd1cc481b59ce223c117ae9e966cbd2f17a"
+    },
+    {
+      "path": "package.json",
+      "size": 924,
+      "sha256": "8c35d7a4ad82a97124df089df9fef99c5bef07bad0016b7df4c45f4ae826d95a"
+    },
+    {
+      "path": "queue.js",
+      "size": 14103,
+      "sha256": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722"
+    },
+    {
+      "path": "release-auth.js",
+      "size": 2706,
+      "sha256": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5"
+    },
+    {
+      "path": "test/core.test.mjs",
+      "size": 19745,
+      "sha256": "181a0bb246bb47be193e4ab5a72cc1abca86ad5cd0d2dc2fbacd09a71ac27401"
+    },
+    {
+      "path": "test/queue.test.mjs",
+      "size": 4573,
+      "sha256": "5781f361b2af324ba484a539849495eac5b8edcc92b537b76cfc406f9e82acf4"
+    },
+    {
+      "path": "test/v51-faults.test.mjs",
+      "size": 5783,
+      "sha256": "29a5f6668bf4d3e990e16b7ca87e4d3cfa661a993a4fb3e18844a1655d9d93f0"
+    },
+    {
+      "path": "test/v51-safety.test.mjs",
+      "size": 7812,
+      "sha256": "cb5e13b3a8e191d11dc9614c46bf58f238dbee0e1a9856dd14a1a7b1b5642f0d"
+    },
+    {
+      "path": "test/v511-fencing.test.mjs",
+      "size": 7373,
+      "sha256": "9a7890acb91596323a60e74ef87d06685f2054552850ecc14d2bbaca44ca8b7b"
+    },
+    {
+      "path": "test/v511-restart.test.mjs",
+      "size": 3382,
+      "sha256": "bc8e7538c21d1ab40438bb8e20347563f1d2fe8be771326113d9a837ecf89289"
+    },
+    {
+      "path": "test/v512-protocol.test.mjs",
+      "size": 15530,
+      "sha256": "dffb6d9d0e9a53260a710c40f309e78d14b71c82b391ddc1319e9c2b23caef20"
+    },
+    {
+      "path": "test/v513-result-route.test.mjs",
+      "size": 22220,
+      "sha256": "458ad8232fac70529ed900de571fd5a62e950b91527b257367a7cc6d617fccc9"
+    },
+    {
+      "path": "test/v514-host-webserver.test.mjs",
+      "size": 12696,
+      "sha256": "b494ed99326583d9918dab4c52bdf754921df395120f62e373f9a1a15198ce6e"
+    },
+    {
+      "path": "test/v52-result-auth.test.mjs",
+      "size": 13866,
+      "sha256": "05923659e6e8f6d8974570a80a61d91698dccc8291d616fd9ca39700fa626ec9"
+    },
+    {
+      "path": "test/v52c-audit.test.mjs",
+      "size": 12072,
+      "sha256": "34d01513d9c4e96fc6efeb3cbe9baa9d45c0f3cabde0bb5ec875895c81ac2088"
+    },
+    {
+      "path": "test/v52c1-release-audit.test.mjs",
+      "size": 12745,
+      "sha256": "880b5fefd8e7798993ca72cfb5bdb78cfa4cb060b1736568cf78c6f11985eb12"
+    },
+    {
+      "path": "test/v52c1.1-file-persistence.test.mjs",
+      "size": 8830,
+      "sha256": "508a93052bec3f61aa378a8ac481215a0a13caea795984c95d85260852e948f9"
+    },
+    {
+      "path": "test/v52g-guard.test.mjs",
+      "size": 19881,
+      "sha256": "6cdab75c1690d79f331608c3326da9954d1b96c5541b4a0910cb82910010ba29"
+    },
+    {
+      "path": "test/v52g3-audit-limiter.test.mjs",
+      "size": 7283,
+      "sha256": "fe899760886697b91fe93fcd06ba8156949521c752f56a35f4810dde1753da2a"
+    },
+    {
+      "path": "test/v52g31-audit-write-failure.test.mjs",
+      "size": 7940,
+      "sha256": "2ad094be23e8833f950ca13b7048b9691d637a63d02eb69fcd81510e4cc4c623"
+    },
+    {
+      "path": "test/v52g33-p3-hardening.test.mjs",
+      "size": 11027,
+      "sha256": "b57dfc126b5b44e78696ca1d2169ba6f4a588c69b21de7f4b68948ea64235bca"
+    },
+    {
+      "path": "test/v52g331-edge-cases.test.mjs",
+      "size": 12340,
+      "sha256": "5abbd10d4bad24f356f14f80d90052b998743423f222722cc991ff7a97a43916"
+    },
+    {
+      "path": "test/v52g35-build-identity.test.mjs",
+      "size": 7072,
+      "sha256": "6c2f4b476e469bac961254eb0c8875405a0d69dd2d5b73223a22232b802bb927"
+    },
+    {
+      "path": "test/v52g35-status-identity.test.mjs",
+      "size": 4081,
+      "sha256": "b99cd8fba7df2de6bf0482e7a5e9326203f94b0aadbaa9f7ec5d66cc5eceb71c"
+    },
+    {
+      "path": "test/v52g351-identity-load-race.test.mjs",
+      "size": 7502,
+      "sha256": "dd65d36eb19ebf7ade91ab8176a0e67f2c936aff06b862f166a718b17d43da16"
+    },
+    {
+      "path": "test-spec/v52g3-audit-spec.test.mjs",
+      "size": 3351,
+      "sha256": "0513b137f5214457f352c17edb166ed4f5305f537abf39d37cd5bf74e6912817"
+    },
+    {
+      "path": "test-spec/v52g32-p3-risks.test.mjs",
+      "size": 7726,
+      "sha256": "c822e4ef4d1d674fbb2a1a7d405e181a57c2c09cfc1fab0974ef1fac77d8e3ce"
+    },
+    {
+      "path": "tools/g351-race-demo.mjs",
+      "size": 2714,
+      "sha256": "d145aac7425ad63f5971f4bc2c15c868b59bdbefbc0d9933e73e08c889b1bbba"
+    },
+    {
+      "path": "tools/make-build-identity.mjs",
+      "size": 2150,
+      "sha256": "be1bd42044ef4fef428d808ff938a855345eaff8908fd3b7a7f17b1541cec6b7"
+    },
+    {
+      "path": "tools/v52-postcheck.mjs",
+      "size": 10100,
+      "sha256": "45eacdb005bb2c82aebbd73da249fe9a6fbfec8bbb69fdbc2cf0b5f742ba8950"
+    },
+    {
+      "path": "tools/v52-preflight.mjs",
+      "size": 6265,
+      "sha256": "512e535c9b74afb2214138c7bdb043e27a04bce181723ace0474f0bf97ce4d15"
+    },
+    {
+      "path": "tools/v52-rollback.mjs",
+      "size": 6259,
+      "sha256": "6e0e3fdc8b8aca6974601bbef05b2641905cd908e08189c3b4fc467bdf1f6e50"
+    },
+    {
+      "path": "tools/v52g-guard.js",
+      "size": 12100,
+      "sha256": "a63037e77d8fceb3e2c328fd3934abe1eb24f7a5294cec6221f0a007eefb09b4"
+    },
+    {
+      "path": "tools/v52g-refusal-test.mjs",
+      "size": 11917,
+      "sha256": "52a736bcd69622aeb5294d37d9a7ac27e75fa55defd2c6c510a49f621c6b6229"
+    },
+    {
+      "path": "tools/v52g2-refusal-probe.mjs",
+      "size": 8731,
+      "sha256": "9ec4e33a95338babcafa782cca1179143ee794bbc0e5098bd4ca74e878ded082"
+    },
+    {
+      "path": "v5-audit.js",
+      "size": 10020,
+      "sha256": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0"
+    },
+    {
+      "path": "v5-endpoints.js",
+      "size": 4394,
+      "sha256": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578"
+    },
+    {
+      "path": "v5-http.js",
+      "size": 5097,
+      "sha256": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717"
+    },
+    {
+      "path": "v5-release.js",
+      "size": 3191,
+      "sha256": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c"
+    },
+    {
+      "path": "v5-status.js",
+      "size": 1597,
+      "sha256": "66c328a61ac342ad24f19c597fbe76fb03c3bad527f5a046a5100057f80856ef"
+    }
+  ]
+}

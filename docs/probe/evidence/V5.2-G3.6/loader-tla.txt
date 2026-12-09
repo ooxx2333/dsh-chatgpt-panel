@@ -1,0 +1,53 @@
+DSH plugin loader: top-level await evidence (app.asar, 2026-12-09)
+==============================================================
+
+Source extraction: @electron/asar raw header read (offsets relative to the data
+base = 8 + header size) into
+  gptprobe/asar/dsh/node_modules/@deepseek-ai/cordis-plugin-loader/lib/index.js
+  gptprobe/asar/dsh/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js
+The same bytes are inside D:\DeepseekHarness\resources\app.asar.
+
+1) cordis-plugin-loader/lib/index.js
+------------------------------------
+:580  async _init() {
+:583      moduleNamespace = await this.parent.tree.import(this.options.name, this.getOuterStack);
+:585      this.ctx.logger.error(error);
+:586      return;
+        (the catch around :583 logs the import error and returns: the entry is
+         skipped, the error is NOT rethrown into the Host boot path)
+
+ :338  import(name, getOuterStack) {
+ :343      else if (name.startsWith(".")) return await import(__rewriteRelativeImportExtension(
+ :349      return await import(__rewriteRelativeImportExtension(
+
+=> The module is evaluated through `await import(...)`. `import()` resolves only
+   after the module (and its top-level await) has finished evaluating.
+
+2) dsh-app-boot/lib/index.js  (function boot, :5279)
+----------------------------------------------------
+:5299      await mountRootInclude(ctx, absoluteConfigPath, patches, bareModuleBaseUrl, binName);
+:5300      await ctx.get("loader")?.await();
+
+=> boot() waits for the whole loader tree (``loader.await()``) after mounting the
+   profile include. Plugin module evaluation therefore completes before runProfile
+   reports the profile ready.
+
+3) Host command line (read-only, Get-CimInstance Win32_Process)
+---------------------------------------------------------------
+"D:\DeepseekHarness\DeepSeek Harness.exe" --expose-internals
+  D:\DeepseekHarness\resources\app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\index.js
+  D:\DeepseekHarness\resources\app.asar\dsh
+  C:\Users\123\.dsh\profiles\desktop
+  ... (profile dir is the config root; Loader entries resolve through the
+       profile's node_modules/@local/* junction)
+
+4) Consequences for deployment
+------------------------------
+- top-level await in probe/index.js is awaited by the loader; the Host does not
+  start serving before the module evaluates.
+- A rejected TLA (syntax error, import error) is logged and the entry is skipped:
+  the Host stays alive, but /plugins/dsh-chatgpt-bridge-probe/* is missing.
+  Acceptance must therefore check hostLoaded + route + identity, not just the PID.
+- There is no timeout around `loader.await()` / `await import()`; a TLA that never
+  settles would hang profile startup. Deployment directory must be local and read
+  once; no network mounts, no slow disks.
