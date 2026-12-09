@@ -156,6 +156,17 @@ export function evaluate(input = {}) {
   add('audit-shape', audit?.windowMs === 60000 && audit?.maxPerWindow === 30 && audit?.clockValid === true, `windowMs=${audit?.windowMs} max=${audit?.maxPerWindow} clockValid=${audit?.clockValid}`)
 
   add('pid-changed', typeof body.pid === 'number' && typeof beforeBody.pid === 'number' && body.pid !== beforeBody.pid, `before=${beforeBody.pid} after=${body.pid}`)
+
+  // The Windows probe must be bound to the process that actually answered
+  // /v5/status. Using before.host.process.pid (the old process) would silently
+  // describe the wrong process, so a missing/mismatched probe is a failure, not
+  // a skipped check.
+  const probePid = hostFacts?.process?.pid ?? null
+  add('host-facts-present', !!hostFacts && typeof hostFacts.process?.pid === 'number' && Array.isArray(hostFacts.listeners) && !!hostFacts.junction, hostFacts ? `process.pid=${probePid} listeners=${hostFacts.listeners?.length ?? 'none'} junction=${hostFacts.junction?.linkType ?? 'none'}` : 'host facts missing', 'windows-probe')
+  add('host-process-pid-match', typeof probePid === 'number' && probePid === body.pid, `probePid=${probePid} statusPid=${body.pid}`, 'windows-probe')
+  if (expect.explicitPid !== undefined && expect.explicitPid !== null) {
+    add('explicit-pid-match', Number(expect.explicitPid) === body.pid, `--pid=${expect.explicitPid} statusPid=${body.pid}`, 'cli')
+  }
   add('start-time-changed', !!hostFacts?.process?.startTime && !!before.host?.process?.startTime && hostFacts.process.startTime !== before.host.process.startTime, `before=${before.host?.process?.startTime} after=${hostFacts?.process?.startTime}`, 'windows-probe')
   add('port-owner', portOwnedBy(input.statusPort, body.pid, hostFacts), `port=${input.statusPort} expectedPid=${body.pid} listeners=${JSON.stringify(hostFacts?.listeners ?? null)}`, 'windows-probe')
   add('status-at-newer', typeof body.at === 'string' && typeof before.takenAt === 'string' && body.at > before.takenAt, `at=${body.at} beforeTakenAt=${before.takenAt}`)

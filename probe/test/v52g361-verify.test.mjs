@@ -256,3 +256,52 @@ test('state comparison reads both directions (no one-way iteration)', () => {
   assert.ok(onlyNow.length >= 3)
   cleanup(f.stateDir)
 })
+
+// V5.2-G3.6.2: the Windows probe must describe the process that answered
+// /v5/status, not the pre-restart PID found in the old snapshot.
+test('old pid exited and new pid running: probe, status and listener agree', () => {
+  const f = fixture()
+  const result = evaluate(f.input)
+  assert.equal(check(result, 'host-process-pid-match').ok, true)
+  assert.equal(check(result, 'port-owner').ok, true)
+  assert.equal(result.verdict, 'PASS')
+  cleanup(f.stateDir)
+})
+
+test('explicit --pid different from status.pid fails', () => {
+  const f = fixture()
+  const result = evaluate({ ...f.input, expect: { ...f.input.expect, explicitPid: 1111 } })
+  assert.equal(check(result, 'explicit-pid-match').ok, false)
+  assert.equal(result.verdict, 'FAIL')
+  cleanup(f.stateDir)
+})
+
+test('probe process pid different from port owner fails', () => {
+  const f = fixture()
+  const result = evaluate({ ...f.input, hostFacts: { ...f.hostFacts, listeners: [{ port: 50266, pid: 3333 }] } })
+  assert.equal(check(result, 'port-owner').ok, false)
+  cleanup(f.stateDir)
+})
+
+test('host facts missing or unreadable process fails, never passes', () => {
+  const f = fixture()
+  const noFacts = evaluate({ ...f.input, hostFacts: null })
+  assert.equal(check(noFacts, 'host-facts-present').ok, false)
+  assert.equal(noFacts.verdict, 'FAIL')
+
+  const unreadable = evaluate({ ...f.input, hostFacts: { ...f.hostFacts, process: null } })
+  assert.equal(check(unreadable, 'host-facts-present').ok, false)
+  assert.equal(check(unreadable, 'host-process-pid-match').ok, false)
+  cleanup(f.stateDir)
+})
+
+test('every check carries its evidence class', () => {
+  const f = fixture()
+  const result = evaluate(f.input)
+  assert.equal(check(result, 'status-http').evidence, 'http')
+  assert.equal(check(result, 'status-shape').evidence, 'http')
+  assert.equal(check(result, 'routes-source').evidence, 'source')
+  assert.equal(check(result, 'junction-type').evidence, 'windows-probe')
+  assert.equal(check(result, 'state-files-set').evidence, 'file')
+  cleanup(f.stateDir)
+})

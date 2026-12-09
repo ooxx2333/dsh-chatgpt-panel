@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // V5.2-G3.6.1 post-restart read-only acceptance check.
 //
 // Collects facts (one GET /v5/status, one GET of a guaranteed-absent path, file
@@ -94,11 +94,20 @@ if (existsSync(statePath)) {
 
 // --- Windows-only facts -----------------------------------------------------
 let hostFacts = null
+// V5.2-G3.6.2: bind the Windows probe to the process that answered /v5/status.
+// `before.host.process.pid` is the PRE-restart process and must never be used
+// for the post-restart probe; an explicit --pid has to agree with status.pid.
+const explicitPid = args.pid ? Number(args.pid) : null
+const statusPid = typeof status?.pid === 'number' ? status.pid : null
+if (explicitPid !== null && statusPid !== null && explicitPid !== statusPid) {
+  console.error(`--pid ${explicitPid} does not match /v5/status pid ${statusPid}`)
+}
+const probePid = explicitPid ?? statusPid ?? 0
 if (args['host-facts']) {
   hostFacts = JSON.parse(readFileSync(args['host-facts'], 'utf8'))
 } else if (args['run-host-probe'] === '1') {
   const out = join(statePath, '..', `v52g36-host-facts-${Date.now()}.json`)
-  const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'v52g36-host-probe.ps1'), '-Out', out, '-ProbePath', probeDir, '-HostPid', String(Number(args.pid ?? before.host?.process?.pid ?? 0))], { encoding: 'utf8' })
+  const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'v52g36-host-probe.ps1'), '-Out', out, '-ProbePath', probeDir, '-HostPid', String(probePid)], { encoding: 'utf8' })
   if (result.status !== 0) console.error(`host probe failed: ${result.stderr || result.stdout}`)
   else if (existsSync(out)) hostFacts = JSON.parse(readFileSync(out, 'utf8'))
 }
@@ -134,6 +143,7 @@ const result = evaluate({
     generatedAt: args['expect-generated-at'] ?? before.status?.body?.identity?.generatedAt,
     deployDir: args['expect-deploy-dir'] ?? null,
     deployHash: args['expect-deploy-hash'] ?? null,
+    explicitPid,
   },
 })
 
