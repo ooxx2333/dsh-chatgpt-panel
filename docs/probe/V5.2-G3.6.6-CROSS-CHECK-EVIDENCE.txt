@@ -1,0 +1,37 @@
+﻿PASS A1-head HEAD=cd9e42abb695282c23560ef868f37b03be2d4896
+PASS A1-clean unexpected=[]
+PASS A2-count files=15
+PASS A2-no-tools tools/test/test-spec absent
+PASS A2-has-identity identity files in release set
+PASS A3-commit-time manifest uses commit time, not wall clock
+PASS A3-digest-sorted digest sorts entries by path
+PASS A4-verify-release verifyRelease exported
+PASS A5-tracked-12 tracked=12
+PASS A5-covers-bracket bracket files tracked
+PASS A5-entry-unprovable entry/client/package listed but only hash-bracketed after import
+PASS A5-method method documented
+PASS A6-stale identity.sourceCommit=0526262ec74b75fa18dc8b705b0156ffc464b79d HEAD=cd9e42abb695282c23560ef868f37b03be2d4896
+PASS A6-gap-13 probe commits since identity=13
+PASS A7-identity-null G3.6.3 snapshot identity null
+PASS A7-four-blocks G3.6.3 BLOCK rows
+PASS B3-no-acl no icacls/attrib invocation
+PASS C1-no-junction-json no junction.json writer in tools
+PASS C1-single-root backup CLI builds one manifest per invocation
+PASS C2-verify verifyBackup exported
+PASS C3-preflight pre-flight size/hash checks
+PASS C4-nonatomic restore writes in place (no tree rename)
+PASS D2-no-switch-tool no junction switch tool
+PASS D3-no-lock no deploy lock implementation
+PASS D6-identity-eval host identity evaluator exists
+PASS E1-test-files test files=28
+PASS R1-verdict NOT READY
+PASS R2-matrix ## 2\. 部署准入条件矩阵
+PASS R3-classify ### 3\.1 BLOCKER
+PASS R4-gaps ## 5\. 证据缺口清单
+PASS R5-order ## 6\. 部署前必须完成的任务与依赖顺序
+PASS R6-criteria ## 7\. 部署准入标准
+PASS R7-unverified ## 8\. 本轮未验证事项与边界
+PASS R8-stale-note 约 2 小时前、非当前
+PASS N1-no-real-ops report states 0 real ops
+
+RESULT total=35 pass=35 fail=0

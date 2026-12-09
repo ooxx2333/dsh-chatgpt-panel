@@ -1,0 +1,12 @@
+﻿V5.2-G3.6.6 isolated test evidence
+command: node --test probe/test/*.test.mjs
+files: 28
+date: 2026-12-09T22:48:40.7630640+08:00
+--- summary
+ℹ tests 426
+ℹ pass 426
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11538.0248
