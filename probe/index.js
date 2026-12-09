@@ -16,13 +16,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
-import { createQueue } from './queue.js'
-import { createEndpoints } from './v5-endpoints.js'
-import { createResultHandler } from './v5-http.js'
-import { createRefusalAudit } from './v5-audit.js'
-import { createReleaseHandler } from './v5-release.js'
-import { inspectBuildIdentity } from './build-identity.js'
-import { buildStatusBody } from './v5-status.js'
+import { loadProbe } from './load-probe.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
@@ -43,12 +37,17 @@ export const name = 'chatgpt-bridge-probe'
 // served commands, so a stale (pre-version) instance can never consume them.
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 
-// V5.2-G3.5: freeze the build identity at module evaluation. Node imports this
-// file once at Host start, so the hashes computed here describe exactly the
-// bytes the loader read -- a later `git checkout` on disk cannot change what
-// the running Host reports. `/v5/status` exposes this frozen object as-is.
+// V5.2-G3.5.1: the Host modules are imported dynamically so their bytes can be
+// bracketed by two hashes (see load-probe.js). Top-level await makes the module
+// graph load only after the first hash; `/v5/status` exposes the sealed result.
 const PROBE_DIR = dirname(fileURLToPath(import.meta.url))
-const BUILD_IDENTITY = inspectBuildIdentity({ root: PROBE_DIR })
+const { identity: BUILD_IDENTITY, mods } = await loadProbe({ root: PROBE_DIR })
+const { createQueue } = mods.queue
+const { createEndpoints } = mods.endpoints
+const { createResultHandler } = mods.http
+const { createRefusalAudit } = mods.audit
+const { createReleaseHandler } = mods.release
+const { buildStatusBody } = mods.status
 
 // V5.1.1: the queue is persisted, so a Host restart can recover unfinished
 // commands as outcome_unknown instead of forgetting them (or reviving them).

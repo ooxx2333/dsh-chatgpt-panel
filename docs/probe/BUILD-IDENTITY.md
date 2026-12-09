@@ -38,10 +38,11 @@ Host 通过 ESM `import` 加载 `probe/index.js`，Node 在进程启动时把这
 | `generatedAt` | 生成时间（ISO） |
 | `files[*]` | 每个受控文件的清单哈希、磁盘重算哈希、是否一致 |
 | `mismatch` | 不一致的文件名列表 |
+| `verification` | `{ method: "hash-bracket-dynamic-import", consistent: bool, changed: [] }`：本次加载是否通过哈希括号一致性检查 |
 
 旧的 `version` / `build` 字段语义不变（`build` 仍等于 `version`），`identity` 是唯一新增字段。
 
-受控文件（`probe/build-identity.js` 的 `TRACKED_FILES`）：`index.js`、`build-identity.js`、`v5-status.js`、`v5-http.js`、`v5-release.js`、`v5-endpoints.js`、`v5-audit.js`、`queue.js`、`release-auth.js`、`client.js`、`package.json`。
+受控文件（`probe/build-identity.js` 的 `TRACKED_FILES`）：`index.js`、`build-identity.js`、`load-probe.js`、`v5-status.js`、`v5-http.js`、`v5-release.js`、`v5-endpoints.js`、`v5-audit.js`、`queue.js`、`release-auth.js`、`client.js`、`package.json`。
 
 ## 3. 生成流程
 
@@ -65,19 +66,39 @@ Host 通过 ESM `import` 加载 `probe/index.js`，Node 在进程启动时把这
 
    以及 `GET .../v5/status` 的 `identity.valid === true` 且 `sourceCommit` 等于第 1 步的提交。
 
-## 4. 加载与冻结
+## 4. 加载与冻结（V5.2-G3.5.1 起为"哈希括号"）
 
-`probe/index.js` 在模块求值阶段执行一次：
+G3.5 的初版在 `index.js` 里用静态 `import` 引入 Host 模块，然后在模块体里算哈希。ChatGPT 审查指出这是一个 TOCTOU：ESM 在**实例化阶段**就会读取并解析完整个静态依赖图，之后才执行任何模块体——所以模块体里的哈希读到的一定是"加载之后"的磁盘字节，而不是"加载所用的字节"。若部署目录在 Host 启动期间被替换，可能出现"内存里是旧模块、磁盘是新模块、清单与新磁盘匹配、status 报 valid"的情况。
+
+G3.5.1 把它改成括号式加载（`probe/load-probe.js`）：
 
 ```js
-const PROBE_DIR = dirname(fileURLToPath(import.meta.url))
-const BUILD_IDENTITY = inspectBuildIdentity({ root: PROBE_DIR })
+const before = inspectBuildIdentity({ root })   // 1. 哈希
+const mods = await defaultLoad()                 // 2. 动态 import（此刻才读文件）
+const after = inspectBuildIdentity({ root })     // 3. 再哈希
+const identity = sealIdentity(before, after)     // 4. 一致才报 ok
 ```
 
-- Node 对每个模块只求值一次，所以这个对象就是**加载那一刻**的读数，之后磁盘怎么变都不会改它；
-- `inspectBuildIdentity` 返回深度冻结对象（`Object.freeze`，含 `files`、`mismatch`），请求处理时即使误写也会抛错而不是静默改动；
-- `/v5/status` 每次请求只是把这个冻结对象原样放进响应，不做二次计算、不读盘；
-- `identity` 为 `null` 不改变其它字段（清单缺失时降级为 `valid:false` + `reason`，不是 500）。
+`index.js` 因此不再静态引入 `queue.js` / `v5-endpoints.js` / `v5-http.js` / `v5-audit.js` / `v5-release.js` / `v5-status.js`，而是在顶部用 top-level await 调用 `loadProbe`。`sealIdentity` 返回深度冻结对象：
+
+- 前后两次哈希一致且清单匹配 → `valid:true`、`verification.consistent:true`；
+- 窗口内任何受控文件发生变化（含清单出现/消失）→ `valid:false`、`reason:"source-changed-during-load"`、`mismatch` 列出文件、`verification.consistent:false`。
+
+`verification.method` 固定为 `"hash-bracket-dynamic-import"`。
+
+### 能证明什么、不能证明什么
+
+能证明：括号内的所有 Host 模块（`queue.js`、`v5-endpoints.js`、`v5-http.js`、`v5-audit.js`、`v5-release.js`、`v5-status.js`）是在两次哈希之间被加载的；两次哈希都与清单一致，说明这些字节在窗口开始与结束时相同，因此加载到的就是清单所描述的字节——**除非**文件在毫秒级窗口内被改掉又改回（ABA），或部署方在两次哈希之间原子替换并在结束后换回。
+
+不能证明：
+
+- 入口 `index.js` 与括号之前就已求值的辅助模块（`build-identity.js`、`load-probe.js`）自身的字节——它们的求值发生在第一次哈希之前；
+- `client.js`（独立客户端 bundle，不由 Host import）与 `package.json`（在括号前被读取）；
+- 没有任何签名/抗篡改能力：能同时改写源码与清单的人仍可伪造一致结果。
+
+因此工程的最终前提是：**部署目录在 Host 启动与模块加载期间必须保持不可变**。部署脚本应先 `--check` 再重启，重启后核对 `identity.valid === true`；如看到 `source-changed-during-load`，说明启动期间目录被动过，应视为部署失败并重试，而不是"偶发"。
+
+Top-level await 的代价：插件的模块求值变成异步（Node 对 ESM 的 TLA 支持，DSH 通过 `import()` 加载插件，会等 TLA 完成）。本阶段未重启真实 Host，因此**该点只做了语法检查与代码审查，未经真实 Host 验证**。
 
 ## 5. 为什么它能指认"实际加载的代码"
 

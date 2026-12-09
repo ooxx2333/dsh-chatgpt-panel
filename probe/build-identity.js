@@ -36,6 +36,7 @@ export const TRACKED_FILES = Object.freeze([
   'v5-audit.js',
   'queue.js',
   'release-auth.js',
+  'load-probe.js',
   'client.js',
   'package.json',
 ])
@@ -46,6 +47,13 @@ export const REASONS = Object.freeze({
   MANIFEST_INVALID: 'manifest-invalid',
   MANIFEST_INCOMPLETE: 'manifest-incomplete',
   SOURCE_MISMATCH: 'source-mismatch',
+  // V5.2-G3.5.1: the files changed between the before/after hashes that
+  // bracket the dynamic import of the Host modules.
+  SOURCE_CHANGED_DURING_LOAD: 'source-changed-during-load',
+})
+
+export const VERIFICATION = Object.freeze({
+  METHOD: 'hash-bracket-dynamic-import',
 })
 
 const SHA256_RE = /^[0-9a-f]{64}$/
@@ -158,4 +166,56 @@ export function assertClean(porcelain) {
   if (typeof porcelain !== 'string' || porcelain.trim() !== '') {
     throw new Error('build identity must be generated from a clean worktree (commit or stash first)')
   }
+}
+
+function sameFileSnapshots(before, after) {
+  const names = new Set([...Object.keys(before.files ?? {}), ...Object.keys(after.files ?? {})])
+  const changed = []
+  for (const name of names) {
+    const a = before.files?.[name]
+    const b = after.files?.[name]
+    if (!a || !b || a.expected !== b.expected || a.actual !== b.actual) changed.push(name)
+  }
+  return changed
+}
+
+/**
+ * Compare two inspections taken before and after a block of dynamic imports.
+ *
+ * V5.2-G3.5.1: with static imports Node instantiates (reads + parses) the whole
+ * graph *before* any module body runs, so hashing inside the entry body can
+ * never bracket the loader's reads. Dynamic `import()` happens at the call
+ * site instead, which lets `loadProbe` hash, import, hash again.
+ *
+ * What a `consistent:true` result proves: the files on disk had the same bytes
+ * at the start and the end of the import window, and the manifest matched both
+ * times -- so the modules were read from those bytes, unless the files were
+ * changed and changed back inside that (millisecond) window.
+ *
+ * What it does not prove: the entry module (`index.js`) and the helpers that
+ * run before the bracket (`build-identity.js`, `load-probe.js`) were already
+ * read before the first hash; and an atomic swap + revert inside the window
+ * would still slip through. Deployment immutability during Host start remains
+ * the engineering precondition.
+ */
+export function sealIdentity(before, after) {
+  const changed = sameFileSnapshots(before, after)
+  const manifestStable = before.reason === after.reason
+    && before.sourceCommit === after.sourceCommit
+    && before.generatedAt === after.generatedAt
+  if (manifestStable && changed.length === 0) {
+    return frozen({
+      ...before,
+      verification: Object.freeze({ method: VERIFICATION.METHOD, consistent: true, changed: Object.freeze([]) }),
+    })
+  }
+  return frozen({
+    valid: false,
+    reason: REASONS.SOURCE_CHANGED_DURING_LOAD,
+    sourceCommit: after.sourceCommit ?? before.sourceCommit,
+    generatedAt: after.generatedAt ?? before.generatedAt,
+    files: after.files ?? before.files,
+    mismatch: Object.freeze(changed),
+    verification: Object.freeze({ method: VERIFICATION.METHOD, consistent: false, changed: Object.freeze(changed) }),
+  })
 }
