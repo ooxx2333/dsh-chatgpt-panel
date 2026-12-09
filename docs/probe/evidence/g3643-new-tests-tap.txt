@@ -1,0 +1,101 @@
+TAP version 13
+# fdReadSafety: {"platform":"win32","oNoFollow":false,"identityCompare":"dev+ino+size+mtime","degraded":true,"note":"Windows: open() follows junctions/symlinks; identity is compared after open, not before."}
+# Subtest: ancestor: a plain parent chain restores and verifies
+ok 1 - ancestor: a plain parent chain restores and verifies
+  ---
+  duration_ms: 14.5736
+  type: 'test'
+  ...
+# Subtest: ancestor: the walk starts at the drive root and sees real directories
+ok 2 - ancestor: the walk starts at the drive root and sees real directories
+  ---
+  duration_ms: 0.438
+  type: 'test'
+  ...
+# Subtest: ancestor: the target root itself being a junction is still refused
+ok 3 - ancestor: the target root itself being a junction is still refused
+  ---
+  duration_ms: 51.4519
+  type: 'test'
+  ...
+# Subtest: ancestor: a junction in the parent path is refused
+ok 4 - ancestor: a junction in the parent path is refused
+  ---
+  duration_ms: 50.547
+  type: 'test'
+  ...
+# Subtest: ancestor: a junction higher up the chain is refused before mkdir
+ok 5 - ancestor: a junction higher up the chain is refused before mkdir
+  ---
+  duration_ms: 49.1447
+  type: 'test'
+  ...
+# Subtest: ancestor: rejection leaves an outside sentinel untouched
+ok 6 - ancestor: rejection leaves an outside sentinel untouched
+  ---
+  duration_ms: 50.8512
+  type: 'test'
+  ...
+# Subtest: fd: a handle read of a replaced file reports FILE_REPLACED
+ok 7 - fd: a handle read of a replaced file reports FILE_REPLACED
+  ---
+  duration_ms: 1.3983
+  type: 'test'
+  ...
+# Subtest: fd: a backup file replaced by a junction is refused and not read
+ok 8 - fd: a backup file replaced by a junction is refused and not read
+  ---
+  duration_ms: 28.5682
+  type: 'test'
+  ...
+# Subtest: fd: fdReadSafety reports the platform semantics honestly
+ok 9 - fd: fdReadSafety reports the platform semantics honestly
+  ---
+  duration_ms: 0.1364
+  type: 'test'
+  ...
+# Subtest: release: a junction as the release root is refused
+ok 10 - release: a junction as the release root is refused
+  ---
+  duration_ms: 48.5417
+  type: 'test'
+  ...
+# Subtest: release: a missing root reports RELEASE_ROOT_MISSING
+ok 11 - release: a missing root reports RELEASE_ROOT_MISSING
+  ---
+  duration_ms: 0.4926
+  type: 'test'
+  ...
+# Subtest: release: a manifest replaced by a link is refused
+ok 12 - release: a manifest replaced by a link is refused
+  ---
+  duration_ms: 656.5321
+  type: 'test'
+  ...
+# Subtest: release: a normal build from HEAD verifies through handle reads
+ok 13 - release: a normal build from HEAD verifies through handle reads
+  ---
+  duration_ms: 590.4338
+  type: 'test'
+  ...
+# Subtest: release: a handle read with a stale stat reports FILE_REPLACED
+ok 14 - release: a handle read with a stale stat reports FILE_REPLACED
+  ---
+  duration_ms: 0.9792
+  type: 'test'
+  ...
+# Subtest: release: a build into a junction directory is refused
+ok 15 - release: a build into a junction directory is refused
+  ---
+  duration_ms: 106.7906
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1721.7405

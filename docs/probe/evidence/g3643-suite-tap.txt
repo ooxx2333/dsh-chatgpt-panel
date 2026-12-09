@@ -1,0 +1,2397 @@
+TAP version 13
+# Subtest: resolver: no tabs -> none
+ok 1 - resolver: no tabs -> none
+  ---
+  duration_ms: 1.3536
+  type: 'test'
+  ...
+# Subtest: resolver: only non-ChatGPT tabs -> none
+ok 2 - resolver: only non-ChatGPT tabs -> none
+  ---
+  duration_ms: 0.3402
+  type: 'test'
+  ...
+# Subtest: resolver: one ChatGPT tab -> ok
+ok 3 - resolver: one ChatGPT tab -> ok
+  ---
+  duration_ms: 0.2473
+  type: 'test'
+  ...
+# Subtest: resolver: two ordinary ChatGPT tabs -> AMBIGUOUS_TAB, never first-wins
+ok 4 - resolver: two ordinary ChatGPT tabs -> AMBIGUOUS_TAB, never first-wins
+  ---
+  duration_ms: 1.0635
+  type: 'test'
+  ...
+# Subtest: resolver: ordinary conversation + custom GPT -> ambiguous
+ok 5 - resolver: ordinary conversation + custom GPT -> ambiguous
+  ---
+  duration_ms: 0.2626
+  type: 'test'
+  ...
+# Subtest: resolver: matchUrl disambiguates, ignoring query/hash
+ok 6 - resolver: matchUrl disambiguates, ignoring query/hash
+  ---
+  duration_ms: 6.7775
+  type: 'test'
+  ...
+# Subtest: resolver: matchUrl that matches nothing -> none, candidates listed
+ok 7 - resolver: matchUrl that matches nothing -> none, candidates listed
+  ---
+  duration_ms: 1.0805
+  type: 'test'
+  ...
+# Subtest: resolver: page still loading -> not-ready when readyState required
+ok 8 - resolver: page still loading -> not-ready when readyState required
+  ---
+  duration_ms: 0.2072
+  type: 'test'
+  ...
+# Subtest: resolver: destroyed target -> disconnected
+ok 9 - resolver: destroyed target -> disconnected
+  ---
+  duration_ms: 0.1776
+  type: 'test'
+  ...
+# Subtest: classify: composer and no login button -> logged in
+ok 10 - classify: composer and no login button -> logged in
+  ---
+  duration_ms: 0.3873
+  type: 'test'
+  ...
+# Subtest: classify: login button wins over composer
+ok 11 - classify: login button wins over composer
+  ---
+  duration_ms: 0.1466
+  type: 'test'
+  ...
+# Subtest: classify: Cloudflare challenge is reported as evidence
+ok 12 - classify: Cloudflare challenge is reported as evidence
+  ---
+  duration_ms: 0.1783
+  type: 'test'
+  ...
+# Subtest: classify: stop button -> generating
+ok 13 - classify: stop button -> generating
+  ---
+  duration_ms: 0.1914
+  type: 'test'
+  ...
+# Subtest: classify: streaming marker -> generating
+ok 14 - classify: streaming marker -> generating
+  ---
+  duration_ms: 0.1184
+  type: 'test'
+  ...
+# Subtest: pick: no assistant messages -> not ok
+ok 15 - pick: no assistant messages -> not ok
+  ---
+  duration_ms: 0.1633
+  type: 'test'
+  ...
+# Subtest: pick: last assistant still streaming -> not ok
+ok 16 - pick: last assistant still streaming -> not ok
+  ---
+  duration_ms: 0.0626
+  type: 'test'
+  ...
+# Subtest: pick: page reports generating -> uncertain, not ok
+ok 17 - pick: page reports generating -> uncertain, not ok
+  ---
+  duration_ms: 0.0673
+  type: 'test'
+  ...
+# Subtest: pick: empty last assistant -> not ok
+ok 18 - pick: empty last assistant -> not ok
+  ---
+  duration_ms: 0.0466
+  type: 'test'
+  ...
+# Subtest: pick: last assistant without data-final-response -> not ok
+ok 19 - pick: last assistant without data-final-response -> not ok
+  ---
+  duration_ms: 0.0619
+  type: 'test'
+  ...
+# Subtest: pick: user message is never returned as the reply
+ok 20 - pick: user message is never returned as the reply
+  ---
+  duration_ms: 0.0892
+  type: 'test'
+  ...
+# Subtest: markdown: headings, paragraphs, fenced code with language, table
+ok 21 - markdown: headings, paragraphs, fenced code with language, table
+  ---
+  duration_ms: 1.5572
+  type: 'test'
+  ...
+# Subtest: markdown: list items become bullets
+ok 22 - markdown: list items become bullets
+  ---
+  duration_ms: 0.2253
+  type: 'test'
+  ...
+# Subtest: markdown: inline emphasis, inline code and links are kept
+ok 23 - markdown: inline emphasis, inline code and links are kept
+  ---
+  duration_ms: 0.3155
+  type: 'test'
+  ...
+# Subtest: plainFromMarkdown: markup is stripped before containment check
+ok 24 - plainFromMarkdown: markup is stripped before containment check
+  ---
+  duration_ms: 1.7683
+  type: 'test'
+  ...
+# Subtest: normalizeForCompare: markup and whitespace are dropped, content kept
+ok 25 - normalizeForCompare: markup and whitespace are dropped, content kept
+  ---
+  duration_ms: 0.262
+  type: 'test'
+  ...
+# Subtest: every executeJavaScript template literal in client.js parses as a script
+ok 26 - every executeJavaScript template literal in client.js parses as a script
+  ---
+  duration_ms: 0.662
+  type: 'test'
+  ...
+# Subtest: conversationIdFromUrl: plain chat, custom GPT chat, decoder pages
+ok 27 - conversationIdFromUrl: plain chat, custom GPT chat, decoder pages
+  ---
+  duration_ms: 0.5606
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: only a fresh reply in the same turn is attributed
+ok 28 - pickReplyForRequest: only a fresh reply in the same turn is attributed
+  ---
+  duration_ms: 1.2924
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: history is never reused, even if it is the only reply
+ok 29 - pickReplyForRequest: history is never reused, even if it is the only reply
+  ---
+  duration_ms: 0.1404
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: a reply that sits before the new user message is ignored
+ok 30 - pickReplyForRequest: a reply that sits before the new user message is ignored
+  ---
+  duration_ms: 0.0767
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: two fresh candidates -> ambiguous, never first-wins
+ok 31 - pickReplyForRequest: two fresh candidates -> ambiguous, never first-wins
+  ---
+  duration_ms: 0.081
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: nodes without ids cannot be attributed
+ok 32 - pickReplyForRequest: nodes without ids cannot be attributed
+  ---
+  duration_ms: 7.1064
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: without turn keys -> no-turn-key
+ok 33 - pickReplyForRequest: without turn keys -> no-turn-key
+  ---
+  duration_ms: 0.3083
+  type: 'test'
+  ...
+# Subtest: completionOf: page-final answer is completed
+ok 34 - completionOf: page-final answer is completed
+  ---
+  duration_ms: 0.3899
+  type: 'test'
+  ...
+# Subtest: completionOf: stop button or streaming marker keeps it generating
+ok 35 - completionOf: stop button or streaming marker keeps it generating
+  ---
+  duration_ms: 0.1657
+  type: 'test'
+  ...
+# Subtest: completionOf: quiet text without a final marker is only stabilized-uncertain
+ok 36 - completionOf: quiet text without a final marker is only stabilized-uncertain
+  ---
+  duration_ms: 0.1464
+  type: 'test'
+  ...
+# Subtest: completionOf: no node means no reply yet
+ok 37 - completionOf: no node means no reply yet
+  ---
+  duration_ms: 0.1721
+  type: 'test'
+  ...
+# Subtest: dedupeOf: new / same request / duplicate of another request
+ok 38 - dedupeOf: new / same request / duplicate of another request
+  ---
+  duration_ms: 0.1524
+  type: 'test'
+  ...
+# Subtest: guest functions used by V5 stringify into parseable scripts
+ok 39 - guest functions used by V5 stringify into parseable scripts
+  ---
+  duration_ms: 4.0885
+  type: 'test'
+  ...
+# Subtest: client BUILD matches package.json version (Host only serves a matching ?build=)
+ok 40 - client BUILD matches package.json version (Host only serves a matching ?build=)
+  ---
+  duration_ms: 0.71
+  type: 'test'
+  ...
+# Subtest: guest lane: a wedged webview rejects with a bounded, non-sensitive timeout
+ok 41 - guest lane: a wedged webview rejects with a bounded, non-sensitive timeout
+  ---
+  duration_ms: 45.0147
+  type: 'test'
+  ...
+# Subtest: guest lane: a responsive webview resolves normally
+ok 42 - guest lane: a responsive webview resolves normally
+  ---
+  duration_ms: 1.8278
+  type: 'test'
+  ...
+# fatal: path 'probe/build-identity.js' exists on disk, but not in '141020f16b9886a3a465e0ba60154d559f4d6199'
+# fatal: path 'probe/build-identity.json' exists on disk, but not in '141020f16b9886a3a465e0ba60154d559f4d6199'
+# fatal: path 'probe/load-probe.js' exists on disk, but not in '141020f16b9886a3a465e0ba60154d559f4d6199'
+# fatal: path 'probe/v5-audit.js' exists on disk, but not in '141020f16b9886a3a465e0ba60154d559f4d6199'
+# fatal: path 'probe/v5-release.js' exists on disk, but not in '141020f16b9886a3a465e0ba60154d559f4d6199'
+# fatal: path 'probe/v5-status.js' exists on disk, but not in '141020f16b9886a3a465e0ba60154d559f4d6199'
+# Subtest: release set comes from the commit and excludes dev directories
+ok 43 - release set comes from the commit and excludes dev directories
+  ---
+  duration_ms: 471.668
+  type: 'test'
+  ...
+# Subtest: two builds of the same commit are byte-identical
+ok 44 - two builds of the same commit are byte-identical
+  ---
+  duration_ms: 2149.5597
+  type: 'test'
+  ...
+# Subtest: verify passes on a clean release and detects a modified file
+ok 45 - verify passes on a clean release and detects a modified file
+  ---
+  duration_ms: 722.8402
+  type: 'test'
+  ...
+# Subtest: verify detects added and removed files
+ok 46 - verify detects added and removed files
+  ---
+  duration_ms: 622.4961
+  type: 'test'
+  ...
+# Subtest: same commit built from a different clone/branch yields the same digest
+ok 47 - same commit built from a different clone/branch yields the same digest
+  ---
+  duration_ms: 2600.0029
+  type: 'test'
+  ...
+# Subtest: a different commit produces a different release digest
+ok 48 - a different commit produces a different release digest
+  ---
+  duration_ms: 3618.3835
+  type: 'test'
+  ...
+# Subtest: backup -> copy -> verify -> restore keeps every byte
+ok 49 - backup -> copy -> verify -> restore keeps every byte
+  ---
+  duration_ms: 8.6826
+  type: 'test'
+  ...
+# Subtest: backup verification fails on missing and modified files
+ok 50 - backup verification fails on missing and modified files
+  ---
+  duration_ms: 4.9149
+  type: 'test'
+  ...
+# Subtest: restore refuses a corrupted backup file
+ok 51 - restore refuses a corrupted backup file
+  ---
+  duration_ms: 3.7142
+  type: 'test'
+  ...
+# Subtest: host identity: missing identity fails even when hostLoaded is true
+ok 52 - host identity: missing identity fails even when hostLoaded is true
+  ---
+  duration_ms: 0.5708
+  type: 'test'
+  ...
+# Subtest: host identity: mismatched commit, digest or file hash fails
+ok 53 - host identity: mismatched commit, digest or file hash fails
+  ---
+  duration_ms: 0.4758
+  type: 'test'
+  ...
+# Subtest: release digest covers file bytes, not just names
+ok 54 - release digest covers file bytes, not just names
+  ---
+  duration_ms: 632.0835
+  type: 'test'
+  ...
+# Subtest: restore rejects ../ traversal before writing anything
+ok 55 - restore rejects ../ traversal before writing anything
+  ---
+  duration_ms: 49.3639
+  type: 'test'
+  ...
+# Subtest: restore rejects absolute, drive and UNC paths
+ok 56 - restore rejects absolute, drive and UNC paths
+  ---
+  duration_ms: 11.8204
+  type: 'test'
+  ...
+# Subtest: restore rejects backslash bypass and dot segments
+ok 57 - restore rejects backslash bypass and dot segments
+  ---
+  duration_ms: 17.3486
+  type: 'test'
+  ...
+# Subtest: restore rejects duplicate paths and invalid entry types
+ok 58 - restore rejects duplicate paths and invalid entry types
+  ---
+  duration_ms: 8.8749
+  type: 'test'
+  ...
+# Subtest: restore refuses to follow a junction inside the target
+ok 59 - restore refuses to follow a junction inside the target
+  ---
+  duration_ms: 96.3173
+  type: 'test'
+  ...
+# Subtest: backup refuses to follow a junction in the source tree
+ok 60 - backup refuses to follow a junction in the source tree
+  ---
+  duration_ms: 216.2507
+  type: 'test'
+  ...
+# Subtest: restore into a fresh directory verifies every file and the digest
+ok 61 - restore into a fresh directory verifies every file and the digest
+  ---
+  duration_ms: 13.3705
+  type: 'test'
+  ...
+# Subtest: restore refuses a non-empty target and writes nothing
+ok 62 - restore refuses a non-empty target and writes nothing
+  ---
+  duration_ms: 8.4586
+  type: 'test'
+  ...
+# Subtest: post-restore verification catches modified, missing and extra files
+ok 63 - post-restore verification catches modified, missing and extra files
+  ---
+  duration_ms: 21.2455
+  type: 'test'
+  ...
+# Subtest: restore aborts on a corrupted backup file without partial output
+ok 64 - restore aborts on a corrupted backup file without partial output
+  ---
+  duration_ms: 7.6532
+  type: 'test'
+  ...
+# Subtest: identity: strict valid / verification fields are mandatory
+ok 65 - identity: strict valid / verification fields are mandatory
+  ---
+  duration_ms: 1.7331
+  type: 'test'
+  ...
+# Subtest: identity: sourceCommit must be 40-hex and equal to the manifest
+ok 66 - identity: sourceCommit must be 40-hex and equal to the manifest
+  ---
+  duration_ms: 0.3803
+  type: 'test'
+  ...
+# Subtest: identity: duplicate, missing, extra, wrong bytes and wrong hash all fail
+ok 67 - identity: duplicate, missing, extra, wrong bytes and wrong hash all fail
+  ---
+  duration_ms: 0.6119
+  type: 'test'
+  ...
+# Subtest: identity: malformed or incomplete manifests are rejected
+ok 68 - identity: malformed or incomplete manifests are rejected
+  ---
+  duration_ms: 0.4192
+  type: 'test'
+  ...
+# Subtest: build writes into an empty directory and verifies itself
+ok 69 - build writes into an empty directory and verifies itself
+  ---
+  duration_ms: 1278.1167
+  type: 'test'
+  ...
+# Subtest: build refuses a non-empty directory
+ok 70 - build refuses a non-empty directory
+  ---
+  duration_ms: 90.6688
+  type: 'test'
+  ...
+# Subtest: rebuilding the same commit reuses the existing release without overwriting
+ok 71 - rebuilding the same commit reuses the existing release without overwriting
+  ---
+  duration_ms: 898.0038
+  type: 'test'
+  ...
+# Subtest: a staging directory is never a valid release
+ok 72 - a staging directory is never a valid release
+  ---
+  duration_ms: 1.2427
+  type: 'test'
+  ...
+# Subtest: root: a missing path is created and restored
+ok 73 - root: a missing path is created and restored
+  ---
+  duration_ms: 50.5523
+  type: 'test'
+  ...
+# Subtest: root: an existing empty directory is accepted
+ok 74 - root: an existing empty directory is accepted
+  ---
+  duration_ms: 29.3589
+  type: 'test'
+  ...
+# Subtest: root: a symlinked root is refused
+ok 75 - root: a symlinked root is refused
+  ---
+  duration_ms: 90.715
+  type: 'test'
+  ...
+# Subtest: root: a junction to an external empty directory is refused
+ok 76 - root: a junction to an external empty directory is refused
+  ---
+  duration_ms: 143.8899
+  type: 'test'
+  ...
+# Subtest: root: a file path is refused
+ok 77 - root: a file path is refused
+  ---
+  duration_ms: 9.6893
+  type: 'test'
+  ...
+# Subtest: root: rejecting never writes outside or inside
+ok 78 - root: rejecting never writes outside or inside
+  ---
+  duration_ms: 144.8095
+  type: 'test'
+  ...
+# Subtest: pre-flight: a corrupt first / middle / last file writes nothing
+ok 79 - pre-flight: a corrupt first / middle / last file writes nothing
+  ---
+  duration_ms: 42.0928
+  type: 'test'
+  ...
+# Subtest: pre-flight: a missing backup file writes nothing
+ok 80 - pre-flight: a missing backup file writes nothing
+  ---
+  duration_ms: 7.7757
+  type: 'test'
+  ...
+# Subtest: pre-flight: a backup file replaced by a junction writes nothing
+ok 81 - pre-flight: a backup file replaced by a junction writes nothing
+  ---
+  duration_ms: 126.0967
+  type: 'test'
+  ...
+# Subtest: pre-flight: a corrupt manifest file itself is never written
+ok 82 - pre-flight: a corrupt manifest file itself is never written
+  ---
+  duration_ms: 9.3551
+  type: 'test'
+  ...
+# Subtest: identity: a malicious path is refused even when manifest and identity agree
+ok 83 - identity: a malicious path is refused even when manifest and identity agree
+  ---
+  duration_ms: 0.7597
+  type: 'test'
+  ...
+# Subtest: identity: an absolute path in identity alone is refused
+ok 84 - identity: an absolute path in identity alone is refused
+  ---
+  duration_ms: 0.4657
+  type: 'test'
+  ...
+# Subtest: identity: backslash and UNC paths are refused
+ok 85 - identity: backslash and UNC paths are refused
+  ---
+  duration_ms: 0.2869
+  type: 'test'
+  ...
+# Subtest: release: a normal directory verifies
+ok 86 - release: a normal directory verifies
+  ---
+  duration_ms: 1116.5534
+  type: 'test'
+  ...
+# Subtest: release: a file link to an outside file fails and is not read
+ok 87 - release: a file link to an outside file fails and is not read
+  ---
+  duration_ms: 816.3532
+  type: 'test'
+  ...
+# Subtest: release: a directory junction to an outside tree fails, contents excluded
+ok 88 - release: a directory junction to an outside tree fails, contents excluded
+  ---
+  duration_ms: 718.6997
+  type: 'test'
+  ...
+# Subtest: release: verify reports an explicit reason, never throws
+ok 89 - release: verify reports an explicit reason, never throws
+  ---
+  duration_ms: 0.6629
+  type: 'test'
+  ...
+# fdReadSafety: {"platform":"win32","oNoFollow":false,"identityCompare":"dev+ino+size+mtime","degraded":true,"note":"Windows: open() follows junctions/symlinks; identity is compared after open, not before."}
+# Subtest: ancestor: a plain parent chain restores and verifies
+ok 90 - ancestor: a plain parent chain restores and verifies
+  ---
+  duration_ms: 44.7913
+  type: 'test'
+  ...
+# Subtest: ancestor: the walk starts at the drive root and sees real directories
+ok 91 - ancestor: the walk starts at the drive root and sees real directories
+  ---
+  duration_ms: 1.1083
+  type: 'test'
+  ...
+# Subtest: ancestor: the target root itself being a junction is still refused
+ok 92 - ancestor: the target root itself being a junction is still refused
+  ---
+  duration_ms: 248.0019
+  type: 'test'
+  ...
+# Subtest: ancestor: a junction in the parent path is refused
+ok 93 - ancestor: a junction in the parent path is refused
+  ---
+  duration_ms: 342.792
+  type: 'test'
+  ...
+# Subtest: ancestor: a junction higher up the chain is refused before mkdir
+ok 94 - ancestor: a junction higher up the chain is refused before mkdir
+  ---
+  duration_ms: 237.1632
+  type: 'test'
+  ...
+# Subtest: ancestor: rejection leaves an outside sentinel untouched
+ok 95 - ancestor: rejection leaves an outside sentinel untouched
+  ---
+  duration_ms: 108.6301
+  type: 'test'
+  ...
+# Subtest: fd: a handle read of a replaced file reports FILE_REPLACED
+ok 96 - fd: a handle read of a replaced file reports FILE_REPLACED
+  ---
+  duration_ms: 2.1427
+  type: 'test'
+  ...
+# Subtest: fd: a backup file replaced by a junction is refused and not read
+ok 97 - fd: a backup file replaced by a junction is refused and not read
+  ---
+  duration_ms: 53.6351
+  type: 'test'
+  ...
+# Subtest: fd: fdReadSafety reports the platform semantics honestly
+ok 98 - fd: fdReadSafety reports the platform semantics honestly
+  ---
+  duration_ms: 0.3104
+  type: 'test'
+  ...
+# Subtest: release: a junction as the release root is refused
+ok 99 - release: a junction as the release root is refused
+  ---
+  duration_ms: 88.202
+  type: 'test'
+  ...
+# Subtest: release: a missing root reports RELEASE_ROOT_MISSING
+ok 100 - release: a missing root reports RELEASE_ROOT_MISSING
+  ---
+  duration_ms: 0.7644
+  type: 'test'
+  ...
+# Subtest: release: a manifest replaced by a link is refused
+ok 101 - release: a manifest replaced by a link is refused
+  ---
+  duration_ms: 957.0298
+  type: 'test'
+  ...
+# Subtest: release: a normal build from HEAD verifies through handle reads
+ok 102 - release: a normal build from HEAD verifies through handle reads
+  ---
+  duration_ms: 788.5127
+  type: 'test'
+  ...
+# Subtest: release: a handle read with a stale stat reports FILE_REPLACED
+ok 103 - release: a handle read with a stale stat reports FILE_REPLACED
+  ---
+  duration_ms: 1.1255
+  type: 'test'
+  ...
+# Subtest: release: a build into a junction directory is refused
+ok 104 - release: a build into a junction directory is refused
+  ---
+  duration_ms: 130.4161
+  type: 'test'
+  ...
+# Subtest: queue: second submit while first is claimed -> BUSY, no concurrency
+ok 105 - queue: second submit while first is claimed -> BUSY, no concurrency
+  ---
+  duration_ms: 2.3872
+  type: 'test'
+  ...
+# Subtest: queue: claim twice -> second claim is refused
+ok 106 - queue: claim twice -> second claim is refused
+  ---
+  duration_ms: 1.7954
+  type: 'test'
+  ...
+# Subtest: queue: late report after completed is ignored
+ok 107 - queue: late report after completed is ignored
+  ---
+  duration_ms: 1.8961
+  type: 'test'
+  ...
+# Subtest: queue: unknown command id report is rejected, never creates state
+ok 108 - queue: unknown command id report is rejected, never creates state
+  ---
+  duration_ms: 0.3898
+  type: 'test'
+  ...
+# Subtest: queue: expired claim becomes outcome_unknown and is terminal
+ok 109 - queue: expired claim becomes outcome_unknown and is terminal
+  ---
+  duration_ms: 0.8599
+  type: 'test'
+  ...
+# Subtest: queue: send timeout marks SEND_OUTCOME_UNKNOWN and never retries
+ok 110 - queue: send timeout marks SEND_OUTCOME_UNKNOWN and never retries
+  ---
+  duration_ms: 0.5246
+  type: 'test'
+  ...
+# Subtest: queue: claim records client id and epoch for the next reaper
+ok 111 - queue: claim records client id and epoch for the next reaper
+  ---
+  duration_ms: 1.7187
+  type: 'test'
+  ...
+# Subtest: fault: submit timeout -> outcome_unknown, late success is discarded
+ok 112 - fault: submit timeout -> outcome_unknown, late success is discarded
+  ---
+  duration_ms: 5.2304
+  type: 'test'
+  ...
+# Subtest: fault: late failure after timeout cannot downgrade to failed
+ok 113 - fault: late failure after timeout cannot downgrade to failed
+  ---
+  duration_ms: 1.4097
+  type: 'test'
+  ...
+# Subtest: fault: instance switch while a command is claimed -> new client gets BUSY
+ok 114 - fault: instance switch while a command is claimed -> new client gets BUSY
+  ---
+  duration_ms: 0.2677
+  type: 'test'
+  ...
+# Subtest: fault: two pollers cannot both receive the same command
+ok 115 - fault: two pollers cannot both receive the same command
+  ---
+  duration_ms: 0.1894
+  type: 'test'
+  ...
+# Subtest: fault: lease expiry converges to outcome_unknown, never back to pending
+ok 116 - fault: lease expiry converges to outcome_unknown, never back to pending
+  ---
+  duration_ms: 0.4396
+  type: 'test'
+  ...
+# Subtest: fault: identity change between baseline and insert blocks the send
+ok 117 - fault: identity change between baseline and insert blocks the send
+  ---
+  duration_ms: 0.2935
+  type: 'test'
+  ...
+# Subtest: fault: user message with no same-turn reply never becomes completed
+ok 118 - fault: user message with no same-turn reply never becomes completed
+  ---
+  duration_ms: 0.1818
+  type: 'test'
+  ...
+# Subtest: fault: client source contains no automatic resend path
+ok 119 - fault: client source contains no automatic resend path
+  ---
+  duration_ms: 0.2954
+  type: 'test'
+  ...
+# Subtest: identity: null DOM conversation id blocks the send
+ok 120 - identity: null DOM conversation id blocks the send
+  ---
+  duration_ms: 1.5481
+  type: 'test'
+  ...
+# Subtest: identity: matching DOM id passes when both URLs agree
+ok 121 - identity: matching DOM id passes when both URLs agree
+  ---
+  duration_ms: 0.238
+  type: 'test'
+  ...
+# Subtest: identity: DOM id different from target blocks
+ok 122 - identity: DOM id different from target blocks
+  ---
+  duration_ms: 0.1455
+  type: 'test'
+  ...
+# Subtest: identity: page URL different from webview URL blocks
+ok 123 - identity: page URL different from webview URL blocks
+  ---
+  duration_ms: 0.1185
+  type: 'test'
+  ...
+# Subtest: identity: webview URL not pointing at the target blocks
+ok 124 - identity: webview URL not pointing at the target blocks
+  ---
+  duration_ms: 0.117
+  type: 'test'
+  ...
+# Subtest: preInsertGate: baseline ok but page navigated away -> blocked
+ok 125 - preInsertGate: baseline ok but page navigated away -> blocked
+  ---
+  duration_ms: 0.1804
+  type: 'test'
+  ...
+# Subtest: preInsertGate: unchanged identity -> ok
+ok 126 - preInsertGate: unchanged identity -> ok
+  ---
+  duration_ms: 0.1769
+  type: 'test'
+  ...
+# Subtest: draftGuard: non-empty composer -> COMPOSER_NOT_EMPTY
+ok 127 - draftGuard: non-empty composer -> COMPOSER_NOT_EMPTY
+  ---
+  duration_ms: 0.6301
+  type: 'test'
+  ...
+# Subtest: draftGuard: empty composer -> ok
+ok 128 - draftGuard: empty composer -> ok
+  ---
+  duration_ms: 0.1526
+  type: 'test'
+  ...
+# Subtest: matchUserMessage: two messages sharing a prefix -> none, never fuzzy match
+ok 129 - matchUserMessage: two messages sharing a prefix -> none, never fuzzy match
+  ---
+  duration_ms: 0.5405
+  type: 'test'
+  ...
+# Subtest: matchUserMessage: one exact plus one prefix-relative -> exact wins
+ok 130 - matchUserMessage: one exact plus one prefix-relative -> exact wins
+  ---
+  duration_ms: 0.7081
+  type: 'test'
+  ...
+# Subtest: matchUserMessage: two identical messages -> ambiguous, never first-wins
+ok 131 - matchUserMessage: two identical messages -> ambiguous, never first-wins
+  ---
+  duration_ms: 0.2376
+  type: 'test'
+  ...
+# Subtest: matchUserMessage: single exact match -> ok
+ok 132 - matchUserMessage: single exact match -> ok
+  ---
+  duration_ms: 0.132
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: turn key present but no same-turn reply -> none
+ok 133 - pickReplyForRequest: turn key present but no same-turn reply -> none
+  ---
+  duration_ms: 0.1743
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: missing turn key -> no-turn-key, never document order
+ok 134 - pickReplyForRequest: missing turn key -> no-turn-key, never document order
+  ---
+  duration_ms: 0.1052
+  type: 'test'
+  ...
+# Subtest: pickReplyForRequest: exactly one same-turn reply -> ok
+ok 135 - pickReplyForRequest: exactly one same-turn reply -> ok
+  ---
+  duration_ms: 0.1029
+  type: 'test'
+  ...
+# Subtest: epochAllows: old epoch after reload does not match
+ok 136 - epochAllows: old epoch after reload does not match
+  ---
+  duration_ms: 2.8969
+  type: 'test'
+  ...
+# Subtest: sendTimeoutOutcome: send-timeout is SEND_OUTCOME_UNKNOWN and not resent
+ok 137 - sendTimeoutOutcome: send-timeout is SEND_OUTCOME_UNKNOWN and not resent
+  ---
+  duration_ms: 0.1548
+  type: 'test'
+  ...
+# Subtest: finish: wrong clientId -> STALE_EXECUTOR
+ok 138 - finish: wrong clientId -> STALE_EXECUTOR
+  ---
+  duration_ms: 5.2052
+  type: 'test'
+  ...
+# Subtest: finish: same clientId but wrong epoch -> EPOCH_MISMATCH
+ok 139 - finish: same clientId but wrong epoch -> EPOCH_MISMATCH
+  ---
+  duration_ms: 1.1507
+  type: 'test'
+  ...
+# Subtest: finish: never-claimed command -> NOT_CLAIMED
+ok 140 - finish: never-claimed command -> NOT_CLAIMED
+  ---
+  duration_ms: 0.6204
+  type: 'test'
+  ...
+# Subtest: finish: identical terminal replay is idempotent
+ok 141 - finish: identical terminal replay is idempotent
+  ---
+  duration_ms: 0.6894
+  type: 'test'
+  ...
+# Subtest: finish: conflicting late result cannot replace a terminal state
+ok 142 - finish: conflicting late result cannot replace a terminal state
+  ---
+  duration_ms: 3.4992
+  type: 'test'
+  ...
+# Subtest: lease: expired sending lease -> outcome_unknown and channel locked
+ok 143 - lease: expired sending lease -> outcome_unknown and channel locked
+  ---
+  duration_ms: 0.6164
+  type: 'test'
+  ...
+# Subtest: lease: new client cannot send while the channel is locked
+ok 144 - lease: new client cannot send while the channel is locked
+  ---
+  duration_ms: 0.2823
+  type: 'test'
+  ...
+# Subtest: lease: old executor late finish cannot unlock or change state
+ok 145 - lease: old executor late finish cannot unlock or change state
+  ---
+  duration_ms: 0.3033
+  type: 'test'
+  ...
+# Subtest: lease: release requires an audit reason and unlocks exactly once
+ok 146 - lease: release requires an audit reason and unlocks exactly once
+  ---
+  duration_ms: 0.7021
+  type: 'test'
+  ...
+# Subtest: lease: renew by the valid executor extends the lease
+ok 147 - lease: renew by the valid executor extends the lease
+  ---
+  duration_ms: 0.5466
+  type: 'test'
+  ...
+# Subtest: lease: renew with wrong identity or after expiry is rejected
+ok 148 - lease: renew with wrong identity or after expiry is rejected
+  ---
+  duration_ms: 0.4046
+  type: 'test'
+  ...
+# Subtest: lease: destroyed webview reported as unknown locks the channel
+ok 149 - lease: destroyed webview reported as unknown locks the channel
+  ---
+  duration_ms: 0.3665
+  type: 'test'
+  ...
+# Subtest: finish: definite send failure is failed without locking
+ok 150 - finish: definite send failure is failed without locking
+  ---
+  duration_ms: 0.2608
+  type: 'test'
+  ...
+# Subtest: finish: unproven send failure becomes outcome_unknown and locks
+ok 151 - finish: unproven send failure becomes outcome_unknown and locks
+  ---
+  duration_ms: 0.212
+  type: 'test'
+  ...
+# Subtest: restart: a command claimed before restart recovers to outcome_unknown
+ok 152 - restart: a command claimed before restart recovers to outcome_unknown
+  ---
+  duration_ms: 28.6357
+  type: 'test'
+  ...
+# Subtest: restart: a pending command is not silently revived as pending
+ok 153 - restart: a pending command is not silently revived as pending
+  ---
+  duration_ms: 15.7402
+  type: 'test'
+  ...
+# Subtest: restart: store file is plain JSON with the evidence kept
+ok 154 - restart: store file is plain JSON with the evidence kept
+  ---
+  duration_ms: 12.8511
+  type: 'test'
+  ...
+# Subtest: restart: a completed command stays completed and does not lock the channel
+ok 155 - restart: a completed command stays completed and does not lock the channel
+  ---
+  duration_ms: 15.9919
+  type: 'test'
+  ...
+# Subtest: B1 integration: real client claims, starts, renews and completes
+ok 156 - B1 integration: real client claims, starts, renews and completes
+  ---
+  duration_ms: 116.098
+  type: 'test'
+  ...
+# Subtest: B2 integration: missing client identity is refused by the Host
+ok 157 - B2 integration: missing client identity is refused by the Host
+  ---
+  duration_ms: 0.4212
+  type: 'test'
+  ...
+# Subtest: B3 integration: malformed client identity is refused
+ok 158 - B3 integration: malformed client identity is refused
+  ---
+  duration_ms: 0.2
+  type: 'test'
+  ...
+# Subtest: B4 integration: another clientId cannot start the claimed command
+ok 159 - B4 integration: another clientId cannot start the claimed command
+  ---
+  duration_ms: 0.2447
+  type: 'test'
+  ...
+# Subtest: B5 integration: another epoch cannot start the claimed command
+ok 160 - B5 integration: another epoch cannot start the claimed command
+  ---
+  duration_ms: 0.2533
+  type: 'test'
+  ...
+# Subtest: B6 integration: old-epoch late result is rejected after completion
+ok 161 - B6 integration: old-epoch late result is rejected after completion
+  ---
+  duration_ms: 0.4035
+  type: 'test'
+  ...
+# Subtest: B7 integration: a restarted client cannot continue the old claim
+ok 162 - B7 integration: a restarted client cannot continue the old claim
+  ---
+  duration_ms: 46.8829
+  type: 'test'
+  ...
+# Subtest: B8 integration: duplicate claim of one command is refused (BUSY)
+ok 163 - B8 integration: duplicate claim of one command is refused (BUSY)
+  ---
+  duration_ms: 1.6137
+  type: 'test'
+  ...
+# Subtest: B9 integration: start before claim is refused
+ok 164 - B9 integration: start before claim is refused
+  ---
+  duration_ms: 0.7871
+  type: 'test'
+  ...
+# Subtest: B10 integration: finish before claim is refused
+ok 165 - B10 integration: finish before claim is refused
+  ---
+  duration_ms: 0.4667
+  type: 'test'
+  ...
+# Subtest: B11 integration: a claim that never sends can still converge to a terminal state
+ok 166 - B11 integration: a claim that never sends can still converge to a terminal state
+  ---
+  duration_ms: 14.8198
+  type: 'test'
+  ...
+# Subtest: C1 finish: same identity + same terminal payload is idempotent
+ok 167 - C1 finish: same identity + same terminal payload is idempotent
+  ---
+  duration_ms: 0.4506
+  type: 'test'
+  ...
+# Subtest: C2 finish: wrong clientId replaying the same terminal payload is refused
+ok 168 - C2 finish: wrong clientId replaying the same terminal payload is refused
+  ---
+  duration_ms: 0.2438
+  type: 'test'
+  ...
+# Subtest: C3 finish: wrong epoch replaying the same terminal payload is refused
+ok 169 - C3 finish: wrong epoch replaying the same terminal payload is refused
+  ---
+  duration_ms: 0.2191
+  type: 'test'
+  ...
+# Subtest: C4 finish: same identity + different payload is refused
+ok 170 - C4 finish: same identity + different payload is refused
+  ---
+  duration_ms: 0.214
+  type: 'test'
+  ...
+# Subtest: C5 finish: same identity + different terminal status is refused
+ok 171 - C5 finish: same identity + different terminal status is refused
+  ---
+  duration_ms: 0.1327
+  type: 'test'
+  ...
+# Subtest: C6 finish: unclaimed command reports NOT_CLAIMED even for a terminal-looking payload
+ok 172 - C6 finish: unclaimed command reports NOT_CLAIMED even for a terminal-looking payload
+  ---
+  duration_ms: 0.0982
+  type: 'test'
+  ...
+# Subtest: D1 release: not configured -> disabled, channel stays locked
+ok 173 - D1 release: not configured -> disabled, channel stays locked
+  ---
+  duration_ms: 0.3856
+  type: 'test'
+  ...
+# Subtest: D2 release: configured but no Authorization header -> 401
+ok 174 - D2 release: configured but no Authorization header -> 401
+  ---
+  duration_ms: 0.1859
+  type: 'test'
+  ...
+# Subtest: D3 release: wrong token -> 401 and no state change
+ok 175 - D3 release: wrong token -> 401 and no state change
+  ---
+  duration_ms: 0.5585
+  type: 'test'
+  ...
+# Subtest: D4 release: right token but empty reason -> 409
+ok 176 - D4 release: right token but empty reason -> 409
+  ---
+  duration_ms: 0.4185
+  type: 'test'
+  ...
+# Subtest: D5 release: right token + reason -> unlocked with audit, no secret
+ok 177 - D5 release: right token + reason -> unlocked with audit, no secret
+  ---
+  duration_ms: 0.6293
+  type: 'test'
+  ...
+# Subtest: D6 release: unauthorised request never changes the channel
+ok 178 - D6 release: unauthorised request never changes the channel
+  ---
+  duration_ms: 0.3202
+  type: 'test'
+  ...
+# Subtest: D7 release: state view exposes only whether the token is configured
+ok 179 - D7 release: state view exposes only whether the token is configured
+  ---
+  duration_ms: 0.2346
+  type: 'test'
+  ...
+# Subtest: A1 route: accepted completed is 200 + accepted + queue.ok
+ok 180 - A1 route: accepted completed is 200 + accepted + queue.ok
+  ---
+  duration_ms: 84.3687
+  type: 'test'
+  ...
+# Subtest: A2 route: accepted failed keeps the specific terminal status
+ok 181 - A2 route: accepted failed keeps the specific terminal status
+  ---
+  duration_ms: 17.5919
+  type: 'test'
+  ...
+# Subtest: A3 route: wrong clientId is a refusal, not a 200
+ok 182 - A3 route: wrong clientId is a refusal, not a 200
+  ---
+  duration_ms: 10.0704
+  type: 'test'
+  ...
+# Subtest: A4 route: wrong epoch is a refusal
+ok 183 - A4 route: wrong epoch is a refusal
+  ---
+  duration_ms: 7.7383
+  type: 'test'
+  ...
+# Subtest: A5 route: expired lease is refused with LEASE_EXPIRED
+ok 184 - A5 route: expired lease is refused with LEASE_EXPIRED
+  ---
+  duration_ms: 110.0024
+  type: 'test'
+  ...
+# Subtest: A6 route: invalid status is refused
+ok 185 - A6 route: invalid status is refused
+  ---
+  duration_ms: 10.107
+  type: 'test'
+  ...
+# Subtest: A7 route: identical terminal replay is an idempotent acceptance
+ok 186 - A7 route: identical terminal replay is an idempotent acceptance
+  ---
+  duration_ms: 12.7873
+  type: 'test'
+  ...
+# Subtest: A8 route: different payload for a terminal command is refused
+ok 187 - A8 route: different payload for a terminal command is refused
+  ---
+  duration_ms: 33.0763
+  type: 'test'
+  ...
+# Subtest: A9 route: response structure is stable across accept and refuse
+ok 188 - A9 route: response structure is stable across accept and refuse
+  ---
+  duration_ms: 40.7672
+  type: 'test'
+  ...
+# Subtest: A10 route: an authorized non-terminal report is recorded but not accepted
+ok 189 - A10 route: an authorized non-terminal report is recorded but not accepted
+  ---
+  duration_ms: 7.2139
+  type: 'test'
+  ...
+# Subtest: B1 client: accepted terminal clears the identity
+ok 190 - B1 client: accepted terminal clears the identity
+  ---
+  duration_ms: 24.7881
+  type: 'test'
+  ...
+# Subtest: B2 client: HTTP 200 with queue.ok=false does not clear
+ok 191 - B2 client: HTTP 200 with queue.ok=false does not clear
+  ---
+  duration_ms: 22.8556
+  type: 'test'
+  ...
+# Subtest: B3 client: outer ok:true without accepted does not clear
+ok 192 - B3 client: outer ok:true without accepted does not clear
+  ---
+  duration_ms: 8.0808
+  type: 'test'
+  ...
+# Subtest: B4 client: 409 refusal keeps the identity
+ok 193 - B4 client: 409 refusal keeps the identity
+  ---
+  duration_ms: 8.5687
+  type: 'test'
+  ...
+# Subtest: B5 client: network error keeps the identity
+ok 194 - B5 client: network error keeps the identity
+  ---
+  duration_ms: 13.855
+  type: 'test'
+  ...
+# Subtest: B6 client: timeout keeps the identity
+ok 195 - B6 client: timeout keeps the identity
+  ---
+  duration_ms: 54.9115
+  type: 'test'
+  ...
+# Subtest: B7 client: malformed response keeps the identity
+ok 196 - B7 client: malformed response keeps the identity
+  ---
+  duration_ms: 16.1164
+  type: 'test'
+  ...
+# Subtest: B9 client: idempotent acceptance clears the retired command only
+ok 197 - B9 client: idempotent acceptance clears the retired command only
+  ---
+  duration_ms: 16.5503
+  type: 'test'
+  ...
+# Subtest: B8 client: identity scoping only clears the retired command
+ok 198 - B8 client: identity scoping only clears the retired command
+  ---
+  duration_ms: 1.132
+  type: 'test'
+  ...
+# Subtest: C1 regression: refused finish over real HTTP keeps the client identity
+ok 199 - C1 regression: refused finish over real HTTP keeps the client identity
+  ---
+  duration_ms: 100.0754
+  type: 'test'
+  ...
+# Subtest: C2 full protocol: claim -> start -> renew -> finish(accepted) -> identity retired
+ok 200 - C2 full protocol: claim -> start -> renew -> finish(accepted) -> identity retired
+  ---
+  duration_ms: 59.0958
+  type: 'test'
+  ...
+# Subtest: C3 full protocol: second request completes independently
+ok 201 - C3 full protocol: second request completes independently
+  ---
+  duration_ms: 16.0931
+  type: 'test'
+  ...
+# Subtest: H1 host webserver: terminal result is 200 with accepted:true
+ok 202 - H1 host webserver: terminal result is 200 with accepted:true
+  ---
+  duration_ms: 153.3638
+  type: 'test'
+  ...
+# Subtest: H2 host webserver: identical replay stays 200 + accepted:true (idempotent)
+ok 203 - H2 host webserver: identical replay stays 200 + accepted:true (idempotent)
+  ---
+  duration_ms: 35.5004
+  type: 'test'
+  ...
+# Subtest: H3 host webserver: conflicting payload after terminal is 409 + accepted:false
+ok 204 - H3 host webserver: conflicting payload after terminal is 409 + accepted:false
+  ---
+  duration_ms: 24.768
+  type: 'test'
+  ...
+# Subtest: H4 host webserver: wrong executor identity is 409, no state change
+ok 205 - H4 host webserver: wrong executor identity is 409, no state change
+  ---
+  duration_ms: 14.965
+  type: 'test'
+  ...
+# Subtest: H5 host webserver: non-terminal report is 200 + accepted:false (recorded)
+ok 206 - H5 host webserver: non-terminal report is 200 + accepted:false (recorded)
+  ---
+  duration_ms: 9.9678
+  type: 'test'
+  ...
+# Subtest: H6 host webserver: malformed JSON is 400 BAD_JSON
+ok 207 - H6 host webserver: malformed JSON is 400 BAD_JSON
+  ---
+  duration_ms: 16.0721
+  type: 'test'
+  ...
+# Subtest: H7 host webserver: unregistered path is 404 (no catch-all rewrite)
+ok 208 - H7 host webserver: unregistered path is 404 (no catch-all rewrite)
+  ---
+  duration_ms: 12.471
+  type: 'test'
+  ...
+# Subtest: A1 client: payload cannot overwrite commandId/clientId/epoch in postFinish
+ok 209 - A1 client: payload cannot overwrite commandId/clientId/epoch in postFinish
+  ---
+  duration_ms: 24.0786
+  type: 'test'
+  ...
+# Subtest: A2 client: payload cannot smuggle a different requestId
+ok 210 - A2 client: payload cannot smuggle a different requestId
+  ---
+  duration_ms: 12.7981
+  type: 'test'
+  ...
+# Subtest: U1 unauthorized terminal: refusal leaves results, dedupe and log untouched
+ok 211 - U1 unauthorized terminal: refusal leaves results, dedupe and log untouched
+  ---
+  duration_ms: 63.0929
+  type: 'test'
+  ...
+# Subtest: U2 wrong epoch: no state pollution
+ok 212 - U2 wrong epoch: no state pollution
+  ---
+  duration_ms: 25.909
+  type: 'test'
+  ...
+# Subtest: U3 unknown command: no state pollution
+ok 213 - U3 unknown command: no state pollution
+  ---
+  duration_ms: 23.0267
+  type: 'test'
+  ...
+# Subtest: U4 unauthorized non-terminal report cannot bypass the gate
+ok 214 - U4 unauthorized non-terminal report cannot bypass the gate
+  ---
+  duration_ms: 6.7636
+  type: 'test'
+  ...
+# Subtest: U5 forged assistantMessageId cannot poison the dedupe map
+ok 215 - U5 forged assistantMessageId cannot poison the dedupe map
+  ---
+  duration_ms: 20.0399
+  type: 'test'
+  ...
+# Subtest: U6 authorized non-terminal report is recorded
+ok 216 - U6 authorized non-terminal report is recorded
+  ---
+  duration_ms: 10.0034
+  type: 'test'
+  ...
+# Subtest: U7 authorized completed finishes and records
+ok 217 - U7 authorized completed finishes and records
+  ---
+  duration_ms: 5.8045
+  type: 'test'
+  ...
+# Subtest: U8 authorized duplicate completed keeps idempotency and records
+ok 218 - U8 authorized duplicate completed keeps idempotency and records
+  ---
+  duration_ms: 19.3812
+  type: 'test'
+  ...
+# Subtest: U9 stale epoch late result cannot touch the current command
+ok 219 - U9 stale epoch late result cannot touch the current command
+  ---
+  duration_ms: 11.7842
+  type: 'test'
+  ...
+# Subtest: U10 unauthorized refusal metadata carries no payload or identity values
+ok 220 - U10 unauthorized refusal metadata carries no payload or identity values
+  ---
+  duration_ms: 6.2942
+  type: 'test'
+  ...
+# Subtest: U11 route and pure gate agree on the refusal code
+ok 221 - U11 route and pure gate agree on the refusal code
+  ---
+  duration_ms: 9.9842
+  type: 'test'
+  ...
+# Subtest: U12 a terminal command still accepts an identical replay after the gate
+ok 222 - U12 a terminal command still accepts an identical replay after the gate
+  ---
+  duration_ms: 14.8584
+  type: 'test'
+  ...
+# Subtest: C1 overlong commandId is never written to the audit file
+ok 223 - C1 overlong commandId is never written to the audit file
+  ---
+  duration_ms: 81.4615
+  type: 'test'
+  ...
+# Subtest: C2 non-string commandId is not coerced into the audit file
+ok 224 - C2 non-string commandId is not coerced into the audit file
+  ---
+  duration_ms: 41.8652
+  type: 'test'
+  ...
+# Subtest: C3 illegal characters in commandId are not written verbatim
+ok 225 - C3 illegal characters in commandId are not written verbatim
+  ---
+  duration_ms: 18.5037
+  type: 'test'
+  ...
+# Subtest: C4 a high-frequency refusal burst is globally rate-limited
+ok 226 - C4 a high-frequency refusal burst is globally rate-limited
+  ---
+  duration_ms: 557.9198
+  type: 'test'
+  ...
+# Subtest: C5 many distinct commandIds cannot bypass the limiter
+ok 227 - C5 many distinct commandIds cannot bypass the limiter
+  ---
+  duration_ms: 157.468
+  type: 'test'
+  ...
+# Subtest: C6 limiter memory stays bounded across many windows
+ok 228 - C6 limiter memory stays bounded across many windows
+  ---
+  duration_ms: 872.3809
+  type: 'test'
+  ...
+# Subtest: C7 the window resets and the limiter reopens
+ok 229 - C7 the window resets and the limiter reopens
+  ---
+  duration_ms: 34.3198
+  type: 'test'
+  ...
+# Subtest: C8 suppressed refusals are counted, not silently lost
+ok 230 - C8 suppressed refusals are counted, not silently lost
+  ---
+  duration_ms: 27.6485
+  type: 'test'
+  ...
+# Subtest: C9 legitimate results are not affected by an exhausted limiter
+ok 231 - C9 legitimate results are not affected by an exhausted limiter
+  ---
+  duration_ms: 66.028
+  type: 'test'
+  ...
+# Subtest: C10 unauthorized requests still cannot pollute results or the dedupe map
+ok 232 - C10 unauthorized requests still cannot pollute results or the dedupe map
+  ---
+  duration_ms: 4.0323
+  type: 'test'
+  ...
+# Subtest: C11 legal completed and duplicate completed keep their semantics
+ok 233 - C11 legal completed and duplicate completed keep their semantics
+  ---
+  duration_ms: 4.8549
+  type: 'test'
+  ...
+# Subtest: C12 a fresh audit instance after restart stays bounded (no unlimited recovery)
+ok 234 - C12 a fresh audit instance after restart stays bounded (no unlimited recovery)
+  ---
+  duration_ms: 49.7683
+  type: 'test'
+  ...
+# Subtest: C13 safeCommandId is the single shape gate
+ok 235 - C13 safeCommandId is the single shape gate
+  ---
+  duration_ms: 0.5873
+  type: 'test'
+  ...
+# Subtest: R1 two hundred unauthenticated releases in one window write at most thirty audit rows
+ok 236 - R1 two hundred unauthenticated releases in one window write at most thirty audit rows
+  ---
+  duration_ms: 597.0859
+  type: 'test'
+  ...
+# Subtest: R2 changing the reason does not bypass the global limiter
+ok 237 - R2 changing the reason does not bypass the global limiter
+  ---
+  duration_ms: 127.1789
+  type: 'test'
+  ...
+# Subtest: R3 an overlong reason never reaches the audit file
+ok 238 - R3 an overlong reason never reaches the audit file
+  ---
+  duration_ms: 7.1113
+  type: 'test'
+  ...
+# Subtest: R4 a malicious reason cannot forge or overwrite audit fields
+ok 239 - R4 a malicious reason cannot forge or overwrite audit fields
+  ---
+  duration_ms: 12.8707
+  type: 'test'
+  ...
+# Subtest: R5 an unauthenticated release never changes the channel lock
+ok 240 - R5 an unauthenticated release never changes the channel lock
+  ---
+  duration_ms: 9.3309
+  type: 'test'
+  ...
+# Subtest: R6 a valid token still releases the channel and keeps the success audit
+ok 241 - R6 a valid token still releases the channel and keeps the success audit
+  ---
+  duration_ms: 9.2098
+  type: 'test'
+  ...
+# Subtest: R7 an authorised release that the queue refuses keeps its conflict audit
+ok 242 - R7 an authorised release that the queue refuses keeps its conflict audit
+  ---
+  duration_ms: 4.9984
+  type: 'test'
+  ...
+# Subtest: R8 result and release refusals share one limiter
+ok 243 - R8 result and release refusals share one limiter
+  ---
+  duration_ms: 41.6313
+  type: 'test'
+  ...
+# Subtest: R9 the limiter never changes the authorization decision
+ok 244 - R9 the limiter never changes the authorization decision
+  ---
+  duration_ms: 62.0029
+  type: 'test'
+  ...
+# Subtest: R10 no audit row contains the token, the Authorization header or raw request fields
+ok 245 - R10 no audit row contains the token, the Authorization header or raw request fields
+  ---
+  duration_ms: 59.4358
+  type: 'test'
+  ...
+# Subtest: R11 safeReason bounds, strips and never splits surrogate pairs
+ok 246 - R11 safeReason bounds, strips and never splits surrogate pairs
+  ---
+  duration_ms: 0.6482
+  type: 'test'
+  ...
+# Subtest: F1 two hundred unauthenticated releases in one window persist at most thirty parseable NDJSON lines
+ok 247 - F1 two hundred unauthenticated releases in one window persist at most thirty parseable NDJSON lines
+  ---
+  duration_ms: 625.7143
+  type: 'test'
+  ...
+# Subtest: F2 the file never receives the raw reason, the Authorization header or the token
+ok 248 - F2 the file never receives the raw reason, the Authorization header or the token
+  ---
+  duration_ms: 29.2896
+  type: 'test'
+  ...
+# Subtest: F3 a failed file write does not change the refusal status or crash the handler
+ok 249 - F3 a failed file write does not change the refusal status or crash the handler
+  ---
+  duration_ms: 17.0862
+  type: 'test'
+  ...
+# Subtest: F4 an authorised over-long reason is bounded in the file and in the queue state
+ok 250 - F4 an authorised over-long reason is bounded in the file and in the queue state
+  ---
+  duration_ms: 28.7639
+  type: 'test'
+  ...
+# Subtest: F5 an empty reason keeps the channel locked and writes no release row
+ok 251 - F5 an empty reason keeps the channel locked and writes no release row
+  ---
+  duration_ms: 13.1864
+  type: 'test'
+  ...
+# Subtest: F6 a normal authorised release lands as one parseable row with its reason
+ok 252 - F6 a normal authorised release lands as one parseable row with its reason
+  ---
+  duration_ms: 17.5563
+  type: 'test'
+  ...
+# Subtest: F7 malformed JSON is refused with 400 and writes nothing
+ok 253 - F7 malformed JSON is refused with 400 and writes nothing
+  ---
+  duration_ms: 6.9335
+  type: 'test'
+  ...
+# Subtest: preconditions all pass -> single POST, PASS
+ok 254 - preconditions all pass -> single POST, PASS
+  ---
+  duration_ms: 149.6291
+  type: 'test'
+  ...
+# state dir: C:\\Users\\123\\AppData\\Local\\Temp\\v52g1-308JwT (explicit)
+# Subtest: PID mismatch -> BLOCKED, zero POST
+ok 255 - PID mismatch -> BLOCKED, zero POST
+  ---
+  duration_ms: 48.0218
+  type: 'test'
+  ...
+# postAttempted=false verdict=BLOCKED outDir=C:\\Users\\123\\AppData\\Local\\Temp\\v52g1-out-ukTH5v
+# Subtest: version mismatch -> BLOCKED, zero POST
+ok 256 - version mismatch -> BLOCKED, zero POST
+  ---
+  duration_ms: 51.658
+  type: 'test'
+  ...
+# Subtest: audit already non-zero -> BLOCKED, zero POST
+ok 257 - audit already non-zero -> BLOCKED, zero POST
+  ---
+  duration_ms: 23.0105
+  type: 'test'
+  ...
+# Subtest: queue SHA mismatch -> BLOCKED, zero POST
+ok 258 - queue SHA mismatch -> BLOCKED, zero POST
+  ---
+  duration_ms: 44.42
+  type: 'test'
+  ...
+# Subtest: channel lock changed -> BLOCKED, zero POST
+ok 259 - channel lock changed -> BLOCKED, zero POST
+  ---
+  duration_ms: 27.909
+  type: 'test'
+  ...
+# state dir: C:\\Users\\123\\AppData\\Local\\Temp\\v52g1-Iz3pOH (default)
+# postAttempted=false verdict=BLOCKED outDir=C:\\Users\\123\\AppData\\Local\\Temp\\v52g1-out-aBSHrm
+# Subtest: pre-GET failure (status 500) -> BLOCKED, zero POST
+ok 260 - pre-GET failure (status 500) -> BLOCKED, zero POST
+  ---
+  duration_ms: 38.989
+  type: 'test'
+  ...
+# Subtest: --execute without explicit --state -> BLOCKED, zero POST
+ok 261 - --execute without explicit --state -> BLOCKED, zero POST
+  ---
+  duration_ms: 15.9249
+  type: 'test'
+  ...
+# Subtest: missing state files -> BLOCKED, zero POST
+ok 262 - missing state files -> BLOCKED, zero POST
+  ---
+  duration_ms: 10.9279
+  type: 'test'
+  ...
+# Subtest: first line valid, second has malicious reason -> every-line check fails
+ok 263 - first line valid, second has malicious reason -> every-line check fails
+  ---
+  duration_ms: 0.6644
+  type: 'test'
+  ...
+# Subtest: first line valid, second has extra authorization field
+ok 264 - first line valid, second has extra authorization field
+  ---
+  duration_ms: 0.2364
+  type: 'test'
+  ...
+# Subtest: first line valid, second authorized=true
+ok 265 - first line valid, second authorized=true
+  ---
+  duration_ms: 0.1569
+  type: 'test'
+  ...
+# Subtest: two valid lines -> count fails but both lines are validated
+ok 266 - two valid lines -> count fails but both lines are validated
+  ---
+  duration_ms: 0.2488
+  type: 'test'
+  ...
+# Subtest: unparseable NDJSON line is reported, other lines still parsed
+ok 267 - unparseable NDJSON line is reported, other lines still parsed
+  ---
+  duration_ms: 0.3034
+  type: 'test'
+  ...
+# Subtest: checkNewCommands rejects zero new lines
+ok 268 - checkNewCommands rejects zero new lines
+  ---
+  duration_ms: 0.0902
+  type: 'test'
+  ...
+# Subtest: code injected with arbitrary string -> FAIL
+ok 269 - code injected with arbitrary string -> FAIL
+  ---
+  duration_ms: 0.1215
+  type: 'test'
+  ...
+# Subtest: commandIdFormat not a production value -> FAIL
+ok 270 - commandIdFormat not a production value -> FAIL
+  ---
+  duration_ms: 0.1694
+  type: 'test'
+  ...
+# Subtest: commandIdPresent=true -> FAIL
+ok 271 - commandIdPresent=true -> FAIL
+  ---
+  duration_ms: 0.2119
+  type: 'test'
+  ...
+# Subtest: hasClientId=true -> FAIL
+ok 272 - hasClientId=true -> FAIL
+  ---
+  duration_ms: 0.1
+  type: 'test'
+  ...
+# Subtest: hasEpoch=true -> FAIL
+ok 273 - hasEpoch=true -> FAIL
+  ---
+  duration_ms: 0.1417
+  type: 'test'
+  ...
+# Subtest: any hash field present without identity -> FAIL
+ok 274 - any hash field present without identity -> FAIL
+  ---
+  duration_ms: 0.153
+  type: 'test'
+  ...
+# Subtest: malformed hash format -> FAIL
+ok 275 - malformed hash format -> FAIL
+  ---
+  duration_ms: 0.2249
+  type: 'test'
+  ...
+# Subtest: at is not a valid ISO timestamp -> FAIL
+ok 276 - at is not a valid ISO timestamp -> FAIL
+  ---
+  duration_ms: 0.2213
+  type: 'test'
+  ...
+# Subtest: first line valid, second has malicious value -> FAIL on that line
+ok 277 - first line valid, second has malicious value -> FAIL on that line
+  ---
+  duration_ms: 0.1846
+  type: 'test'
+  ...
+# Subtest: all field names legal but values illegal -> every-line FAIL
+ok 278 - all field names legal but values illegal -> every-line FAIL
+  ---
+  duration_ms: 0.1854
+  type: 'test'
+  ...
+# Subtest: post adds two command lines -> FAIL, still one POST
+ok 279 - post adds two command lines -> FAIL, still one POST
+  ---
+  duration_ms: 63.0777
+  type: 'test'
+  ...
+# Subtest: command entry polluted with reason/authorization -> FAIL
+ok 280 - command entry polluted with reason/authorization -> FAIL
+  ---
+  duration_ms: 47.0121
+  type: 'test'
+  ...
+# Subtest: post returns fine but later status GET times out -> INCOMPLETE, one POST
+ok 281 - post returns fine but later status GET times out -> INCOMPLETE, one POST
+  ---
+  duration_ms: 330.7003
+  type: 'test'
+  ...
+# Subtest: post returns fine but later state GET fails -> INCOMPLETE, one POST
+ok 282 - post returns fine but later state GET fails -> INCOMPLETE, one POST
+  ---
+  duration_ms: 26.9917
+  type: 'test'
+  ...
+# Subtest: commands file unreadable after post -> INCOMPLETE, one POST
+ok 283 - commands file unreadable after post -> INCOMPLETE, one POST
+  ---
+  duration_ms: 24.1975
+  type: 'test'
+  ...
+# Subtest: POST timeout -> no retry, post checks still run once
+ok 284 - POST timeout -> no retry, post checks still run once
+  ---
+  duration_ms: 934.0552
+  type: 'test'
+  ...
+# Subtest: output dir unwritable -> console still reports postAttempted and verdict
+ok 285 - output dir unwritable -> console still reports postAttempted and verdict
+  ---
+  duration_ms: 18.8599
+  type: 'test'
+  ...
+# Subtest: dry-run never posts and prints the state dir in use
+ok 286 - dry-run never posts and prints the state dir in use
+  ---
+  duration_ms: 13.827
+  type: 'test'
+  ...
+# Subtest: expectedRefusal maps disabled/enabled to 403/401
+ok 287 - expectedRefusal maps disabled/enabled to 403/401
+  ---
+  duration_ms: 1.0669
+  type: 'test'
+  ...
+# Subtest: shipped BASELINE matches V5.2-G preparation report
+ok 288 - shipped BASELINE matches V5.2-G preparation report
+  ---
+  duration_ms: 0.1692
+  type: 'test'
+  ...
+# Subtest: checkPreconditions reports every failing id
+ok 289 - checkPreconditions reports every failing id
+  ---
+  duration_ms: 0.2508
+  type: 'test'
+  ...
+# Subtest: 1st, 30th persist; 31st is suppressed
+ok 290 - 1st, 30th persist; 31st is suppressed
+  ---
+  duration_ms: 6.558
+  type: 'test'
+  ...
+# Subtest: window boundary: 59999 ms still counts, 60000 ms rotates
+ok 291 - window boundary: 59999 ms still counts, 60000 ms rotates
+  ---
+  duration_ms: 1.0769
+  type: 'test'
+  ...
+# Subtest: consecutive windows reset counters and keep one entry per rotation
+ok 292 - consecutive windows reset counters and keep one entry per rotation
+  ---
+  duration_ms: 0.6136
+  type: 'test'
+  ...
+# Subtest: history is capped at 20 windows; 21st rotation drops the oldest
+ok 293 - history is capped at 20 windows; 21st rotation drops the oldest
+  ---
+  duration_ms: 0.8614
+  type: 'test'
+  ...
+# Subtest: a burst of 100 in one window persists 30 and suppresses 70
+ok 294 - a burst of 100 in one window persists 30 and suppresses 70
+  ---
+  duration_ms: 0.9336
+  type: 'test'
+  ...
+# Subtest: refusal entries never carry reason, Authorization or raw identity
+ok 295 - refusal entries never carry reason, Authorization or raw identity
+  ---
+  duration_ms: 0.8194
+  type: 'test'
+  ...
+# Subtest: safeCommandId: absent, invalid and valid shapes
+ok 296 - safeCommandId: absent, invalid and valid shapes
+  ---
+  duration_ms: 0.4137
+  type: 'test'
+  ...
+# Subtest: both refusal events share one counter budget
+ok 297 - both refusal events share one counter budget
+  ---
+  duration_ms: 0.2329
+  type: 'test'
+  ...
+# Subtest: time going backwards does not rotate and elapsed stays >= 0
+ok 298 - time going backwards does not rotate and elapsed stays >= 0
+  ---
+  duration_ms: 0.4581
+  type: 'test'
+  ...
+# Subtest: invalid clock (NaN) fails closed instead of throwing (V5.2-G3.3 / D4)
+ok 299 - invalid clock (NaN) fails closed instead of throwing (V5.2-G3.3 / D4)
+  ---
+  duration_ms: 0.3661
+  type: 'test'
+  ...
+# Subtest: append failure is counted as failed and not thrown (V5.2-G3.1)
+ok 300 - append failure is counted as failed and not thrown (V5.2-G3.1)
+  ---
+  duration_ms: 0.776
+  type: 'test'
+  ...
+# Subtest: 1. append success: written +1, failed unchanged
+ok 301 - 1. append success: written +1, failed unchanged
+  ---
+  duration_ms: 2.2254
+  type: 'test'
+  ...
+# Subtest: 2. append throws: written unchanged, failed +1
+ok 302 - 2. append throws: written unchanged, failed +1
+  ---
+  duration_ms: 0.4837
+  type: 'test'
+  ...
+# Subtest: 3. repeated append failures do not throw (handler survives)
+ok 303 - 3. repeated append failures do not throw (handler survives)
+  ---
+  duration_ms: 5.6241
+  type: 'test'
+  ...
+# Subtest: 4. refusal with failing audit still answers 403 + RELEASE_DISABLED
+ok 304 - 4. refusal with failing audit still answers 403 + RELEASE_DISABLED
+  ---
+  duration_ms: 63.2628
+  type: 'test'
+  ...
+# Subtest: 5. audit failure never produces a channel-released record
+ok 305 - 5. audit failure never produces a channel-released record
+  ---
+  duration_ms: 18.0711
+  type: 'test'
+  ...
+# Subtest: 6. success after a failure restores counters
+ok 306 - 6. success after a failure restores counters
+  ---
+  duration_ms: 1.3851
+  type: 'test'
+  ...
+# Subtest: 7. failed is archived with the window on rotation
+ok 307 - 7. failed is archived with the window on rotation
+  ---
+  duration_ms: 2.5986
+  type: 'test'
+  ...
+# Subtest: 8. 30 successful writes, 31st suppressed
+ok 308 - 8. 30 successful writes, 31st suppressed
+  ---
+  duration_ms: 1.3171
+  type: 'test'
+  ...
+# Subtest: 9. failed writes do not consume the 30-slot budget
+ok 309 - 9. failed writes do not consume the 30-slot budget
+  ---
+  duration_ms: 2.3746
+  type: 'test'
+  ...
+# Subtest: 10. total = written + suppressed + failed in mixed windows
+ok 310 - 10. total = written + suppressed + failed in mixed windows
+  ---
+  duration_ms: 1.1879
+  type: 'test'
+  ...
+# Subtest: 1. append fails before writing anything: failed, rollback ok, written unchanged
+ok 311 - 1. append fails before writing anything: failed, rollback ok, written unchanged
+  ---
+  duration_ms: 3.0749
+  type: 'test'
+  ...
+# Subtest: 2. append writes a partial line then fails: rollback removes the residue
+ok 312 - 2. append writes a partial line then fails: rollback removes the residue
+  ---
+  duration_ms: 0.4812
+  type: 'test'
+  ...
+# Subtest: 3. rollback itself fails: failed, rollback failure reported, no throw
+ok 313 - 3. rollback itself fails: failed, rollback failure reported, no throw
+  ---
+  duration_ms: 0.2523
+  type: 'test'
+  ...
+# Subtest: 4. after a rolled-back partial write the next append succeeds and the file parses
+ok 314 - 4. after a rolled-back partial write the next append succeeds and the file parses
+  ---
+  duration_ms: 0.5483
+  type: 'test'
+  ...
+# Subtest: 5. an absent file is not created by a failed append
+ok 315 - 5. an absent file is not created by a failed append
+  ---
+  duration_ms: 0.248
+  type: 'test'
+  ...
+# Subtest: 6. stat failure aborts the write instead of appending blind (V5.2-G3.3.1)
+ok 316 - 6. stat failure aborts the write instead of appending blind (V5.2-G3.3.1)
+  ---
+  duration_ms: 0.4881
+  type: 'test'
+  ...
+# Subtest: 7. release handler stays 403 when append fails
+ok 317 - 7. release handler stays 403 when append fails
+  ---
+  duration_ms: 95.2389
+  type: 'test'
+  ...
+# Subtest: 8. constructor with an invalid clock leaves a usable, non-throwing audit
+ok 318 - 8. constructor with an invalid clock leaves a usable, non-throwing audit
+  ---
+  duration_ms: 0.9243
+  type: 'test'
+  ...
+# Subtest: 9. refuse with an invalid clock counts failed, not written/suppressed
+ok 319 - 9. refuse with an invalid clock counts failed, not written/suppressed
+  ---
+  duration_ms: 0.5448
+  type: 'test'
+  ...
+# Subtest: 10. stats stays usable when the clock breaks after a healthy start
+ok 320 - 10. stats stays usable when the clock breaks after a healthy start
+  ---
+  duration_ms: 3.1774
+  type: 'test'
+  ...
+# Subtest: 11. clock recovery re-establishes the window and keeps writing
+ok 321 - 11. clock recovery re-establishes the window and keeps writing
+  ---
+  duration_ms: 0.4116
+  type: 'test'
+  ...
+# Subtest: 12. a broken clock cannot bypass the 30-slot budget
+ok 322 - 12. a broken clock cannot bypass the 30-slot budget
+  ---
+  duration_ms: 1.3475
+  type: 'test'
+  ...
+# Subtest: 13. an extreme forward jump archives exactly one window
+ok 323 - 13. an extreme forward jump archives exactly one window
+  ---
+  duration_ms: 0.4081
+  type: 'test'
+  ...
+# Subtest: 14. helper guards
+ok 324 - 14. helper guards
+  ---
+  duration_ms: 0.1205
+  type: 'test'
+  ...
+# Subtest: 15. per-window relation and process-wide total
+ok 325 - 15. per-window relation and process-wide total
+  ---
+  duration_ms: 0.6722
+  type: 'test'
+  ...
+# Subtest: D3-a stat EBUSY aborts the refusal before append
+ok 326 - D3-a stat EBUSY aborts the refusal before append
+  ---
+  duration_ms: 3.284
+  type: 'test'
+  ...
+# Subtest: D3-b stat EACCES leaves the existing log intact
+ok 327 - D3-b stat EACCES leaves the existing log intact
+  ---
+  duration_ms: 0.5819
+  type: 'test'
+  ...
+# Subtest: D3-c an unknown size is never interpreted as 0
+ok 328 - D3-c an unknown size is never interpreted as 0
+  ---
+  duration_ms: 0.3015
+  type: 'test'
+  ...
+# Subtest: D3-d a non-finite stat result is treated as a stat failure
+ok 329 - D3-d a non-finite stat result is treated as a stat failure
+  ---
+  duration_ms: 0.2532
+  type: 'test'
+  ...
+# Subtest: D3-e ENOENT still allows a normal append
+ok 330 - D3-e ENOENT still allows a normal append
+  ---
+  duration_ms: 0.4511
+  type: 'test'
+  ...
+# Subtest: D3-f ENOENT + partial write rolls back to 0
+ok 331 - D3-f ENOENT + partial write rolls back to 0
+  ---
+  duration_ms: 0.4091
+  type: 'test'
+  ...
+# Subtest: D3-g stat failure + partial append failure cannot truncate to 0
+ok 332 - D3-g stat failure + partial append failure cannot truncate to 0
+  ---
+  duration_ms: 0.2498
+  type: 'test'
+  ...
+# Subtest: D3-h stat recovers and the next refusal writes normally
+ok 333 - D3-h stat recovers and the next refusal writes normally
+  ---
+  duration_ms: 0.8908
+  type: 'test'
+  ...
+# Subtest: D4-a a throwing now() does not break construction
+ok 334 - D4-a a throwing now() does not break construction
+  ---
+  duration_ms: 0.3566
+  type: 'test'
+  ...
+# Subtest: D4-b a throwing now() during refuse() never propagates
+ok 335 - D4-b a throwing now() during refuse() never propagates
+  ---
+  duration_ms: 0.4631
+  type: 'test'
+  ...
+# Subtest: D4-c a throwing now() during stats() does not propagate
+ok 336 - D4-c a throwing now() during stats() does not propagate
+  ---
+  duration_ms: 0.6159
+  type: 'test'
+  ...
+# Subtest: D4-d finite timestamps outside the Date range are clock-invalid
+ok 337 - D4-d finite timestamps outside the Date range are clock-invalid
+  ---
+  duration_ms: 0.1232
+  type: 'test'
+  ...
+# Subtest: D4-e isoOrNull never throws for hostile inputs
+ok 338 - D4-e isoOrNull never throws for hostile inputs
+  ---
+  duration_ms: 0.1189
+  type: 'test'
+  ...
+# Subtest: D4-f repeated clock failures then recovery rebuilds the window
+ok 339 - D4-f repeated clock failures then recovery rebuilds the window
+  ---
+  duration_ms: 0.2033
+  type: 'test'
+  ...
+# Subtest: D4-g an invalid-clock period does not open the rate limit
+ok 340 - D4-g an invalid-clock period does not open the rate limit
+  ---
+  duration_ms: 7.4838
+  type: 'test'
+  ...
+# Subtest: D4-h a NaN constructor clock recovers on the first valid tick
+ok 341 - D4-h a NaN constructor clock recovers on the first valid tick
+  ---
+  duration_ms: 0.2756
+  type: 'test'
+  ...
+# Subtest: missing manifest reports manifest-missing and no identity
+ok 342 - missing manifest reports manifest-missing and no identity
+  ---
+  duration_ms: 28.2084
+  type: 'test'
+  ...
+# Subtest: unreadable manifest is treated as missing, not as a crash
+ok 343 - unreadable manifest is treated as missing, not as a crash
+  ---
+  duration_ms: 7.9823
+  type: 'test'
+  ...
+# Subtest: invalid JSON reports manifest-invalid
+ok 344 - invalid JSON reports manifest-invalid
+  ---
+  duration_ms: 28.776
+  type: 'test'
+  ...
+# Subtest: bad sourceCommit / generatedAt report manifest-invalid
+ok 345 - bad sourceCommit / generatedAt report manifest-invalid
+  ---
+  duration_ms: 38.0715
+  type: 'test'
+  ...
+# Subtest: missing tracked entry reports manifest-incomplete (a partial manifest is not usable)
+ok 346 - missing tracked entry reports manifest-incomplete (a partial manifest is not usable)
+  ---
+  duration_ms: 36.1945
+  type: 'test'
+  ...
+# Subtest: matching tree reports ok with per-file match evidence and a frozen object
+ok 347 - matching tree reports ok with per-file match evidence and a frozen object
+  ---
+  duration_ms: 31.977
+  type: 'test'
+  ...
+# Subtest: post-generation edits are detected as source-mismatch
+ok 348 - post-generation edits are detected as source-mismatch
+  ---
+  duration_ms: 25.5822
+  type: 'test'
+  ...
+# Subtest: a deleted tracked file is a mismatch, not a pass
+ok 349 - a deleted tracked file is a mismatch, not a pass
+  ---
+  duration_ms: 14.9151
+  type: 'test'
+  ...
+# Subtest: inspection is a start-time snapshot: later disk edits do not mutate an existing result
+ok 350 - inspection is a start-time snapshot: later disk edits do not mutate an existing result
+  ---
+  duration_ms: 35.5111
+  type: 'test'
+  ...
+# Subtest: buildManifest covers every tracked file and refuses invalid inputs
+ok 351 - buildManifest covers every tracked file and refuses invalid inputs
+  ---
+  duration_ms: 35.2251
+  type: 'test'
+  ...
+# Subtest: assertClean refuses a dirty worktree (identity must describe a commit)
+ok 352 - assertClean refuses a dirty worktree (identity must describe a commit)
+  ---
+  duration_ms: 0.337
+  type: 'test'
+  ...
+# Subtest: keeps the legacy keys and their meaning
+ok 353 - keeps the legacy keys and their meaning
+  ---
+  duration_ms: 2.2622
+  type: 'test'
+  ...
+# Subtest: queue counters are computed exactly as before
+ok 354 - queue counters are computed exactly as before
+  ---
+  duration_ms: 0.2986
+  type: 'test'
+  ...
+# Subtest: activeId only considers pending/claimed/sending
+ok 355 - activeId only considers pending/claimed/sending
+  ---
+  duration_ms: 0.3212
+  type: 'test'
+  ...
+# Subtest: does not mutate the queue snapshot
+ok 356 - does not mutate the queue snapshot
+  ---
+  duration_ms: 0.444
+  type: 'test'
+  ...
+# Subtest: identity may be null (manifest missing) without breaking the old surface
+ok 357 - identity may be null (manifest missing) without breaking the old surface
+  ---
+  duration_ms: 0.8778
+  type: 'test'
+  ...
+# Subtest: empty or missing queue state does not throw
+ok 358 - empty or missing queue state does not throw
+  ---
+  duration_ms: 0.1977
+  type: 'test'
+  ...
+# Subtest: body is JSON-serialisable (what the status route sends)
+ok 359 - body is JSON-serialisable (what the status route sends)
+  ---
+  duration_ms: 0.2636
+  type: 'test'
+  ...
+# Subtest: a stable window seals to a consistent identity
+ok 360 - a stable window seals to a consistent identity
+  ---
+  duration_ms: 50.5099
+  type: 'test'
+  ...
+# Subtest: a change inside the window is refusal, not a clean result
+ok 361 - a change inside the window is refusal, not a clean result
+  ---
+  duration_ms: 24.1698
+  type: 'test'
+  ...
+# Subtest: a manifest appearing inside the window is also a change
+ok 362 - a manifest appearing inside the window is also a change
+  ---
+  duration_ms: 40.2934
+  type: 'test'
+  ...
+# Subtest: a stable degraded identity keeps its reason and is marked consistent
+ok 363 - a stable degraded identity keeps its reason and is marked consistent
+  ---
+  duration_ms: 54.6546
+  type: 'test'
+  ...
+# Subtest: loadProbe reports a file written by the loader as source-changed-during-load
+ok 364 - loadProbe reports a file written by the loader as source-changed-during-load
+  ---
+  duration_ms: 20.6982
+  type: 'test'
+  ...
+# Subtest: loadProbe keeps a stable window valid and returns the modules
+ok 365 - loadProbe keeps a stable window valid and returns the modules
+  ---
+  duration_ms: 33.6098
+  type: 'test'
+  ...
+# Subtest: the real bracket imports every bracketed module and never reports a false ok
+ok 366 - the real bracket imports every bracketed module and never reports a false ok
+  ---
+  duration_ms: 13.2255
+  type: 'test'
+  ...
+# Subtest: a static import evaluates before the importing module body, a dynamic one after the call
+ok 367 - a static import evaluates before the importing module body, a dynamic one after the call
+  ---
+  duration_ms: 31.8004
+  type: 'test'
+  ...
+# Subtest: happy path passes every check
+ok 368 - happy path passes every check
+  ---
+  duration_ms: 13.1359
+  type: 'test'
+  ...
+# Subtest: unchanged Host pid fails
+ok 369 - unchanged Host pid fails
+  ---
+  duration_ms: 4.609
+  type: 'test'
+  ...
+# Subtest: unchanged Host start time fails
+ok 370 - unchanged Host start time fails
+  ---
+  duration_ms: 8.0846
+  type: 'test'
+  ...
+# Subtest: port owned by another pid fails
+ok 371 - port owned by another pid fails
+  ---
+  duration_ms: 8.5973
+  type: 'test'
+  ...
+# Subtest: wrong junction target and wrong link type fail
+ok 372 - wrong junction target and wrong link type fail
+  ---
+  duration_ms: 5.6485
+  type: 'test'
+  ...
+# Subtest: changed deployment directory hash fails
+ok 373 - changed deployment directory hash fails
+  ---
+  duration_ms: 4.6406
+  type: 'test'
+  ...
+# Subtest: added, removed and modified state files each fail
+ok 374 - added, removed and modified state files each fail
+  ---
+  duration_ms: 4.5602
+  type: 'test'
+  ...
+# Subtest: missing status field fails the shape check
+ok 375 - missing status field fails the shape check
+  ---
+  duration_ms: 4.4586
+  type: 'test'
+  ...
+# Subtest: identity file mismatch (partial) fails
+ok 376 - identity file mismatch (partial) fails
+  ---
+  duration_ms: 4.0574
+  type: 'test'
+  ...
+# Subtest: missing route fails the source inventory check
+ok 377 - missing route fails the source inventory check
+  ---
+  duration_ms: 7.7349
+  type: 'test'
+  ...
+# Subtest: unregistered path not answering 404 fails
+ok 378 - unregistered path not answering 404 fails
+  ---
+  duration_ms: 2.2605
+  type: 'test'
+  ...
+# Subtest: new log errors fail; missing log is not-applicable, never pass
+ok 379 - new log errors fail; missing log is not-applicable, never pass
+  ---
+  duration_ms: 4.3619
+  type: 'test'
+  ...
+# Subtest: queue bytes changed fails and --allow-queue-recovery does not auto-pass
+ok 380 - queue bytes changed fails and --allow-queue-recovery does not auto-pass
+  ---
+  duration_ms: 4.617
+  type: 'test'
+  ...
+# Subtest: recognised host-restart recovery requires manual review, never PASS
+ok 381 - recognised host-restart recovery requires manual review, never PASS
+  ---
+  duration_ms: 3.1475
+  type: 'test'
+  ...
+# Subtest: missing pre-deployment snapshot blocks evaluation
+ok 382 - missing pre-deployment snapshot blocks evaluation
+  ---
+  duration_ms: 3.5397
+  type: 'test'
+  ...
+# Subtest: state comparison reads both directions (no one-way iteration)
+ok 383 - state comparison reads both directions (no one-way iteration)
+  ---
+  duration_ms: 3.6781
+  type: 'test'
+  ...
+# Subtest: old pid exited and new pid running: probe, status and listener agree
+ok 384 - old pid exited and new pid running: probe, status and listener agree
+  ---
+  duration_ms: 3.228
+  type: 'test'
+  ...
+# Subtest: explicit --pid different from status.pid fails
+ok 385 - explicit --pid different from status.pid fails
+  ---
+  duration_ms: 3.5636
+  type: 'test'
+  ...
+# Subtest: probe process pid different from port owner fails
+ok 386 - probe process pid different from port owner fails
+  ---
+  duration_ms: 4.5733
+  type: 'test'
+  ...
+# Subtest: host facts missing or unreadable process fails, never passes
+ok 387 - host facts missing or unreadable process fails, never passes
+  ---
+  duration_ms: 7.8795
+  type: 'test'
+  ...
+# Subtest: every check carries its evidence class
+ok 388 - every check carries its evidence class
+  ---
+  duration_ms: 6.7943
+  type: 'test'
+  ...
+# Subtest: buildManifest sorts paths and produces a stable digest
+ok 389 - buildManifest sorts paths and produces a stable digest
+  ---
+  duration_ms: 12.0608
+  type: 'test'
+  ...
+# Subtest: identical manifests compare clean
+ok 390 - identical manifests compare clean
+  ---
+  duration_ms: 0.3615
+  type: 'test'
+  ...
+# Subtest: a file added after the backup is detected
+ok 391 - a file added after the backup is detected
+  ---
+  duration_ms: 0.3181
+  type: 'test'
+  ...
+# Subtest: a file missing from the backup is detected as removed
+ok 392 - a file missing from the backup is detected as removed
+  ---
+  duration_ms: 0.3451
+  type: 'test'
+  ...
+# Subtest: changed content and changed size are both reported
+ok 393 - changed content and changed size are both reported
+  ---
+  duration_ms: 0.2441
+  type: 'test'
+  ...
+# Subtest: coverage reports missing backup objects
+ok 394 - coverage reports missing backup objects
+  ---
+  duration_ms: 0.2993
+  type: 'test'
+  ...
+# Subtest: manifest over a real temp directory detects add/remove/modify in a backup copy
+ok 395 - manifest over a real temp directory detects add/remove/modify in a backup copy
+  ---
+  duration_ms: 10.7078
+  type: 'test'
+  ...
+# Subtest: snapshot tool no longer shadows the output path inside the host-probe branch
+ok 396 - snapshot tool no longer shadows the output path inside the host-probe branch
+  ---
+  duration_ms: 0.7902
+  type: 'test'
+  ...
+1..396
+# tests 396
+# suites 0
+# pass 396
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10955.0145
