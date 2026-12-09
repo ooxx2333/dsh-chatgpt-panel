@@ -1,4 +1,4 @@
-# T7.1-A — Isolated online-enrollment prototype
+# T7.1-A 鈥?Isolated online-enrollment prototype
 
 **TEST ONLY.** This directory is a self-contained cryptography prototype used to validate the
 T7.0 architecture (scheme A: online enrollment). It is not wired into the production plugin
@@ -19,7 +19,7 @@ makes no network calls.
    signature, nonce, epoch, release digest, manifest signature, evidence levels, CRL and time
    boundaries.
 6. **CRL** with `maxAge = 7d`, `grace = 24h`, `nextUpdate = thisUpdate + 8d`, epoch monotonicity,
-   `FRESH / GRACE / STALE`, and “GRACE never yields MATCH”.
+   `FRESH / GRACE / STALE`, and 鈥淕RACE never yields MATCH鈥?
 7. Evidence levels: `approvedEnrollmentKey` (path A), `createdUnderApprovedBuildContext`
    (L4b-), `createdByApprovedVerifier` (L4b). Without independent creator evidence L4b and
    L4b- stay `unknown`; L4b does not imply L4b-.
@@ -38,7 +38,7 @@ makes no network calls.
 | `lib/evidence.js` | creator evidence (T7.1-A.1): issuer-signed, independently verified |
 | `test/t71a.test.mjs` | 28 tests covering the 20 required groups |
 | `test/t71a1.test.mjs` | 15 creator-evidence tests (A.1) |
-| `scripts/demo.mjs` | end-to-end demo (enroll → receipt → audit → boundaries) |
+| `scripts/demo.mjs` | end-to-end demo (enroll 鈫?receipt 鈫?audit 鈫?boundaries) |
 
 ## Run
 
@@ -68,6 +68,18 @@ only. A self-reported `verificationResult` field is rejected by the strict schem
 `normalizeEvidence` (policy-only helper) is retained for the original T7.1-A unit tests and is
 not used by the auditor's decision path.
 
+## Auditor input boundaries (T7.1-A.1.1)
+
+- `trustedNow` must be a finite number. `undefined`, `null`, `NaN`, `±Infinity` and strings are
+  rejected with `E_TRUSTED_NOW`; the auditor never substitutes the system clock.
+- `receiptPublicKey` must be a structurally valid Ed25519 SPKI key (Base64, 44-byte DER sequence,
+  `asymmetricKeyType === 'ed25519'`). Null, numbers, invalid Base64 and wrong DER are rejected with
+  `E_EVIDENCE_RECEIPT_PUBKEY` / `E_RECEIPT_PUBKEY`.
+- `verifyCreatorEvidence()` never throws on untrusted input; `verifyReceipt()` wraps malformed
+  receipts and returns a structured `E_AUDIT_EXCEPTION` failure with `matchAllowed = false`.
+
+- `seenEvents` is in-memory anti-replay state only: it is lost on process restart, so cross-restart replay protection is **not** implemented.
+
 ## Known limitations (deliberately not solved here)
 
 - Certificates are a small JSON format signed with Ed25519, **not X.509**; there is no chain
@@ -79,3 +91,4 @@ not used by the auditor's decision path.
 - `createdUnderApprovedBuildContext` / `createdByApprovedVerifier` remain `unknown` in this
   path; the demo proves the negative rule (a claimed strong level without evidence is
   rejected), not a positive L4b.
+
