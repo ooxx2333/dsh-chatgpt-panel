@@ -1,0 +1,24 @@
+branch: fix/v5.2g35.1-identity-load-race
+baseline: a45abc30fc40a44a676b595bbd394d79293e928f
+head: 824ba1b4fbd3b1c27ef5ac33ead9df237dee0d6a
+remote head: 824ba1b4fbd3b1c27ef5ac33ead9df237dee0d6a
+git status --porcelain: ''
+real host: pid 13808 still running since 2026-12-09 20:46:08
+original worktree: audit/v5.2g34-runtime-preparation @ fe90881 clean ''
+log:
+824ba1b docs(v5.2g35.1): race analysis, fix report, isolated race demo and evidence
+c2cf9d3 chore(v5.2g35.1): build identity manifest for 0526262
+0526262 fix(v5.2g35.1): bracket dynamic Host imports between two hashes to close the identity TOCTOU
+diff --stat:
+ docs/probe/BUILD-IDENTITY.md                   |  39 ++++--
+ docs/probe/V5.2-G3.5.1-RESULT.md               | 104 +++++++++++++++
+ docs/probe/evidence/V5.2-G3.5.1/identity.txt   |   5 +
+ docs/probe/evidence/V5.2-G3.5.1/race.txt       |   5 +
+ docs/probe/evidence/V5.2-G3.5.1/suite.txt      |  20 +++
+ probe/build-identity.js                        |  60 +++++++++
+ probe/build-identity.json                      |   9 +-
+ probe/index.js                                 |  23 ++--
+ probe/load-probe.js                            |  57 ++++++++
+ probe/test/v52g351-identity-load-race.test.mjs | 175 +++++++++++++++++++++++++
+ probe/tools/g351-race-demo.mjs                 |  69 ++++++++++
+ 11 files changed, 541 insertions(+), 25 deletions(-)
