@@ -1,7 +1,25 @@
 // TEST ONLY — T7.1-A.1 isolated prototype. Creator evidence with independent issuer signatures.
 // The auditor never trusts a self-reported "verificationResult": it verifies this object itself.
+import crypto from 'node:crypto';
 import { canonicalize } from './jcs.js';
 import { generateEd25519, publicKeyB64, sha256Hex, signText, unb64, verifyText } from './keys.js';
+
+// Strict SPKI/Ed25519 public-key validation. Returns false for null, numbers, bad Base64,
+// non-DER bodies, wrong key types and any input that makes the runtime throw.
+export function isPublicKeyB64(value) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 4096) return false;
+  if (value.length % 4 !== 0) return false;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
+  try {
+    const der = Buffer.from(value, 'base64');
+    // Ed25519 SubjectPublicKeyInfo is a 44-byte short-form DER sequence.
+    if (der.length !== 44 || der[0] !== 0x30 || der[1] !== der.length - 2) return false;
+    const key = crypto.createPublicKey({ key: der, format: 'der', type: 'spki' });
+    return key.asymmetricKeyType === 'ed25519';
+  } catch {
+    return false;
+  }
+}
 
 export const EVIDENCE_KEYS = [
   'evidenceVersion', 'type', 'issuerKeyId', 'receiptPublicKeyHash', 'installId', 'buildCertSerial',
@@ -66,6 +84,10 @@ export function verifyCreatorEvidence({
   state,
 }) {
   const errors = [];
+  const invalid = (code) => ({ ok: false, errors: [code], capability: { weak: false, strong: false } });
+  if (!isPublicKeyB64(receiptPublicKey)) return invalid('E_EVIDENCE_RECEIPT_PUBKEY');
+  if (typeof trustedNow !== 'number' || !Number.isFinite(trustedNow)) return invalid('E_EVIDENCE_TRUSTED_NOW');
+  try {
   try {
     exactKeys(evidence, EVIDENCE_KEYS, 'creatorEvidence');
   } catch (error) {
@@ -104,7 +126,10 @@ export function verifyCreatorEvidence({
     bindingOnly: BINDING_ONLY_TYPES.includes(evidence.type),
   };
   if (errors.length === 0 && state?.seenEvents) state.seenEvents.add(evidence.creationEventId);
-  return { ok: errors.length === 0, errors, capability };
+    return { ok: errors.length === 0, errors, capability };
+  } catch (error) {
+    return { ok: false, errors: ['E_EVIDENCE_EXCEPTION', String(error?.message ?? error)], capability: { weak: false, strong: false } };
+  }
 }
 
 // The audit decision: claimed levels are only honoured when the evidence verifies independently.

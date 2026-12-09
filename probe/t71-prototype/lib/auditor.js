@@ -5,7 +5,7 @@ import { verifyManifest } from './manifest.js';
 import { verifyChain } from './certs.js';
 import { verifyCrl, isRevoked } from './crl.js';
 import { verifyText } from './keys.js';
-import { verifyCreatorEvidence, decideEvidenceLevels, normalizeEvidence } from './evidence.js';
+import { verifyCreatorEvidence, decideEvidenceLevels, normalizeEvidence, isPublicKeyB64 } from './evidence.js';
 
 export { normalizeEvidence };
 
@@ -24,7 +24,18 @@ export function createAuditState() {
 }
 
 // trustedNow MUST come from the auditor's own trusted clock, never from the receipt.
-export function verifyReceipt({
+export function verifyReceipt(args) {
+  try {
+    return verifyReceiptInner(args);
+  } catch (error) {
+    return {
+      ok: false, matchAllowed: false, verdict: 'UNKNOWN',
+      errors: ['E_AUDIT_EXCEPTION', String(error?.message ?? error)], evidence: null,
+    };
+  }
+}
+
+function verifyReceiptInner({
   receipt,
   manifestBody,
   manifestSig,
@@ -51,6 +62,16 @@ export function verifyReceipt({
     return { ok: false, matchAllowed: false, verdict: 'UNKNOWN', errors: [error.message], evidence: null };
   }
   const body = receipt.body;
+
+  // P1: the trusted clock must be a real finite number; never fall back to Date.now().
+  if (typeof trustedNow !== 'number' || !Number.isFinite(trustedNow)) {
+    return {
+      ok: false, matchAllowed: false, verdict: 'UNKNOWN',
+      errors: ['E_TRUSTED_NOW'], evidence: null, notes: { trustedNowValid: false },
+    };
+  }
+  // P2: the receipt public key must be a structurally valid Ed25519 SPKI key.
+  if (!isPublicKeyB64(body.receiptPublicKey)) errors.push('E_RECEIPT_PUBKEY');
 
   const chain = verifyChain({
     buildCert: body.certs.build,
