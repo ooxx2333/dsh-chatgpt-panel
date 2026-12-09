@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto'
 import { createQueue } from './queue.js'
 import { createEndpoints } from './v5-endpoints.js'
 import { createResultHandler } from './v5-http.js'
+import { createRefusalAudit } from './v5-audit.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
@@ -67,6 +68,10 @@ function append(file, entry) {
   mkdirSync(DIR, { recursive: true })
   appendFileSync(join(DIR, file), JSON.stringify(entry) + '\n')
 }
+
+// V5.2-C: refusal logs are the only thing an unauthenticated caller can write,
+// so they go through the bounded, sanitising limiter instead of append().
+const audit = createRefusalAudit({ append })
 
 function reportHandler() {
   return async (req, res) => {
@@ -166,13 +171,14 @@ function bodyHandler(dispatch) {
       }
       const out = dispatch(body)
       if (!out.body?.ok) {
-        append('v5-commands.ndjson', {
-          at: new Date().toISOString(),
+        audit.refuse({
           event: 'identity-refused',
           code: out.body?.code ?? null,
-          commandId: body.commandId ?? null,
-          clientId: body.clientId ?? null,
-          epoch: body.epoch ?? null,
+          commandId: body.commandId,
+          hasClientId: body.clientId !== undefined && body.clientId !== null,
+          hasEpoch: body.epoch !== undefined && body.epoch !== null,
+          clientId: body.clientId,
+          epoch: body.epoch,
         })
       }
       sendJson(res, out.status, out.body)
@@ -190,6 +196,7 @@ function resultHandler() {
     append,
     results,
     seenReplies,
+    audit,
   })
 }
 
@@ -198,6 +205,7 @@ function stateHandler() {
     sendJson(res, 200, {
       ...endpoints.state(),
       claimed,
+      audit: audit.stats(),
       results: results.slice(-10),
       seenReplies: Array.from(seenReplies.entries()).slice(-50),
     })
@@ -224,6 +232,7 @@ function statusHandler() {
       pid: process.pid,
       at: new Date().toISOString(),
       claimed,
+      audit: audit.stats(),
       commands: { total: commands.length, byStatus, activeId: active?.id ?? null },
       channel: state?.channel ?? null,
       results: { stored: results.length, seenReplies: seenReplies.size },

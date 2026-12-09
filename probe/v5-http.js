@@ -11,7 +11,7 @@
 //
 // Extracted from index.js so the tests can drive the *same* function over a real
 // HTTP server; index.js passes its live queue-side dependencies in.
-export function createResultHandler({ endpoints, append, results, seenReplies }) {
+export function createResultHandler({ endpoints, append, results, seenReplies, audit = null }) {
   return async function resultHandler(req, res) {
     const sendJson = (code, payload) => {
       res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' })
@@ -33,14 +33,20 @@ export function createResultHandler({ endpoints, append, results, seenReplies })
       // payload, only non-sensitive refusal metadata.
       const gate = endpoints.authorizeResult({ ...body, commandId: body.commandId ?? body.requestId ?? '' })
       if (!gate.ok) {
-        append('v5-commands.ndjson', {
-          at: new Date().toISOString(),
-          event: 'result-refused',
-          code: gate.body.code ?? null,
-          commandId: body.commandId ?? body.requestId ?? null,
-          hasClientId: body.clientId !== undefined && body.clientId !== null,
-          hasEpoch: body.epoch !== undefined && body.epoch !== null,
-        })
+        // V5.2-C: the refusal audit is the only log an unauthenticated caller
+        // can reach. It is rate-limited and sanitised by v5-audit.js; the raw
+        // commandId / clientId / epoch never reach the file.
+        if (audit) {
+          audit.refuse({
+            event: 'result-refused',
+            code: gate.body.code ?? null,
+            commandId: body.commandId ?? body.requestId,
+            hasClientId: body.clientId !== undefined && body.clientId !== null,
+            hasEpoch: body.epoch !== undefined && body.epoch !== null,
+            clientId: body.clientId,
+            epoch: body.epoch,
+          })
+        }
         return sendJson(409, { ok: false, error: 'QUEUE_REJECTED', accepted: false, duplicate: 'none', queue: gate.body })
       }
 

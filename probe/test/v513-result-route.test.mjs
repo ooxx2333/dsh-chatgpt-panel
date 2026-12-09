@@ -27,6 +27,7 @@ const clientSource = readFileSync(join(here, '..', 'client.js'), 'utf8')
 const { createQueue } = await import('../queue.js')
 const { createEndpoints } = await import('../v5-endpoints.js')
 const { createResultHandler } = await import('../v5-http.js')
+const { createRefusalAudit } = await import('../v5-audit.js')
 
 const BUILD = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).version
 const CONV = '6b182e40-3f88-83ec-bd17-ebba2ff9f25b'
@@ -44,6 +45,7 @@ async function harness({ leaseMs = 60_000 } = {}) {
     append: () => {},
     results: [],
     seenReplies: new Map(),
+    audit: createRefusalAudit({ append: () => {} }),
   })
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')

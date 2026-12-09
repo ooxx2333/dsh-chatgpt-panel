@@ -14,6 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const { createQueue } = await import('../queue.js')
 const { createEndpoints } = await import('../v5-endpoints.js')
 const { createResultHandler } = await import('../v5-http.js')
+const { createRefusalAudit } = await import('../v5-audit.js')
 import http from 'node:http'
 
 const BUILD = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).version
@@ -28,11 +29,13 @@ async function harness({ leaseMs = 60_000 } = {}) {
   const seenReplies = new Map()
   const appended = []
   const append = (file, entry) => appended.push({ file, entry })
+  const audit = createRefusalAudit({ append })
   const resultHandler = createResultHandler({
     endpoints: { finish: (input) => endpoints.finish(input), authorizeResult: (input) => endpoints.authorizeResult(input) },
     append,
     results,
     seenReplies,
+    audit,
   })
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
@@ -272,13 +275,19 @@ test('U10 unauthorized refusal metadata carries no payload or identity values', 
     assert.equal(refused.length, 1)
     const entry = refused[0].entry
     assert.equal(entry.code, 'STALE_EXECUTOR')
-    assert.equal(entry.commandId, 'c1')
+    // V5.2-C: the log carries a shape verdict and a short fingerprint, never the
+    // raw commandId / clientId / epoch or any payload value.
+    assert.equal(entry.commandIdPresent, true)
+    assert.equal(entry.commandIdFormat, 'valid')
+    assert.match(entry.commandIdHash, /^[0-9a-f]{12}$/)
     assert.equal('markdown' in entry, false)
     assert.equal('assistantMessageId' in entry, false)
     assert.equal('clientId' in entry, false)
     assert.equal('epoch' in entry, false)
-    assert.equal(JSON.stringify(entry).includes('secret-body'), false)
-    assert.equal(JSON.stringify(entry).includes('other-client'), false)
+    const serialised = JSON.stringify(entry)
+    assert.equal(serialised.includes('secret-body'), false)
+    assert.equal(serialised.includes('other-client'), false)
+    assert.equal(serialised.includes('"c1"'), false)
   } finally {
     h.server.close()
   }

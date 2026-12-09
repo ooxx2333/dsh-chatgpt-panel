@@ -22,6 +22,7 @@ const clientSource = readFileSync(join(here, '..', 'client.js'), 'utf8')
 const { createQueue } = await import('../queue.js')
 const { createEndpoints } = await import('../v5-endpoints.js')
 const { createResultHandler } = await import('../v5-http.js')
+const { createRefusalAudit } = await import('../v5-audit.js')
 
 const BUILD = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).version
 const TOKEN = 'v512-test-token-0123456789abcdef'
@@ -40,6 +41,7 @@ function harness({ releaseToken = TOKEN, env = {} } = {}) {
     append: () => {},
     results: [],
     seenReplies: new Map(),
+    audit: createRefusalAudit({ append: () => {} }),
   })
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
