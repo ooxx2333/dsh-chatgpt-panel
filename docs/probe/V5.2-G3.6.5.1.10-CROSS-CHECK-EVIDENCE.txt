@@ -1,0 +1,35 @@
+PASS  T1  主文 §1.3 出现 9.1-F0
+PASS  T2  §1.3 核对 A、B 的 realpath
+PASS  T3  §1.3 核对 current 为本次 C 与 release identity
+PASS  T4  §1.3 失败时禁止隔离并进入 BLOCKED_STOPPED
+PASS  T5  §1.3 身份核对位于 rename current 之前
+PASS  T6  §1.3 失败时不动 A/B 且 Host 停止
+PASS  T7  §1.3 明确 9.1 失败不代表 current 是 C
+PASS  T8  §1.3 fail-closed 与锁保留
+PASS  T9  §1.2 的 9.1 行引用 9.1-F0 且禁止隔离
+PASS  T10  §0 闸门表含 9.1-F0 与 A/B 保护
+PASS  T11  §5 回滚先做 9.1-F0 再隔离
+PASS  T12  附录 A 含 9.1 隔离前身份保护且禁止隔离
+PASS  T13  附录 B 不变量含 9.1-F0 与 fail-closed
+PASS  T14  附录 D.2 含 R0 身份核对行且 R1 仅在 R0 通过后
+PASS  T15  逆向文档声明 9.1-F0 优先于隔离 current
+PASS  T16  三份文档均出现 9.1-F0
+PASS  T17  9.1-F0 计数 ≥ 5（主文）
+PASS  T18  保护优先级声明（A/B 高于隔离）
+PASS  T19  禁止“先隔离再恢复”且仅作为禁令出现
+PASS  T20  回归：3b-P0 与 3c-F0 仍在主文
+PASS  T21  回归：PROMOTION_REUSED / REUSE_TARGET_PROTECTED 仍在
+PASS  T22  回归：状态机中 ROLLING_BACK 恰好一行
+PASS  T23  §1.3 identity 依据含 sourceCommit / digest
+PASS  T24  §1.3 失败码（REFUSED / UNVERIFIED）存在
+PASS  T25  TARGET_VERIFIED 失败去向包含 ROLLED_BACK
+PASS  T26  TARGET_VERIFIED 失败三条分支齐全（① 9.1-F0 未过 / ② 恢复失败 / ③ 完整恢复）
+PASS  T27  ROLLED_BACK 进入条件完整（9.1-F0 + 隔离 + A/B 恢复 + 拓扑 + 验收）
+PASS  T28  9.1-F0 失败不得进入 ROLLED_BACK（主文原文）
+PASS  T29  主文 §1.3 说明成功终态 ROLLED_BACK
+PASS  T30  附录 D.2 R6 成功 → ROLLED_BACK
+PASS  T31  三态定义唯一：TARGET_VERIFIED / ROLLING_BACK / ROLLED_BACK 各一行
+PASS  T32  附录 B 不变量覆盖三态完备性（16–18）
+
+RESULT: 32/32 PASS
+VERDICT: CONSISTENT
