@@ -15,7 +15,7 @@
 // threat model and its limits.
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, posix, resolve } from 'node:path'
 
 export const RELEASE_MANIFEST_NAME = 'release-manifest.json'
 
@@ -32,10 +32,25 @@ export const RELEASE_REASONS = Object.freeze({
   SIZE_MISMATCH: 'size-mismatch',
   DIGEST_MISMATCH: 'digest-mismatch',
   NOT_A_FILE: 'not-a-file',
+  MANIFEST_PATH_UNSAFE: 'manifest-path-unsafe',
 })
 
 const SHA256_RE = /^[0-9a-f]{64}$/
 const COMMIT_RE = /^[0-9a-f]{7,64}$/
+const DRIVE_RE = /^[A-Za-z]:/
+
+/** Why a release-relative POSIX path is unacceptable, or null when it is fine. */
+export function releasePathProblem(name) {
+  if (typeof name !== 'string' || name.length === 0) return 'path-empty'
+  if (name.includes('\0')) return 'path-nul'
+  if (name.includes('\\')) return 'path-backslash'
+  if (name.startsWith('/') || DRIVE_RE.test(name)) return 'path-absolute'
+  const segments = name.split('/')
+  if (segments.some((segment) => segment.length === 0)) return 'path-empty-segment'
+  if (segments.some((segment) => segment === '.' || segment === '..')) return 'path-dot-segment'
+  if (posix.normalize(name) !== name) return 'path-normalize'
+  return null
+}
 
 function frozen(value) {
   return Object.freeze(value)
@@ -146,6 +161,12 @@ export function inspectRelease({
   }
   if (manifest.files === null || typeof manifest.files !== 'object' || Array.isArray(manifest.files)) {
     return failed(RELEASE_REASONS.MANIFEST_INVALID)
+  }
+  // A manifest key that escapes the release root must be rejected before any
+  // file is read: a verifier must never describe bytes from outside the root.
+  for (const name of Object.keys(manifest.files)) {
+    const problem = releasePathProblem(name)
+    if (problem) return failed(RELEASE_REASONS.MANIFEST_PATH_UNSAFE, { path: name, problem })
   }
 
   const files = {}
