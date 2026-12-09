@@ -1,4 +1,4 @@
-// V5.2-G3.6.4 isolated tests: deterministic release, tamper detection,
+﻿// V5.2-G3.6.4 isolated tests: deterministic release, tamper detection,
 // worktree independence, backup/restore and the Host identity chain.
 // All filesystem work happens under the OS temp directory.
 import test from 'node:test'
@@ -15,6 +15,7 @@ import {
   normalizeCommit,
   listReleaseFiles,
   sha256,
+  digestEntries,
 } from '../tools/g364-release.js'
 import { buildBackupManifest, copyBackup, verifyBackup, restoreBackup } from '../tools/g364-backup.js'
 import { evaluateHostIdentity, CODES } from '../tools/g364-identity.js'
@@ -110,10 +111,21 @@ test('a different commit produces a different release digest', () => {
     }
   }
   assert.ok(other, 'expected an older commit with a different probe version')
+  // Older commits predate probe/release-files.json; pass the historical set
+  // explicitly (same validation), keeping only files that exist in that commit.
+  const headFiles = listReleaseFiles(repo, headCommit)
+  const historical = headFiles.filter((file) => {
+    try {
+      git(['cat-file', '-e', `${other}:probe/${file}`])
+      return true
+    } catch {
+      return false
+    }
+  })
   const a = temp('v1')
   const b = temp('v2')
   buildRelease({ repo, commit: headCommit, outDir: a })
-  buildRelease({ repo, commit: other, outDir: b })
+  buildRelease({ repo, commit: other, outDir: b, files: historical })
   assert.notEqual(readManifest(a).digest, readManifest(b).digest)
   assert.equal(readManifest(b).sourceCommit, normalizeCommit(repo, other))
 })
@@ -170,15 +182,17 @@ test('restore refuses a corrupted backup file', () => {
 })
 
 test('host identity: missing identity fails even when hostLoaded is true', () => {
-  const manifest = { sourceCommit: 'a'.repeat(40), digest: 'b'.repeat(64), fileCount: 1, files: [{ path: 'x.js', sha256: 'c'.repeat(64) }] }
+  const files = [{ path: 'x.js', bytes: 10, sha256: 'c'.repeat(64) }]
+  const manifest = { sourceCommit: 'a'.repeat(40), digest: digestEntries(files), fileCount: 1, files }
   const verdict = evaluateHostIdentity({ status: { hostLoaded: true, identity: null }, manifest })
   assert.equal(verdict.ok, false)
   assert.ok(verdict.reasons.some((r) => r.code === CODES.IDENTITY_MISSING))
 })
 
 test('host identity: mismatched commit, digest or file hash fails', () => {
-  const manifest = { sourceCommit: 'a'.repeat(40), digest: 'b'.repeat(64), fileCount: 1, files: [{ path: 'x.js', sha256: 'c'.repeat(64) }] }
-  const good = { hostLoaded: true, identity: { sourceCommit: 'a'.repeat(40), digest: 'b'.repeat(64), fileCount: 1, files: [{ path: 'x.js', sha256: 'c'.repeat(64) }] } }
+  const files = [{ path: 'x.js', bytes: 10, sha256: 'c'.repeat(64) }]
+  const manifest = { sourceCommit: 'a'.repeat(40), digest: digestEntries(files), fileCount: 1, files }
+  const good = { hostLoaded: true, identity: { valid: true, sourceCommit: 'a'.repeat(40), files: [{ path: 'x.js', bytes: 10, sha256: 'c'.repeat(64) }] } }
   assert.equal(evaluateHostIdentity({ status: good, manifest }).ok, true)
 
   const wrongCommit = JSON.parse(JSON.stringify(good))
@@ -205,3 +219,4 @@ test('release digest covers file bytes, not just names', () => {
   assert.notEqual(sha256(readFileSync(join(dir, 'v5-audit.js'))), before.files.find((f) => f.path === 'v5-audit.js').sha256)
   assert.equal(verifyRelease({ dir }).ok, false)
 })
+

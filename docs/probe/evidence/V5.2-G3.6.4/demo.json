@@ -1,0 +1,73 @@
+{
+  "steps": [
+    {
+      "step": "build-same-commit-twice",
+      "ok": true,
+      "digest": "100b334c27d695a44eade3d504713b173d5e6bae44b0b53826328c32664617a3",
+      "sourceCommit": "32e027738811f674a19071c258a63194b54860e0"
+    },
+    {
+      "step": "verify-clean-release",
+      "ok": true,
+      "fileCount": 15,
+      "digest": "100b334c27d695a44eade3d504713b173d5e6bae44b0b53826328c32664617a3"
+    },
+    {
+      "step": "verify-tampered-copy",
+      "ok": true,
+      "reasons": [
+        {
+          "code": "FILE_MODIFIED",
+          "path": "v5-audit.js"
+        },
+        {
+          "code": "DIGEST_MISMATCH"
+        }
+      ]
+    },
+    {
+      "step": "verify-through-temp-junction",
+      "ok": true,
+      "digest": "100b334c27d695a44eade3d504713b173d5e6bae44b0b53826328c32664617a3"
+    },
+    {
+      "step": "build-older-commit",
+      "ok": true,
+      "oldCommit": "141020f16b9886a3a465e0ba60154d559f4d6199",
+      "oldVersion": "0.6.1",
+      "oldDigest": "3070330a68cce763887a900845ba73ced60924e1a05c17740ef16eb275da7ac3"
+    },
+    {
+      "step": "junction-switch-round-trip",
+      "ok": true,
+      "activeCommit": "141020f16b9886a3a465e0ba60154d559f4d6199",
+      "activeDigest": "3070330a68cce763887a900845ba73ced60924e1a05c17740ef16eb275da7ac3"
+    },
+    {
+      "step": "junction-switch-back",
+      "ok": true
+    },
+    {
+      "step": "readonly-immutability",
+      "writeBlocked": true,
+      "verifyStillOk": true,
+      "reasons": []
+    },
+    {
+      "step": "backup-restore",
+      "ok": true,
+      "files": 16,
+      "digest": "0e3950e769b2db79366da15c31dac55733a2ccf2f9c1b1a1e56bf1f09654734a"
+    },
+    {
+      "step": "host-identity",
+      "ok": true,
+      "match": true,
+      "missingReason": [
+        "HOST_IDENTITY_MISSING"
+      ]
+    }
+  ],
+  "ok": true,
+  "base": "C:\\Users\\123\\AppData\\Local\\Temp\\g364-demo-1796823058590"
+}

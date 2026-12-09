@@ -51,16 +51,8 @@ export function commitTime(repo, commit) {
   return gitText(repo, ['show', '-s', '--format=%cI', commit]).trim()
 }
 
-export function listReleaseFiles(repo, commit) {
-  let raw
-  try {
-    raw = gitText(repo, ['show', `${commit}:${PREFIX}${FILE_LIST}`])
-  } catch {
-    throw new Error(`release list missing at ${commit}:${PREFIX}${FILE_LIST}`)
-  }
-  const parsed = JSON.parse(raw)
-  const files = parsed && Array.isArray(parsed.files) ? parsed.files : null
-  if (!files || files.length === 0) throw new Error('release-files.json: empty list')
+function validateFileList(files) {
+  if (!Array.isArray(files) || files.length === 0) throw new Error('release-files.json: empty list')
   const seen = new Set()
   for (const file of files) {
     if (typeof file !== 'string' || !SAFE_PATH.test(file)) throw new Error(`unsafe path: ${String(file)}`)
@@ -72,6 +64,36 @@ export function listReleaseFiles(repo, commit) {
   return files.slice().sort()
 }
 
+/**
+ * Release set for a commit.
+ * Reads `probe/release-files.json` from that commit; `override` exists for
+ * commits that predate the list (historical audit builds), and is validated
+ * exactly the same way.
+ */
+export function listReleaseFiles(repo, commit, override) {
+  if (override) {
+    const files = validateFileList(override)
+    for (const file of files) {
+      try {
+        gitBuffer(repo, ['cat-file', '-e', `${commit}:${PREFIX}${file}`])
+      } catch {
+        throw new Error(`file missing at ${commit}: ${file}`)
+      }
+    }
+    return files
+  }
+  let raw
+  try {
+    raw = gitText(repo, ['show', `${commit}:${PREFIX}${FILE_LIST}`])
+  } catch {
+    throw new Error(`release list missing at ${commit}:${PREFIX}${FILE_LIST}`)
+  }
+  const parsed = JSON.parse(raw)
+  const files = parsed && Array.isArray(parsed.files) ? parsed.files : null
+  if (!files) throw new Error('release-files.json: missing files array')
+  return validateFileList(files)
+}
+
 export function readCommitFile(repo, commit, file) {
   return gitBuffer(repo, ['show', `${commit}:${PREFIX}${file}`])
 }
@@ -81,9 +103,9 @@ export function readCommitFile(repo, commit, file) {
  * Deterministic: same commit + same release-files.json => identical bytes
  * (the manifest uses the commit time, never the wall clock).
  */
-export function buildRelease({ repo, commit, outDir }) {
+export function buildRelease({ repo, commit, outDir, files: override }) {
   const full = normalizeCommit(repo, commit)
-  const files = listReleaseFiles(repo, full)
+  const files = listReleaseFiles(repo, full, override)
   mkdirSync(outDir, { recursive: true })
   const entries = []
   for (const file of files) {
