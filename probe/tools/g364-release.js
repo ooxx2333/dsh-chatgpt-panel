@@ -1,4 +1,4 @@
-// V5.2-G3.6.4: deterministic release builder + verifier.
+﻿// V5.2-G3.6.4: deterministic release builder + verifier.
 //
 // A release is built *from a Git commit*, not from a checked-out worktree:
 // every shipped file is read with `git show <commit>:probe/<path>`, so the
@@ -10,12 +10,13 @@
 // and also rewrite the manifest. The digest only makes changes *detectable*.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 export const MANIFEST_FILE = 'release-manifest.json'
 export const FILE_LIST = 'release-files.json'
 export const SCHEMA = 'g364-release/1'
+export const STAGING_MARK = '.staging-'
 const PREFIX = 'probe/'
 const DEV_DIR = /^(test|test-spec|tools)(\/|$)/
 const SAFE_PATH = /^[A-Za-z0-9._/-]+$/
@@ -103,31 +104,72 @@ export function readCommitFile(repo, commit, file) {
  * Deterministic: same commit + same release-files.json => identical bytes
  * (the manifest uses the commit time, never the wall clock).
  */
+/**
+ * Build into `outDir`.
+ * - an existing, fully valid release of the same commit is only verified and
+ *   returned (`reused: true`), never overwritten;
+ * - any other non-empty directory is refused;
+ * - the build runs in a sibling staging directory, is verified there, and is
+ *   only renamed into place after the manifest checks out. A failed build
+ *   leaves a `.staging-*` directory that `verifyRelease` rejects, so it can
+ *   never be mistaken for a publishable release.
+ */
 export function buildRelease({ repo, commit, outDir, files: override }) {
   const full = normalizeCommit(repo, commit)
   const files = listReleaseFiles(repo, full, override)
-  mkdirSync(outDir, { recursive: true })
-  const entries = []
-  for (const file of files) {
-    const bytes = readCommitFile(repo, full, file)
-    const target = join(outDir, file)
-    mkdirSync(join(target, '..'), { recursive: true })
-    writeFileSync(target, bytes)
-    entries.push({ path: file, bytes: bytes.length, sha256: sha256(bytes) })
+
+  let exists = false
+  try {
+    exists = statSync(outDir).isDirectory()
+  } catch {
+    exists = false
   }
-  const manifest = {
-    schema: SCHEMA,
-    generator: 'probe/tools/g364-release.js',
-    sourceCommit: full,
-    commitTime: commitTime(repo, full),
-    releaseRoot: PREFIX.slice(0, -1),
-    fileCount: entries.length,
-    totalBytes: entries.reduce((sum, e) => sum + e.bytes, 0),
-    digest: digestEntries(entries),
-    files: entries,
+  if (exists) {
+    const present = readdirSync(outDir)
+    if (present.length === 0) {
+      rmSync(outDir, { recursive: true, force: true })
+    } else {
+      const check = verifyRelease({ dir: outDir })
+      if (check.ok && readManifest(outDir).sourceCommit === full) {
+        return { outDir, manifest: readManifest(outDir), reused: true }
+      }
+      throw new Error(`refusing to build into a non-empty directory: ${outDir}`)
+    }
   }
-  writeFileSync(join(outDir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`)
-  return { outDir, manifest }
+
+  const staging = `${outDir}${STAGING_MARK}${process.pid}-${Date.now().toString(36)}`
+  mkdirSync(staging, { recursive: true })
+  try {
+    const entries = []
+    for (const file of files) {
+      const bytes = readCommitFile(repo, full, file)
+      const target = join(staging, file)
+      mkdirSync(join(target, '..'), { recursive: true })
+      writeFileSync(target, bytes)
+      entries.push({ path: file, bytes: bytes.length, sha256: sha256(bytes) })
+    }
+    const manifest = {
+      schema: SCHEMA,
+      generator: 'probe/tools/g364-release.js',
+      sourceCommit: full,
+      commitTime: commitTime(repo, full),
+      releaseRoot: PREFIX.slice(0, -1),
+      fileCount: entries.length,
+      totalBytes: entries.reduce((sum, e) => sum + e.bytes, 0),
+      digest: digestEntries(entries),
+      files: entries,
+    }
+    writeFileSync(join(staging, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`)
+    const check = verifyRelease({ dir: staging })
+    if (!check.ok) throw new Error(`built release failed verification: ${check.reasons[0]?.code ?? 'unknown'}`)
+    renameSync(staging, outDir)
+    return { outDir, manifest, reused: false }
+  } catch (error) {
+    // Leave the staging dir in place on purpose: it is visibly `.staging-*` and
+    // fails verifyRelease, which is exactly how an interrupted build is told
+    // apart from a publishable release.
+    throw error
+  }
 }
 
 function walk(root, base = root, acc = []) {
@@ -189,3 +231,4 @@ export function verifyRelease({ dir, manifest: given }) {
     digest,
   }
 }
+

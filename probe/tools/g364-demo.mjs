@@ -168,7 +168,7 @@ step('backup-restore', {
 // Host identity chain: a manifest-matching identity passes; hostLoaded alone fails.
 const matchingStatus = {
   hostLoaded: true,
-  identity: { sourceCommit: a.manifest.sourceCommit, digest: a.manifest.digest, fileCount: a.manifest.fileCount, files: a.manifest.files },
+  identity: { valid: true, verification: { consistent: true }, sourceCommit: a.manifest.sourceCommit, digest: a.manifest.digest, fileCount: a.manifest.fileCount, files: a.manifest.files },
 }
 const matchVerdict = evaluateHostIdentity({ status: matchingStatus, manifest: a.manifest })
 const noIdentityVerdict = evaluateHostIdentity({ status: { hostLoaded: true }, manifest: a.manifest })
@@ -185,6 +185,7 @@ if (outJson) {
   writeFileSync(outJson, `${JSON.stringify(report, null, 2)}\n`)
 }
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+
 
 
 

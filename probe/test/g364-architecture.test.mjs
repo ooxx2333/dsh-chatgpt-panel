@@ -183,7 +183,7 @@ test('restore refuses a corrupted backup file', () => {
 
 test('host identity: missing identity fails even when hostLoaded is true', () => {
   const files = [{ path: 'x.js', bytes: 10, sha256: 'c'.repeat(64) }]
-  const manifest = { sourceCommit: 'a'.repeat(40), digest: digestEntries(files), fileCount: 1, files }
+  const manifest = { schema: 'g364-release/1', sourceCommit: 'a'.repeat(40), digest: digestEntries(files), fileCount: 1, totalBytes: 10, files }
   const verdict = evaluateHostIdentity({ status: { hostLoaded: true, identity: null }, manifest })
   assert.equal(verdict.ok, false)
   assert.ok(verdict.reasons.some((r) => r.code === CODES.IDENTITY_MISSING))
@@ -191,8 +191,8 @@ test('host identity: missing identity fails even when hostLoaded is true', () =>
 
 test('host identity: mismatched commit, digest or file hash fails', () => {
   const files = [{ path: 'x.js', bytes: 10, sha256: 'c'.repeat(64) }]
-  const manifest = { sourceCommit: 'a'.repeat(40), digest: digestEntries(files), fileCount: 1, files }
-  const good = { hostLoaded: true, identity: { valid: true, sourceCommit: 'a'.repeat(40), files: [{ path: 'x.js', bytes: 10, sha256: 'c'.repeat(64) }] } }
+  const manifest = { schema: 'g364-release/1', sourceCommit: 'a'.repeat(40), digest: digestEntries(files), fileCount: 1, totalBytes: 10, files }
+  const good = { hostLoaded: true, identity: { valid: true, verification: { consistent: true }, sourceCommit: 'a'.repeat(40), files: [{ path: 'x.js', bytes: 10, sha256: 'c'.repeat(64) }] } }
   assert.equal(evaluateHostIdentity({ status: good, manifest }).ok, true)
 
   const wrongCommit = JSON.parse(JSON.stringify(good))
@@ -219,4 +219,5 @@ test('release digest covers file bytes, not just names', () => {
   assert.notEqual(sha256(readFileSync(join(dir, 'v5-audit.js'))), before.files.find((f) => f.path === 'v5-audit.js').sha256)
   assert.equal(verifyRelease({ dir }).ok, false)
 })
+
 
