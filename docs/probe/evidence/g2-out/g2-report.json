@@ -1,0 +1,321 @@
+{
+  "stage": "V5.2-G2",
+  "at": "2026-12-09T12:24:50.907Z",
+  "pre": {
+    "status": {
+      "status": 200,
+      "pid": 1416,
+      "version": "0.6.7",
+      "build": "0.6.7",
+      "hostLoaded": true,
+      "audit": {
+        "windowMs": 60000,
+        "maxPerWindow": 30,
+        "windowStart": "2026-12-09T12:04:43.091Z",
+        "windowElapsedMs": 1207803,
+        "total": 0,
+        "written": 0,
+        "suppressed": 0,
+        "droppedInCurrentWindow": 0,
+        "lastSuppressedAt": null,
+        "historyLimit": 20,
+        "retainedWindows": 0,
+        "history": [],
+        "persisted": false
+      }
+    },
+    "state": {
+      "status": 200,
+      "release": {
+        "enabled": false,
+        "code": "RELEASE_DISABLED",
+        "operator": null
+      },
+      "channel": {
+        "locked": true,
+        "reason": "host-restart",
+        "since": "2026-12-08T17:20:31.665Z",
+        "commandId": null
+      },
+      "outcomeUnknown": 1,
+      "commands": 1
+    },
+    "files": {
+      "queue": {
+        "bytes": 1677,
+        "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581"
+      },
+      "commands": {
+        "bytes": 8417,
+        "sha256": "0905455c79f95e6c118c0af3702171d5dd1d9f00faa9e308860f0064d5bc5759"
+      },
+      "results": {
+        "bytes": 4502,
+        "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57"
+      },
+      "events": {
+        "bytes": 82560,
+        "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781"
+      },
+      "verdicts": {
+        "bytes": 5742,
+        "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33"
+      }
+    },
+    "commandLines": 46
+  },
+  "preconditions": [
+    {
+      "id": "pid",
+      "ok": true,
+      "detail": "1416 (expected 1416)"
+    },
+    {
+      "id": "version",
+      "ok": true,
+      "detail": "0.6.7 (expected 0.6.7)"
+    },
+    {
+      "id": "build",
+      "ok": true,
+      "detail": "0.6.7"
+    },
+    {
+      "id": "hostLoaded",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "status-200",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "id": "state-200",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "id": "release-disabled",
+      "ok": true,
+      "detail": "{\"enabled\":false,\"code\":\"RELEASE_DISABLED\",\"operator\":null}"
+    },
+    {
+      "id": "channel-locked",
+      "ok": true,
+      "detail": "{\"locked\":true,\"reason\":\"host-restart\",\"since\":\"2026-12-08T17:20:31.665Z\",\"commandId\":null}"
+    },
+    {
+      "id": "outcome-unknown-1",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "id": "queue-sha-baseline",
+      "ok": true,
+      "detail": "5d7dd41f9a04e8fb"
+    },
+    {
+      "id": "results-sha-baseline",
+      "ok": true,
+      "detail": "43c360224438f52a"
+    },
+    {
+      "id": "events-sha-baseline",
+      "ok": true,
+      "detail": "8f9a61b16eb89b04"
+    },
+    {
+      "id": "verdicts-sha-baseline",
+      "ok": true,
+      "detail": "f5fbad579b980972"
+    }
+  ],
+  "post": {
+    "status": {
+      "status": 200,
+      "audit": {
+        "windowMs": 60000,
+        "maxPerWindow": 30,
+        "windowStart": "2026-12-09T12:24:50.912Z",
+        "windowElapsedMs": 13,
+        "total": 1,
+        "written": 1,
+        "suppressed": 0,
+        "droppedInCurrentWindow": 0,
+        "lastSuppressedAt": null,
+        "historyLimit": 20,
+        "retainedWindows": 1,
+        "history": [
+          {
+            "windowStart": "2026-12-09T12:04:43.091Z",
+            "written": 0,
+            "suppressed": 0
+          }
+        ],
+        "persisted": false
+      },
+      "pid": 1416,
+      "version": "0.6.7"
+    },
+    "state": {
+      "status": 200,
+      "release": {
+        "enabled": false,
+        "code": "RELEASE_DISABLED",
+        "operator": null
+      },
+      "channel": {
+        "locked": true,
+        "reason": "host-restart",
+        "since": "2026-12-08T17:20:31.665Z",
+        "commandId": null
+      },
+      "outcomeUnknown": 1,
+      "commands": 1
+    },
+    "files": {
+      "queue": {
+        "bytes": 1677,
+        "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581"
+      },
+      "commands": {
+        "bytes": 8619,
+        "sha256": "d22aa437d49b0646a04c926f6254325a49909ec48e7bfa1ec8260b63add8800b"
+      },
+      "results": {
+        "bytes": 4502,
+        "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57"
+      },
+      "events": {
+        "bytes": 82560,
+        "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781"
+      },
+      "verdicts": {
+        "bytes": 5742,
+        "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33"
+      }
+    },
+    "commandLines": 47,
+    "addedLine": {
+      "index": 0,
+      "rawLength": 201,
+      "parseError": null,
+      "entry": {
+        "at": "2026-12-09T12:24:50.912Z",
+        "event": "channel-release-refused",
+        "authorized": false,
+        "code": "RELEASE_DISABLED",
+        "commandIdPresent": false,
+        "commandIdFormat": "absent",
+        "hasClientId": false,
+        "hasEpoch": false
+      },
+      "extraKeys": [],
+      "sensitive": false,
+      "leaksReason": false,
+      "atOk": true,
+      "eventOk": true,
+      "authorizedOk": true,
+      "codeOk": true,
+      "presentOk": true,
+      "formatOk": true,
+      "flagsOk": true,
+      "hashesAbsent": true,
+      "hashesOk": true,
+      "typesOk": true,
+      "ok": true
+    }
+  },
+  "request": {
+    "attempted": true,
+    "status": 403,
+    "body": {
+      "ok": false,
+      "code": "RELEASE_DISABLED",
+      "reason": "v5.2g-refusal-probe"
+    },
+    "text": "{\"ok\":false,\"code\":\"RELEASE_DISABLED\",\"reason\":\"v5.2g-refusal-probe\"}",
+    "ms": 8,
+    "error": null
+  },
+  "postChecks": [
+    {
+      "id": "request-completed",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "id": "request-single-refusal",
+      "ok": true,
+      "detail": "{\"ok\":false,\"code\":\"RELEASE_DISABLED\",\"reason\":\"v5.2g-refusal-probe\"}"
+    },
+    {
+      "id": "no-retry",
+      "ok": true,
+      "detail": "single fetch call; no retry loop"
+    },
+    {
+      "id": "commands-added-one",
+      "ok": true,
+      "detail": "added=1"
+    },
+    {
+      "id": "commands-schema",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "id": "queue-sha-unchanged",
+      "ok": true,
+      "detail": "5d7dd41f9a04e8fb -> 5d7dd41f9a04e8fb"
+    },
+    {
+      "id": "results-sha-unchanged",
+      "ok": true,
+      "detail": "43c360224438f52a"
+    },
+    {
+      "id": "events-sha-unchanged",
+      "ok": true,
+      "detail": "8f9a61b16eb89b04"
+    },
+    {
+      "id": "verdicts-sha-unchanged",
+      "ok": true,
+      "detail": "f5fbad579b980972"
+    },
+    {
+      "id": "channel-still-locked",
+      "ok": true,
+      "detail": "{\"locked\":true,\"reason\":\"host-restart\",\"since\":\"2026-12-08T17:20:31.665Z\",\"commandId\":null}"
+    },
+    {
+      "id": "outcome-unknown-still-1",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "id": "audit-total-plus-1",
+      "ok": true,
+      "detail": "0 -> 1"
+    },
+    {
+      "id": "audit-written-plus-1",
+      "ok": true,
+      "detail": "0 -> 1"
+    },
+    {
+      "id": "audit-suppressed-same",
+      "ok": true,
+      "detail": "0 -> 0"
+    },
+    {
+      "id": "state-release-still-disabled",
+      "ok": true,
+      "detail": "{\"enabled\":false,\"code\":\"RELEASE_DISABLED\",\"operator\":null}"
+    }
+  ],
+  "verdict": "PASS",
+  "failures": []
+}
