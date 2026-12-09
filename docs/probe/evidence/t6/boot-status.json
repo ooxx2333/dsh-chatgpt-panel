@@ -1,0 +1,38 @@
+{
+  "pid": 16964,
+  "bootPid": 16964,
+  "name": "chatgpt-bridge-probe",
+  "version": "0.6.7",
+  "trust": {
+    "trusted": true,
+    "reasons": [],
+    "strict": true
+  },
+  "identity": {
+    "valid": true,
+    "reason": "ok",
+    "consistent": true,
+    "sourceCommit": "25d0549eb6baaeff8d0ca3c03dc8138f74fcd2ca"
+  },
+  "release": {
+    "ok": true,
+    "stable": true,
+    "sourceCommit": "25d0549eb6baaeff8d0ca3c03dc8138f74fcd2ca",
+    "digest": "10b7e8db806d5364f5d0b470aa311ada216fb8dea46dfc20fdd7f34e4e727ca1"
+  },
+  "instance": {
+    "hostInstanceId": "3629bcff5731bde6703a8c959400a1787988bff0aff285f5a91e77e1ec5ce19b",
+    "releaseDigest": "10b7e8db806d5364f5d0b470aa311ada216fb8dea46dfc20fdd7f34e4e727ca1"
+  },
+  "next": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "command": null,
+      "code": "NO_COMMAND",
+      "reason": null,
+      "commandId": null,
+      "claimed": 0
+    }
+  }
+}

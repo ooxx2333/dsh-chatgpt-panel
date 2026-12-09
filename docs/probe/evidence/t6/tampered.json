@@ -1,0 +1,38 @@
+{
+  "disk": {
+    "ok": false,
+    "mismatch": [
+      "queue.js"
+    ]
+  },
+  "trust": {
+    "trusted": false,
+    "reasons": [
+      "release-untrusted",
+      "loaded-untrusted"
+    ],
+    "strict": true
+  },
+  "next": {
+    "status": 503,
+    "body": {
+      "ok": false,
+      "error": "IDENTITY_UNTRUSTED",
+      "reasons": [
+        "release-untrusted",
+        "loaded-untrusted"
+      ]
+    }
+  },
+  "report": {
+    "status": 503,
+    "body": {
+      "ok": false,
+      "error": "IDENTITY_UNTRUSTED",
+      "reasons": [
+        "release-untrusted",
+        "loaded-untrusted"
+      ]
+    }
+  }
+}

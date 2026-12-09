@@ -1,0 +1,14 @@
+{
+  "before": {
+    "identityValid": true,
+    "diskOk": true
+  },
+  "after": {
+    "identityValid": true,
+    "diskOk": false,
+    "mismatch": [
+      "queue.js"
+    ]
+  },
+  "sameInstance": true
+}

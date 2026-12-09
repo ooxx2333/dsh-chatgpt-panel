@@ -1,0 +1,10 @@
+{
+  "resealedDigest": "8fcc53616038539a68d169877de8c5f1d2cdcd88d1797076cc8a08a7749299ce",
+  "verified": true,
+  "observedName": "chatgpt-bridge-probe-t6x",
+  "trust": {
+    "trusted": true,
+    "reasons": [],
+    "strict": true
+  }
+}

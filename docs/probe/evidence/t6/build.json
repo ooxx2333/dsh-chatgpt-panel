@@ -1,0 +1,16 @@
+{
+  "commit": "25d0549eb6baaeff8d0ca3c03dc8138f74fcd2ca",
+  "worktreeHead": "25d0549eb6baaeff8d0ca3c03dc8138f74fcd2ca",
+  "generatedAt": null,
+  "digest": "10b7e8db806d5364f5d0b470aa311ada216fb8dea46dfc20fdd7f34e4e727ca1",
+  "fileCount": 17,
+  "verify": {
+    "ok": true,
+    "reason": "ok",
+    "sourceCommit": "25d0549eb6baaeff8d0ca3c03dc8138f74fcd2ca",
+    "digest": "10b7e8db806d5364f5d0b470aa311ada216fb8dea46dfc20fdd7f34e4e727ca1",
+    "files": 17,
+    "mismatch": [],
+    "extras": []
+  }
+}
