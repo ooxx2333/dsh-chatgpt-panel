@@ -1,0 +1,57 @@
+command: node --test "test/*.test.mjs"
+
+✔ fault: identity change between baseline and insert blocks the send (0.2436ms)
+✔ identity: null DOM conversation id blocks the send (1.2988ms)
+✔ identity: matching DOM id passes when both URLs agree (0.2683ms)
+✔ identity: DOM id different from target blocks (0.1246ms)
+✔ identity: page URL different from webview URL blocks (0.1094ms)
+✔ identity: webview URL not pointing at the target blocks (0.1083ms)
+✔ preInsertGate: unchanged identity -> ok (0.1545ms)
+✔ lease: renew with wrong identity or after expiry is rejected (0.1834ms)
+✔ B2 integration: missing client identity is refused by the Host (0.4803ms)
+✔ B3 integration: malformed client identity is refused (0.2741ms)
+✔ C1 finish: same identity + same terminal payload is idempotent (0.4266ms)
+✔ C4 finish: same identity + different payload is refused (0.1689ms)
+✔ C5 finish: same identity + different terminal status is refused (0.1894ms)
+✔ B1 client: accepted terminal clears the identity (20.789ms)
+✔ B4 client: 409 refusal keeps the identity (8.4272ms)
+✔ B5 client: network error keeps the identity (8.8694ms)
+✔ B6 client: timeout keeps the identity (35.7446ms)
+✔ B7 client: malformed response keeps the identity (9.8086ms)
+✔ B8 client: identity scoping only clears the retired command (1.0215ms)
+✔ C1 regression: refused finish over real HTTP keeps the client identity (75.8493ms)
+✔ C2 full protocol: claim -> start -> renew -> finish(accepted) -> identity retired (5.5507ms)
+✔ H4 host webserver: wrong executor identity is 409, no state change (17.3285ms)
+✔ U10 unauthorized refusal metadata carries no payload or identity values (6.9471ms)
+✔ any hash field present without identity -> FAIL (0.1297ms)
+✔ refusal entries never carry reason, Authorization or raw identity (0.7268ms)
+✔ missing manifest reports manifest-missing and no identity (15.2568ms)
+✔ unreadable manifest is treated as missing, not as a crash (8.8371ms)
+✔ invalid JSON reports manifest-invalid (12.7462ms)
+✔ bad sourceCommit / generatedAt report manifest-invalid (28.2183ms)
+✔ missing tracked entry reports manifest-incomplete (a partial manifest is not usable) (20.1984ms)
+✔ post-generation edits are detected as source-mismatch (12.3605ms)
+✔ a deleted tracked file is a mismatch, not a pass (11.5985ms)
+✔ inspection is a start-time snapshot: later disk edits do not mutate an existing result (11.0127ms)
+✔ buildManifest covers every tracked file and refuses invalid inputs (14.6593ms)
+✔ assertClean refuses a dirty worktree (identity must describe a commit) (0.3547ms)
+✔ keeps the legacy keys and their meaning (2.0028ms)
+✔ queue counters are computed exactly as before (0.2111ms)
+✔ activeId only considers pending/claimed/sending (0.1529ms)
+✔ does not mutate the queue snapshot (0.3291ms)
+✔ identity may be null (manifest missing) without breaking the old surface (0.2287ms)
+✔ empty or missing queue state does not throw (0.1685ms)
+✔ body is JSON-serialisable (what the status route sends) (0.1779ms)
+
+✔ does not mutate the queue snapshot (0.3291ms)
+✔ identity may be null (manifest missing) without breaking the old surface (0.2287ms)
+✔ empty or missing queue state does not throw (0.1685ms)
+✔ body is JSON-serialisable (what the status route sends) (0.1779ms)
+ℹ tests 297
+ℹ suites 0
+ℹ pass 297
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1875.5153

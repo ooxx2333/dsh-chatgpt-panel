@@ -1,0 +1,20 @@
+branch: feat/v5.2-build-identity
+head: b88da2ca0b5e0eafb14ca8817e1e1ba4cd31cc66
+baseline: fe9088109e14d76d0c2f5b57f906418ea010dbd0
+status --porcelain:
+?? docs/probe/BUILD-IDENTITY.md
+?? docs/probe/V5.2-G3.5-RESULT.md
+?? docs/probe/evidence/V5.2-G3.5/
+log:
+b88da2c chore(v5.2-g3.5): build identity manifest for a213b06
+a213b06 feat(v5.2-g3.5): freeze a verifiable build identity at probe load and expose it on /v5/status
+diff --stat:
+ probe/build-identity.js                    | 161 ++++++++++++++++++++++++
+ probe/build-identity.json                  |  18 +++
+ probe/index.js                             |  29 ++---
+ probe/package.json                         |   3 +
+ probe/test/v52g35-build-identity.test.mjs  | 194 +++++++++++++++++++++++++++++
+ probe/test/v52g35-status-identity.test.mjs | 103 +++++++++++++++
+ probe/tools/make-build-identity.mjs        |  54 ++++++++
+ probe/v5-status.js                         |  46 +++++++
+ 8 files changed, 594 insertions(+), 14 deletions(-)

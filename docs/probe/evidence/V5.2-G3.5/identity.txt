@@ -1,0 +1,3 @@
+command: node probe/tools/make-build-identity.mjs --check
+
+identity ok: a213b0610f3796e71db95a95cebcc653ab31b0bb (2026-12-09T12:56:47.474Z)
