@@ -8,7 +8,18 @@
 // Restore also verifies the finished target directory against the manifest:
 // count, total bytes, per-file SHA256 and aggregate digest, and fails on extra,
 // missing or modified files.
-import { lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { digestEntries, sha256 } from './g364-release.js'
 
@@ -17,6 +28,113 @@ export const BACKUP_SCHEMA = 'g364-backup/1'
 
 const SHA256_RE = /^[0-9a-f]{64}$/
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+const IS_WINDOWS = process.platform === 'win32'
+
+/**
+ * What the platform actually gives us. Windows has no O_NOFOLLOW equivalent and
+ * `open()` follows junctions, so the fd read relies on comparing dev/ino/size/
+ * mtime between the pre-open lstat and the post-open fstat. That closes the
+ * common replace race but cannot prove the opened object is the one that was
+ * inspected; see the RESULT doc for the remaining TOCTOU window.
+ */
+export function fdReadSafety() {
+  const oNoFollow = !IS_WINDOWS && typeof constants.O_NOFOLLOW === 'number' ? true : false
+  return {
+    platform: process.platform,
+    oNoFollow,
+    identityCompare: 'dev+ino+size+mtime',
+    degraded: IS_WINDOWS,
+    note: IS_WINDOWS
+      ? 'Windows: open() follows junctions/symlinks; identity is compared after open, not before.'
+      : 'O_NOFOLLOW is used where the platform defines it.',
+  }
+}
+
+/** Split an absolute path into its filesystem root and the path segments below it. */
+function splitAbsolute(target) {
+  if (IS_WINDOWS) {
+    const unc = target.match(/^(\\\\[^\\]+\\[^\\]+)(\\.*)?$/)
+    if (unc) return { root: unc[1], parts: (unc[2] || '').split('\\').filter(Boolean) }
+    const drive = target.match(/^([A-Za-z]:)(\\.*)?$/)
+    if (drive) return { root: `${drive[1]}\\`, parts: (drive[2] || '').split('\\').filter(Boolean) }
+    return { root: '\\', parts: target.split('\\').filter(Boolean) }
+  }
+  return { root: '/', parts: target.split('/').filter(Boolean) }
+}
+
+/**
+ * lstat every ancestor of `absRoot` (the root itself is excluded and handled by
+ * classifyTargetRoot). Missing levels are allowed only as a contiguous missing
+ * suffix; a missing level followed by an existing one is unverifiable.
+ */
+export function inspectAncestorChain(absRoot, { requireAll = false } = {}) {
+  const { root, parts } = splitAbsolute(absRoot)
+  const levels = [{ path: root, isRootLevel: true }]
+  let current = root
+  for (const part of parts) {
+    current = join(current, part)
+    levels.push({ path: current })
+  }
+  const ancestors = levels.slice(0, Math.max(0, levels.length - 1))
+  const problems = []
+  let missingFrom = -1
+  for (let i = 0; i < ancestors.length; i += 1) {
+    const level = ancestors[i]
+    let st
+    try {
+      st = lstatSync(level.path)
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        if (missingFrom < 0) missingFrom = i
+        continue
+      }
+      problems.push({ code: 'TARGET_ANCESTOR_UNVERIFIABLE', path: level.path, index: i, error: error.code })
+      continue
+    }
+    if (missingFrom >= 0) {
+      problems.push({ code: 'TARGET_ANCESTOR_UNVERIFIABLE', path: level.path, index: i, error: 'MISSING_GAP' })
+      continue
+    }
+    if (st.isSymbolicLink()) problems.push({ code: 'TARGET_ANCESTOR_SYMLINK', path: level.path, index: i })
+    else if (!st.isDirectory()) problems.push({ code: 'TARGET_ANCESTOR_NOT_DIRECTORY', path: level.path, index: i })
+  }
+  if (requireAll && missingFrom >= 0) {
+    problems.push({ code: 'TARGET_ANCESTOR_MISSING', path: ancestors[missingFrom].path, index: missingFrom })
+  }
+  return { ok: problems.length === 0, problems, missingFrom }
+}
+
+function sameObject(a, b) {
+  if (!a || !b) return false
+  if (!Number.isFinite(a.ino) || a.ino === 0) return true // platform gives no stable id: degraded
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs
+}
+
+/**
+ * Open, type-check, identity-check and read one file through a single handle.
+ * Returns `{ bytes }` or `{ code }`. The pre-open lstat is passed in so the
+ * caller can keep its existing "is this a link / a regular file" decisions.
+ */
+export function readVerifiedFile(file, before) {
+  const flags = IS_WINDOWS ? constants.O_RDONLY : constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)
+  let fd
+  try {
+    fd = openSync(file, flags)
+  } catch (error) {
+    return { code: error.code === 'ENOENT' ? 'BACKUP_FILE_MISSING' : 'BACKUP_UNREADABLE', error: error.code }
+  }
+  try {
+    const st = fstatSync(fd)
+    if (!st.isFile()) return { code: 'BACKUP_UNSUPPORTED_TYPE' }
+    if (before && !sameObject(before, st)) return { code: 'BACKUP_FILE_REPLACED' }
+    const bytes = readFileSync(fd)
+    return { bytes, stat: st }
+  } catch (error) {
+    return { code: 'BACKUP_UNREADABLE', error: error.code }
+  } finally {
+    closeSync(fd)
+  }
+}
 
 function walk(root, base = root, acc = []) {
   for (const name of readdirSync(base).sort()) {
@@ -239,6 +357,13 @@ export function restoreBackup({ backupDir, toDir, manifest }) {
   }
 
   const root = resolve(toDir)
+  // Every level between the filesystem root and the target root must be a real
+  // directory: a junction anywhere on that chain would redirect the restore
+  // outside the intended tree. This uses lstat per level, not resolve().
+  const ancestors = inspectAncestorChain(root)
+  if (!ancestors.ok) {
+    return { ok: false, restored: 0, problems: ancestors.problems, verification: null }
+  }
   const rootKind = classifyTargetRoot(root)
   if (rootKind === 'link') {
     return { ok: false, restored: 0, problems: [{ code: 'TARGET_ROOT_SYMLINK', path: root }], verification: null }
@@ -253,6 +378,12 @@ export function restoreBackup({ backupDir, toDir, manifest }) {
     mkdirSync(root, { recursive: true })
     if (classifyTargetRoot(root) !== 'directory') {
       return { ok: false, restored: 0, problems: [{ code: 'TARGET_ROOT_UNVERIFIABLE', path: root }], verification: null }
+    }
+    // Re-walk the chain now that the target exists: every level must be a real
+    // directory, and no level may have turned into a link during mkdir.
+    const after = inspectAncestorChain(root, { requireAll: true })
+    if (!after.ok) {
+      return { ok: false, restored: 0, problems: after.problems, verification: null }
     }
   } else if (readdirSync(root).length > 0) {
     return { ok: false, restored: 0, problems: [{ code: 'TARGET_NOT_EMPTY' }], verification: null }
@@ -295,7 +426,12 @@ export function restoreBackup({ backupDir, toDir, manifest }) {
       problems.push({ code: 'BACKUP_UNSUPPORTED_TYPE', path: entry.path })
       continue
     }
-    const bytes = readFileSync(source)
+    const read = readVerifiedFile(source, st)
+    if (read.code) {
+      problems.push({ code: read.code, path: entry.path })
+      continue
+    }
+    const bytes = read.bytes
     if (bytes.length !== entry.bytes) {
       problems.push({ code: 'BACKUP_SIZE_MISMATCH', path: entry.path })
       continue
@@ -313,7 +449,8 @@ export function restoreBackup({ backupDir, toDir, manifest }) {
     mkdirSync(join(target, '..'), { recursive: true })
     writeFileSync(target, bytes)
     const written = lstatSync(target)
-    if (!written.isFile() || sha256(readFileSync(target)) !== entry.sha256) {
+    const reread = written.isFile() ? readVerifiedFile(target, written) : { code: 'RESTORE_HASH_MISMATCH' }
+    if (reread.code || sha256(reread.bytes) !== entry.sha256) {
       return { ok: false, restored: 0, problems: [{ code: 'RESTORE_HASH_MISMATCH', path: entry.path }], verification: null }
     }
   }

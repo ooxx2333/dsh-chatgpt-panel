@@ -1,4 +1,4 @@
-﻿// V5.2-G3.6.4: deterministic release builder + verifier.
+// V5.2-G3.6.4: deterministic release builder + verifier.
 //
 // A release is built *from a Git commit*, not from a checked-out worktree:
 // every shipped file is read with `git show <commit>:probe/<path>`, so the
@@ -10,7 +10,20 @@
 // and also rewrite the manifest. The digest only makes changes *detectable*.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, relative } from 'node:path'
 
 export const MANIFEST_FILE = 'release-manifest.json'
@@ -20,6 +33,38 @@ export const STAGING_MARK = '.staging-'
 const PREFIX = 'probe/'
 const DEV_DIR = /^(test|test-spec|tools)(\/|$)/
 const SAFE_PATH = /^[A-Za-z0-9._/-]+$/
+const IS_WINDOWS = process.platform === 'win32'
+
+function sameObject(a, b) {
+  if (!a || !b) return false
+  if (!Number.isFinite(a.ino) || a.ino === 0) return true // no stable id on this platform: degraded
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs
+}
+
+/**
+ * Open, type-check, identity-check and read one file through a single handle.
+ * Windows has no O_NOFOLLOW, so identity is compared after open: this narrows
+ * the replace race but does not eliminate it (documented in the RESULT doc).
+ */
+export function readFileThroughHandle(file, before) {
+  const flags = IS_WINDOWS ? constants.O_RDONLY : constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)
+  let fd
+  try {
+    fd = openSync(file, flags)
+  } catch (error) {
+    return { code: error.code === 'ENOENT' ? 'FILE_MISSING' : 'FILE_UNREADABLE', error: error.code }
+  }
+  try {
+    const st = fstatSync(fd)
+    if (!st.isFile()) return { code: 'UNSUPPORTED_TYPE' }
+    if (before && !sameObject(before, st)) return { code: 'FILE_REPLACED' }
+    return { bytes: readFileSync(fd), stat: st }
+  } catch (error) {
+    return { code: 'FILE_UNREADABLE', error: error.code }
+  } finally {
+    closeSync(fd)
+  }
+}
 
 function gitBuffer(repo, args) {
   return execFileSync('git', ['-C', repo, ...args], {
@@ -119,11 +164,15 @@ export function buildRelease({ repo, commit, outDir, files: override }) {
   const files = listReleaseFiles(repo, full, override)
 
   let exists = false
+  let rootLink = false
   try {
-    exists = statSync(outDir).isDirectory()
+    const st = lstatSync(outDir)
+    exists = st.isDirectory()
+    rootLink = st.isSymbolicLink()
   } catch {
     exists = false
   }
+  if (rootLink) throw new Error(`refusing to build into a symlink or junction: ${outDir}`)
   if (exists) {
     const present = readdirSync(outDir)
     if (present.length === 0) {
@@ -184,7 +233,7 @@ function scanRelease(root, base = root, acc = { files: [], links: [], unsupporte
     const st = lstatSync(abs)
     if (st.isSymbolicLink()) acc.links.push({ path: rel })
     else if (st.isDirectory()) scanRelease(root, abs, acc)
-    else if (st.isFile()) acc.files.push(rel)
+    else if (st.isFile()) acc.files.push({ path: rel, stat: st })
     else acc.unsupported.push({ path: rel })
   }
   return acc
@@ -196,28 +245,42 @@ export function readManifest(dir, manifestPath = join(dir, MANIFEST_FILE)) {
 
 /**
  * Recompute the directory against the manifest and report every divergence.
- * `reasons[].code`: MANIFEST_MISSING | FILE_MISSING | FILE_EXTRA | FILE_MODIFIED |
- * COUNT_MISMATCH | DIGEST_MISMATCH.
+ * `reasons[].code`: RELEASE_ROOT_MISSING | RELEASE_ROOT_SYMLINK |
+ * RELEASE_ROOT_NOT_DIRECTORY | MANIFEST_MISSING | MANIFEST_SYMLINK |
+ * MANIFEST_NOT_A_FILE | MANIFEST_UNREADABLE | FILE_MISSING | FILE_EXTRA |
+ * FILE_MODIFIED | FILE_REPLACED | FILE_UNREADABLE | COUNT_MISMATCH | DIGEST_MISMATCH.
+ *
+ * Files (including the manifest) are read through a single handle and the
+ * handle's identity is compared with the lstat from the directory scan. On
+ * Windows this narrows, but cannot eliminate, the replace race.
  */
 export function verifyRelease({ dir, manifest: given }) {
+  const fail = (code) => ({ ok: false, reasons: [{ code }], fileCount: 0, totalBytes: 0, digest: null })
+  let rootStat
+  try {
+    rootStat = lstatSync(dir)
+  } catch {
+    return fail('RELEASE_ROOT_MISSING')
+  }
+  if (rootStat.isSymbolicLink()) return fail('RELEASE_ROOT_SYMLINK')
+  if (!rootStat.isDirectory()) return fail('RELEASE_ROOT_NOT_DIRECTORY')
+
   let manifest = given
   if (!manifest) {
     let manifestStat
     try {
       manifestStat = lstatSync(join(dir, MANIFEST_FILE))
     } catch {
-      return { ok: false, reasons: [{ code: 'MANIFEST_MISSING' }], fileCount: 0, totalBytes: 0, digest: null }
+      return fail('MANIFEST_MISSING')
     }
-    if (manifestStat.isSymbolicLink()) {
-      return { ok: false, reasons: [{ code: 'MANIFEST_SYMLINK' }], fileCount: 0, totalBytes: 0, digest: null }
-    }
-    if (!manifestStat.isFile()) {
-      return { ok: false, reasons: [{ code: 'MANIFEST_NOT_A_FILE' }], fileCount: 0, totalBytes: 0, digest: null }
-    }
+    if (manifestStat.isSymbolicLink()) return fail('MANIFEST_SYMLINK')
+    if (!manifestStat.isFile()) return fail('MANIFEST_NOT_A_FILE')
+    const read = readFileThroughHandle(join(dir, MANIFEST_FILE), manifestStat)
+    if (read.code) return fail('MANIFEST_UNREADABLE')
     try {
-      manifest = readManifest(dir)
+      manifest = JSON.parse(read.bytes.toString('utf8'))
     } catch {
-      return { ok: false, reasons: [{ code: 'MANIFEST_UNREADABLE' }], fileCount: 0, totalBytes: 0, digest: null }
+      return fail('MANIFEST_UNREADABLE')
     }
   }
   const reasons = []
@@ -227,17 +290,21 @@ export function verifyRelease({ dir, manifest: given }) {
   for (const link of scan.links) reasons.push({ code: 'LINK_IN_RELEASE', path: link.path })
   for (const other of scan.unsupported) reasons.push({ code: 'UNSUPPORTED_TYPE', path: other.path })
   for (const file of scan.files) {
-    if (file === MANIFEST_FILE) continue
-    present.add(file)
-    const bytes = readFileSync(join(dir, file))
-    actual.push({ path: file, bytes: bytes.length, sha256: sha256(bytes) })
+    if (file.path === MANIFEST_FILE) continue
+    present.add(file.path)
+    const read = readFileThroughHandle(join(dir, file.path), file.stat)
+    if (read.code) {
+      reasons.push({ code: read.code, path: file.path })
+      continue
+    }
+    actual.push({ path: file.path, bytes: read.bytes.length, sha256: sha256(read.bytes) })
   }
   const expected = new Map(manifest.files.map((f) => [f.path, f]))
   for (const entry of manifest.files) {
     if (!present.has(entry.path)) reasons.push({ code: 'FILE_MISSING', path: entry.path })
     else {
       const found = actual.find((a) => a.path === entry.path)
-      if (found.sha256 !== entry.sha256 || found.bytes !== entry.bytes) {
+      if (found && (found.sha256 !== entry.sha256 || found.bytes !== entry.bytes)) {
         reasons.push({ code: 'FILE_MODIFIED', path: entry.path })
       }
     }
