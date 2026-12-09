@@ -1,4 +1,4 @@
-﻿// V5.2-G3.6.6 T3.1: isolated junction-switch and rollback lifecycle drill.
+// V5.2-G3.6.6 T3.1: isolated junction-switch and rollback lifecycle drill.
 //
 // All junctions live under the OS temp root created by this drill. Nothing here
 // touches the real deployment junction, the real Host, profile, queue or state.
@@ -107,12 +107,36 @@ const canon = (p) => realpathSync.native(p)
 
 /**
  * Move `current` to `target` with a two-rename swap, keeping the old junction as
- * `current.prev-<ts>`. `stopAfterPrepare` simulates a crash after the new
- * junction exists but before the swap; `failBeforeSwap` simulates a rename
- * failure. Returns the four facts separately.
+ * `current.prev-<ts>`. Injection points for T3.2:
+ *   stopAfterPrepare   — crash after `current.next` exists, before any rename;
+ *   failBeforeSwap     — rename failure before the swap starts;
+ *   failBetweenRenames — first rename (current→prev) succeeded, second fails;
+ *   stopAfterSwap      — both renames succeeded but verification never ran.
+ * Returns the four facts separately plus `recovered`/`orphan` for the injected
+ * failure paths.
  */
-export function switchCurrent({ current, target, validate = null, stopAfterPrepare = false, failBeforeSwap = false, now = Date.now() }) {
-  const facts = { ok: false, filesRestored: null, junctionSwitched: false, currentPointsTo: null, identityAccepted: null, stage: 'start', error: null, previous: null }
+export function switchCurrent({
+  current,
+  target,
+  validate = null,
+  stopAfterPrepare = false,
+  failBeforeSwap = false,
+  failBetweenRenames = false,
+  stopAfterSwap = false,
+  now = Date.now(),
+}) {
+  const facts = {
+    ok: false,
+    filesRestored: null,
+    junctionSwitched: false,
+    currentPointsTo: null,
+    identityAccepted: null,
+    stage: 'start',
+    error: null,
+    previous: null,
+    recovered: null,
+    orphan: null,
+  }
   const targetReal = (() => {
     try {
       return canon(target)
@@ -174,9 +198,17 @@ export function switchCurrent({ current, target, validate = null, stopAfterPrepa
       renameSync(current, prev)
       facts.previous = prev
     }
+    if (failBetweenRenames) throw new Error('INJECTED_BETWEEN_RENAMES')
     renameSync(next, current)
+    if (stopAfterSwap) {
+      facts.junctionSwitched = true
+      facts.currentPointsTo = junctionTarget(current)
+      facts.stage = 'interrupted-after-swap'
+      facts.error = 'INTERRUPTED_AFTER_SWAP'
+      return facts
+    }
   } catch (error) {
-    facts.stage = 'swap'
+    facts.stage = facts.previous ? 'between-renames' : 'swap'
     facts.error = `SWAP_FAILED:${error.message}`
     // Best-effort restore of the original link so the caller never sees a
     // half-swapped `current`.
@@ -185,6 +217,8 @@ export function switchCurrent({ current, target, validate = null, stopAfterPrepa
     } catch {
       /* the caller inspects the directory to decide the terminal state */
     }
+    facts.recovered = hadCurrent ? junctionTarget(current) === currentReal : junctionTarget(current) === null
+    if (existsSync(next)) facts.orphan = next
     return facts
   }
   const after = junctionTarget(current)
@@ -403,6 +437,133 @@ export function runSwitchDrill({ releaseDir, identityPath, repoRoot }) {
     'repeated deploy/rollback is stable',
     { allOk: true, finalA: true, filesSame: true },
     { allOk: s1.ok && s2.ok && s3.ok && s4.ok, finalA: junctionTarget(current) === canon(A), filesSame: sameEntries(baseline, files(A)) },
+  )
+
+  // ---------- T3.2: real restore rollback, corrupt-backup refusal, injected
+  // ---------- between-rename failure --------------------------------
+
+  const verifyDirIdentity = (dir) => {
+    try {
+      const id = JSON.parse(readFileSync(join(dir, 'build-identity.json'), 'utf8'))
+      const names = Object.keys(id.files ?? {})
+      const bad = names.filter((name) => sha256(readFileSync(join(dir, name))) !== id.files[name])
+      return { ok: names.length > 0 && bad.length === 0, sourceCommit: id.sourceCommit, filesChecked: names.length, mismatches: bad.length }
+    } catch (error) {
+      return { ok: false, error: error.message, filesChecked: 0, mismatches: 0 }
+    }
+  }
+
+  // T15 / T32-1: the old release directory is really lost, really restored from
+  // backup, then the junction is switched back and independently re-verified.
+  const s5 = switchCurrent({ current, target: B })
+  const aLost = join(work, 'A-lost')
+  renameSync(A, aLost)
+  const restoreA = restoreBackup({ backupDir: backupA, toDir: A })
+  const restoredIdentity = verifyDirIdentity(A)
+  const s6 = switchCurrent({ current, target: A })
+  const aAfterRestore = files(A)
+  const backupVerified = restoreA.ok
+  const filesRestored = sameEntries(baseline, aAfterRestore)
+  const restoreTargetVerified = verifyBackup({ dir: backupA, manifest: backupManifest }).ok
+  record(
+    'T15',
+    'T32-1 real restore from backup then switch back',
+    {
+      backupVerified: true,
+      filesRestored: true,
+      restoreTargetVerified: true,
+      junctionSwitched: true,
+      currentPointsTo: 'A',
+      identityAccepted: true,
+      rollbackSuccess: true,
+    },
+    {
+      backupVerified,
+      filesRestored,
+      restoreTargetVerified,
+      junctionSwitched: s6.junctionSwitched,
+      currentPointsTo: junctionTarget(current) === canon(A) ? 'A' : 'OTHER',
+      identityAccepted: restoredIdentity.ok,
+      rollbackSuccess: s5.ok && backupVerified && filesRestored && restoreTargetVerified && s6.ok && restoredIdentity.ok,
+    },
+    { identity: restoredIdentity, digestAfterRestore: independentDigest(aAfterRestore) },
+  )
+
+  // T16 / T32-2: corrupt backup must be refused by the REAL restoreBackup, with
+  // a distinct code, and must not masquerade as TARGET_MISSING.
+  const s7 = switchCurrent({ current, target: B })
+  const aLost2 = join(work, 'A-lost-2')
+  renameSync(A, aLost2)
+  const corrupt2 = join(work, 'backups', 'A-corrupt-2')
+  cpSync(backupA, corrupt2, { recursive: true })
+  writeFileSync(join(corrupt2, 'queue.js'), 'corrupted-content\n')
+  const restoreCorrupt = restoreBackup({ backupDir: corrupt2, toDir: A })
+  const partialFiles = existsSync(A) ? files(A).length : 0
+  const codeOf = (result) => result.problems?.[0]?.code ?? null
+  record(
+    'T16',
+    'T32-2 corrupt backup refused by real restoreBackup',
+    { restoreOk: false, codeIsCorrupt: true, notTargetMissing: true, currentStillB: true },
+    {
+      restoreOk: restoreCorrupt.ok,
+      codeIsCorrupt: ['BACKUP_FILE_CORRUPT', 'BACKUP_SIZE_MISMATCH', 'BACKUP_FILE_MISSING'].includes(codeOf(restoreCorrupt)),
+      notTargetMissing: codeOf(restoreCorrupt) !== 'TARGET_MISSING',
+      currentStillB: junctionTarget(current) === canon(B),
+    },
+    { code: codeOf(restoreCorrupt), problems: restoreCorrupt.problems, partialFilesAfterFailure: partialFiles, restoredCount: restoreCorrupt.restored },
+  )
+
+  // Clean up the failed partial restore: A must come back from the good backup.
+  if (existsSync(A)) rmSync(A, { recursive: true, force: true })
+  const restoreA2 = restoreBackup({ backupDir: backupA, toDir: A })
+
+  // T17 / T32-3a: fail between the two renames — current→prev succeeded.
+  const between = switchCurrent({ current, target: A, failBetweenRenames: true })
+  record(
+    'T17',
+    'T32-3a injected failure between renames recovers the old junction',
+    { ok: false, stage: 'between-renames', recovered: true, currentPointsTo: 'B', orphanNext: true },
+    {
+      ok: between.ok,
+      stage: between.stage,
+      recovered: between.recovered,
+      currentPointsTo: junctionTarget(current) === canon(B) ? 'B' : 'OTHER',
+      orphanNext: between.orphan !== null && existsSync(between.orphan),
+    },
+    { error: between.error, orphan: between.orphan, previousKept: between.previous !== null && existsSync(between.previous) },
+  )
+  if (between.orphan) removeLink(between.orphan)
+  if (between.previous && existsSync(between.previous)) removeLink(between.previous)
+
+  // T18 / T32-3b: both renames succeeded but verification never ran — must not
+  // be reported as success even though `current` already points at A.
+  const afterSwap = switchCurrent({ current, target: A, stopAfterSwap: true })
+  const afterSwapTarget = junctionTarget(current)
+  record(
+    'T18',
+    'T32-3b interruption after swap is not a success terminal state',
+    { ok: false, stage: 'interrupted-after-swap', junctionSwitched: true, currentPointsTo: 'A' },
+    {
+      ok: afterSwap.ok,
+      stage: afterSwap.stage,
+      junctionSwitched: afterSwap.junctionSwitched,
+      currentPointsTo: afterSwapTarget === canon(A) ? 'A' : 'OTHER',
+    },
+    { error: afterSwap.error },
+  )
+
+  // T19: after the injected-failure sequence the environment is still coherent.
+  const finalTarget = junctionTarget(current)
+  record(
+    'T19',
+    'after injected failures current=A and the tree is unchanged',
+    { currentPointsTo: 'A', filesSame: true, identityOk: true },
+    {
+      currentPointsTo: finalTarget === canon(A) ? 'A' : 'OTHER',
+      filesSame: sameEntries(baseline, files(A)),
+      identityOk: verifyDirIdentity(A).ok,
+    },
+    { restoreA2Ok: restoreA2.ok, digest: independentDigest(files(A)) },
   )
 
   const report = {
