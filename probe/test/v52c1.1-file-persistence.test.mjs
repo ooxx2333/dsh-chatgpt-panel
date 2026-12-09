@@ -125,18 +125,20 @@ test('F2 the file never receives the raw reason, the Authorization header or the
   assert.deepEqual(Object.keys(row).sort(), ['at', 'authorized', 'code', 'commandIdFormat', 'commandIdPresent', 'event', 'hasClientId', 'hasEpoch'])
 })
 
-test('F3 a failed file write is reported and does not crash the handler', async (t) => {
+test('F3 a failed file write does not change the refusal status or crash the handler', async (t) => {
   const h = await harness(t)
   lockChannel(h)
   // Occupy the log path with a directory so appendFileSync() fails with EISDIR.
   mkdirSync(join(h.dir, LOG))
   const out = await postJson(h.base, { reason: 'write fails' })
-  assert.equal(out.status, 500)
+  // V5.2-G3.1/D2: the audit failure is counted and swallowed, so the refusal
+  // keeps its own status instead of turning into a 500.
+  assert.ok(out.status === 401 || out.status === 403)
   assert.equal(out.body.ok, false)
-  // The handler survived: a later request is still answered (same 500 here,
-  // because the path is still blocked; the point is that the server is alive).
+  // The handler survived: a later request is still answered the same way.
   const again = await postJson(h.base, { reason: 'still fails' })
-  assert.equal(again.status, 500)
+  assert.equal(again.status, out.status)
+  assert.equal(again.body.ok, false)
 })
 
 test('F4 an authorised over-long reason is bounded in the file and in the queue state', async (t) => {

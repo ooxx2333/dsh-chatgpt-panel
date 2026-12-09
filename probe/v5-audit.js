@@ -46,21 +46,28 @@ export function createRefusalAudit({
   let windowStart = now()
   let written = 0
   let suppressed = 0
+  let failed = 0
   let total = 0
   let lastSuppressedAt = null
   const history = []
 
   function rotate(at) {
     if (at - windowStart < windowMs) return
-    history.push({ windowStart: new Date(windowStart).toISOString(), written, suppressed })
+    history.push({ windowStart: new Date(windowStart).toISOString(), written, suppressed, failed })
     if (history.length > historyLimit) history.splice(0, history.length - historyLimit)
     windowStart = at
     written = 0
     suppressed = 0
+    failed = 0
   }
 
-  // Records one refusal. Returns whether it was written or suppressed; both are
-  // counted so the report can reconcile total = written + suppressed.
+  // Records one refusal. Returns whether it was written, suppressed or failed;
+  // the three counters reconcile as total = written + suppressed + failed.
+  //
+  // V5.2-G3.1: the append is attempted before `written` moves. A storage error
+  // is caught here (never thrown at the caller, so a refusal keeps its HTTP
+  // status) and counted as `failed`; it must not consume one of the 30 write
+  // slots, otherwise a single bad disk would silence the log for a minute.
   function refuse({ event = 'result-refused', code = null, commandId, hasClientId = false, hasEpoch = false, clientId = null, epoch = null } = {}) {
     const at = now()
     rotate(at)
@@ -68,7 +75,7 @@ export function createRefusalAudit({
     if (written >= maxPerWindow) {
       suppressed += 1
       lastSuppressedAt = at
-      return { written: false, suppressed: true }
+      return { written: false, suppressed: true, failed: false }
     }
     const id = safeCommandId(commandId)
     const entry = {
@@ -84,9 +91,14 @@ export function createRefusalAudit({
     if (id.hash) entry.commandIdHash = id.hash
     if (typeof clientId === 'string' && clientId.length <= IDENTITY_MAX_LENGTH) entry.clientIdHash = fingerprint(clientId)
     if (typeof epoch === 'string' && epoch.length <= IDENTITY_MAX_LENGTH) entry.epochHash = fingerprint(epoch)
+    try {
+      append('v5-commands.ndjson', entry)
+    } catch (error) {
+      failed += 1
+      return { written: false, suppressed: false, failed: true, error: String(error?.message ?? error) }
+    }
     written += 1
-    append('v5-commands.ndjson', entry)
-    return { written: true, suppressed: false }
+    return { written: true, suppressed: false, failed: false }
   }
 
   // Bounded snapshot: fixed size regardless of how many refusals arrived.
@@ -99,6 +111,8 @@ export function createRefusalAudit({
       total,
       written,
       suppressed,
+      failed,
+      failedInCurrentWindow: failed,
       droppedInCurrentWindow: suppressed,
       lastSuppressedAt: lastSuppressedAt === null ? null : new Date(lastSuppressedAt).toISOString(),
       historyLimit,

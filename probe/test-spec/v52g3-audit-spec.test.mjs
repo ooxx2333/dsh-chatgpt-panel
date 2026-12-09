@@ -1,8 +1,8 @@
-// V5.2-G3 spec assertions that the current implementation does NOT satisfy.
-//
-// Every test here encodes a requirement from the G3 brief, not current
-// behaviour. A red test is evidence of a defect; the companion
-// v52g3-audit-limiter.test.mjs documents what actually happens today.
+// V5.2-G3 spec assertions. Before V5.2-G3.1 the append-failure cases were red
+// (evidence kept in docs/probe/evidence/V5.2-G3-spec-gaps.txt); after the fix
+// they assert the required behaviour and pass. The assertions themselves were
+// never weakened: written must track persisted records and a storage failure
+// must not change the refusal's HTTP status.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
@@ -17,21 +17,16 @@ function brokenAudit(onAppend) {
 
 test('SPEC: a failed append must not increment written', () => {
   const audit = brokenAudit(() => { throw new Error('disk full') })
-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }))
-  // Requirement 7: written must track persisted records, so a failed write must
-  // leave written at 0.
+  audit.refuse({ event: 'channel-release-refused' })
+  // Requirement 7: written must track persisted records.
   assert.equal(audit.stats().written, 0)
 })
 
 test('SPEC: a failed append must not be reported as written:true', () => {
   const audit = brokenAudit(() => { throw new Error('disk full') })
-  let result
-  try {
-    result = audit.refuse({ event: 'channel-release-refused' })
-  } catch {
-    result = null
-  }
+  const result = audit.refuse({ event: 'channel-release-refused' })
   assert.notEqual(result?.written, true)
+  assert.equal(result?.failed, true)
 })
 
 test('SPEC: written must equal the number of lines actually persisted', () => {
@@ -41,7 +36,7 @@ test('SPEC: written must equal the number of lines actually persisted', () => {
     lines.push(JSON.stringify(entry))
   })
   audit.refuse({ event: 'channel-release-refused' })
-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }))
+  audit.refuse({ event: 'channel-release-refused' })
   assert.equal(audit.stats().written, lines.length)
 })
 
@@ -52,7 +47,7 @@ test('SPEC: a partial write is not counted as persisted', () => {
     persisted += line.slice(0, 10)
     throw new Error('short write')
   })
-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }))
+  audit.refuse({ event: 'channel-release-refused' })
   const completeLines = persisted.split('\n').filter((l) => l.trim() !== '' && l.trim().startsWith('{') && l.trim().endsWith('}'))
   assert.equal(audit.stats().written, completeLines.length)
 })
@@ -76,9 +71,9 @@ test('SPEC: audit append failure must not turn a refusal into HTTP 500', async (
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ reason: 'x' }),
     })
-    // Requirement 6: a storage failure must not crash the Host; the refusal
-    // decision itself (403) must still be answered.
+    // Requirement 6: a storage failure must not change the refusal decision.
     assert.equal(response.status, 403)
+    assert.equal((await response.json()).code, 'RELEASE_DISABLED')
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }

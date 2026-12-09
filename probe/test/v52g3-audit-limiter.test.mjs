@@ -56,7 +56,7 @@ test('window boundary: 59999 ms still counts, 60000 ms rotates', () => {
   const stats = audit.stats()
   assert.equal(stats.written, 1)
   assert.equal(stats.retainedWindows, 1)
-  assert.deepEqual(stats.history[0], { windowStart: new Date(1_700_000_000_000).toISOString(), written: 2, suppressed: 0 })
+  assert.deepEqual(stats.history[0], { windowStart: new Date(1_700_000_000_000).toISOString(), written: 2, suppressed: 0, failed: 0 })
   assert.equal(entries.length, 3)
 })
 
@@ -161,10 +161,17 @@ test('invalid clock (NaN) throws on the first refusal', () => {
   assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), RangeError)
 })
 
-test('append failure surfaces as a throw from refuse()', () => {
+test('append failure is counted as failed and not thrown (V5.2-G3.1)', () => {
   const audit = createRefusalAudit({
     append: () => { throw new Error('disk full') },
     now: () => 1_700_000_000_000,
   })
-  assert.throws(() => audit.refuse({ event: 'channel-release-refused' }), /disk full/)
+  const out = audit.refuse({ event: 'channel-release-refused' })
+  assert.equal(out.written, false)
+  assert.equal(out.failed, true)
+  assert.equal(out.error, 'disk full')
+  const stats = audit.stats()
+  assert.equal(stats.written, 0)
+  assert.equal(stats.failed, 1)
+  assert.equal(stats.total, 1)
 })
