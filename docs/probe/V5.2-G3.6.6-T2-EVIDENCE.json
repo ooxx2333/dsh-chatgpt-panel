@@ -1,0 +1,285 @@
+{
+  "task": "V5.2-G3.6.6 T2",
+  "identityCommit": "00d5fed01c43bf64f55c732a01e06e4a443414b5",
+  "codeBase": "4724e4827caadc0c089073b6c479f97fa6c555fb",
+  "build": {
+    "ok": true,
+    "outDir": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\g366t2-staging\\release-00d5fed",
+    "manifest": {
+      "schema": "g364-release/1",
+      "generator": "probe/tools/g364-release.js",
+      "sourceCommit": "00d5fed01c43bf64f55c732a01e06e4a443414b5",
+      "commitTime": "2026-12-09T23:00:53+08:00",
+      "releaseRoot": "probe",
+      "fileCount": 15,
+      "totalBytes": 146800,
+      "digest": "b2a584010bec9e63a33bb3aff8a879e3476ca584aa991c355cba1666fafd48b7",
+      "files": [
+        {
+          "path": "README.md",
+          "bytes": 5736,
+          "sha256": "56c7bd5902edfd0f45139ddb58ccc635cb2b34d5b1fbb5f5b8f7e2838fb69ae4"
+        },
+        {
+          "path": "build-identity.js",
+          "bytes": 8218,
+          "sha256": "95fabe457182a9a899d0605a0ffe9345be635b0495bda5ccad1c63ef947fc5cf"
+        },
+        {
+          "path": "build-identity.json",
+          "bytes": 1197,
+          "sha256": "b141598be1791e879dcb832c8b402a0193d9d91640b9cb5739a284d523c0d965"
+        },
+        {
+          "path": "client.js",
+          "bytes": 75996,
+          "sha256": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803"
+        },
+        {
+          "path": "cordis.patch.yml",
+          "bytes": 87,
+          "sha256": "1c96f56c84b2516c9e5d81b0c6a67541668f06d475b4ed08f3a294b231e7b2bf"
+        },
+        {
+          "path": "index.js",
+          "bytes": 11246,
+          "sha256": "ab857438a71e97c0fb9fea4b204da866c6a432b6ad2953b9e73dcf2087200653"
+        },
+        {
+          "path": "load-probe.js",
+          "bytes": 2288,
+          "sha256": "e3054ff451773591d1397cb0d1c73bd1cc481b59ce223c117ae9e966cbd2f17a"
+        },
+        {
+          "path": "package.json",
+          "bytes": 924,
+          "sha256": "8c35d7a4ad82a97124df089df9fef99c5bef07bad0016b7df4c45f4ae826d95a"
+        },
+        {
+          "path": "queue.js",
+          "bytes": 14103,
+          "sha256": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722"
+        },
+        {
+          "path": "release-auth.js",
+          "bytes": 2706,
+          "sha256": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5"
+        },
+        {
+          "path": "v5-audit.js",
+          "bytes": 10020,
+          "sha256": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0"
+        },
+        {
+          "path": "v5-endpoints.js",
+          "bytes": 4394,
+          "sha256": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578"
+        },
+        {
+          "path": "v5-http.js",
+          "bytes": 5097,
+          "sha256": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717"
+        },
+        {
+          "path": "v5-release.js",
+          "bytes": 3191,
+          "sha256": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c"
+        },
+        {
+          "path": "v5-status.js",
+          "bytes": 1597,
+          "sha256": "66c328a61ac342ad24f19c597fbe76fb03c3bad527f5a046a5100057f80856ef"
+        }
+      ]
+    }
+  },
+  "verify": {
+    "ok": true,
+    "reasons": [],
+    "fileCount": 15,
+    "totalBytes": 146800,
+    "digest": "b2a584010bec9e63a33bb3aff8a879e3476ca584aa991c355cba1666fafd48b7",
+    "manifest": {
+      "schema": "g364-release/1",
+      "generator": "probe/tools/g364-release.js",
+      "sourceCommit": "00d5fed01c43bf64f55c732a01e06e4a443414b5",
+      "commitTime": "2026-12-09T23:00:53+08:00",
+      "releaseRoot": "probe",
+      "fileCount": 15,
+      "totalBytes": 146800,
+      "digest": "b2a584010bec9e63a33bb3aff8a879e3476ca584aa991c355cba1666fafd48b7",
+      "files": [
+        {
+          "path": "README.md",
+          "bytes": 5736,
+          "sha256": "56c7bd5902edfd0f45139ddb58ccc635cb2b34d5b1fbb5f5b8f7e2838fb69ae4"
+        },
+        {
+          "path": "build-identity.js",
+          "bytes": 8218,
+          "sha256": "95fabe457182a9a899d0605a0ffe9345be635b0495bda5ccad1c63ef947fc5cf"
+        },
+        {
+          "path": "build-identity.json",
+          "bytes": 1197,
+          "sha256": "b141598be1791e879dcb832c8b402a0193d9d91640b9cb5739a284d523c0d965"
+        },
+        {
+          "path": "client.js",
+          "bytes": 75996,
+          "sha256": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803"
+        },
+        {
+          "path": "cordis.patch.yml",
+          "bytes": 87,
+          "sha256": "1c96f56c84b2516c9e5d81b0c6a67541668f06d475b4ed08f3a294b231e7b2bf"
+        },
+        {
+          "path": "index.js",
+          "bytes": 11246,
+          "sha256": "ab857438a71e97c0fb9fea4b204da866c6a432b6ad2953b9e73dcf2087200653"
+        },
+        {
+          "path": "load-probe.js",
+          "bytes": 2288,
+          "sha256": "e3054ff451773591d1397cb0d1c73bd1cc481b59ce223c117ae9e966cbd2f17a"
+        },
+        {
+          "path": "package.json",
+          "bytes": 924,
+          "sha256": "8c35d7a4ad82a97124df089df9fef99c5bef07bad0016b7df4c45f4ae826d95a"
+        },
+        {
+          "path": "queue.js",
+          "bytes": 14103,
+          "sha256": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722"
+        },
+        {
+          "path": "release-auth.js",
+          "bytes": 2706,
+          "sha256": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5"
+        },
+        {
+          "path": "v5-audit.js",
+          "bytes": 10020,
+          "sha256": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0"
+        },
+        {
+          "path": "v5-endpoints.js",
+          "bytes": 4394,
+          "sha256": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578"
+        },
+        {
+          "path": "v5-http.js",
+          "bytes": 5097,
+          "sha256": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717"
+        },
+        {
+          "path": "v5-release.js",
+          "bytes": 3191,
+          "sha256": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c"
+        },
+        {
+          "path": "v5-status.js",
+          "bytes": 1597,
+          "sha256": "66c328a61ac342ad24f19c597fbe76fb03c3bad527f5a046a5100057f80856ef"
+        }
+      ]
+    }
+  },
+  "independent": {
+    "ok": true,
+    "dir": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\g366t2-staging\\release-00d5fed",
+    "computedAt": "2026-12-09T15:01:36.883Z",
+    "fileCount": 15,
+    "totalBytes": 146800,
+    "digest": "b2a584010bec9e63a33bb3aff8a879e3476ca584aa991c355cba1666fafd48b7",
+    "manifestDigest": "b2a584010bec9e63a33bb3aff8a879e3476ca584aa991c355cba1666fafd48b7",
+    "manifestSourceCommit": "00d5fed01c43bf64f55c732a01e06e4a443414b5",
+    "problems": [],
+    "files": [
+      {
+        "path": "README.md",
+        "bytes": 5736,
+        "sha256": "56c7bd5902edfd0f45139ddb58ccc635cb2b34d5b1fbb5f5b8f7e2838fb69ae4"
+      },
+      {
+        "path": "build-identity.js",
+        "bytes": 8218,
+        "sha256": "95fabe457182a9a899d0605a0ffe9345be635b0495bda5ccad1c63ef947fc5cf"
+      },
+      {
+        "path": "build-identity.json",
+        "bytes": 1197,
+        "sha256": "b141598be1791e879dcb832c8b402a0193d9d91640b9cb5739a284d523c0d965"
+      },
+      {
+        "path": "client.js",
+        "bytes": 75996,
+        "sha256": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803"
+      },
+      {
+        "path": "cordis.patch.yml",
+        "bytes": 87,
+        "sha256": "1c96f56c84b2516c9e5d81b0c6a67541668f06d475b4ed08f3a294b231e7b2bf"
+      },
+      {
+        "path": "index.js",
+        "bytes": 11246,
+        "sha256": "ab857438a71e97c0fb9fea4b204da866c6a432b6ad2953b9e73dcf2087200653"
+      },
+      {
+        "path": "load-probe.js",
+        "bytes": 2288,
+        "sha256": "e3054ff451773591d1397cb0d1c73bd1cc481b59ce223c117ae9e966cbd2f17a"
+      },
+      {
+        "path": "package.json",
+        "bytes": 924,
+        "sha256": "8c35d7a4ad82a97124df089df9fef99c5bef07bad0016b7df4c45f4ae826d95a"
+      },
+      {
+        "path": "queue.js",
+        "bytes": 14103,
+        "sha256": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722"
+      },
+      {
+        "path": "release-auth.js",
+        "bytes": 2706,
+        "sha256": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5"
+      },
+      {
+        "path": "v5-audit.js",
+        "bytes": 10020,
+        "sha256": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0"
+      },
+      {
+        "path": "v5-endpoints.js",
+        "bytes": 4394,
+        "sha256": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578"
+      },
+      {
+        "path": "v5-http.js",
+        "bytes": 5097,
+        "sha256": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717"
+      },
+      {
+        "path": "v5-release.js",
+        "bytes": 3191,
+        "sha256": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c"
+      },
+      {
+        "path": "v5-status.js",
+        "bytes": 1597,
+        "sha256": "66c328a61ac342ad24f19c597fbe76fb03c3bad527f5a046a5100057f80856ef"
+      }
+    ]
+  },
+  "realEnvironmentOperations": {
+    "get": 0,
+    "post": 0,
+    "restarts": 0,
+    "deployments": 0
+  },
+  "capturedAt": "2026-12-09T15:02:24.137Z"
+}
