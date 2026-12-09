@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-09T16:00:38.943Z",
+  "git": {
+    "baseBranch": "fix/v5.2g366-t61-builder-manifest-scope",
+    "baseCommit": "772014042d0a154a87b55fbfe13f4e4a9784119a"
+  },
+  "crossBuild": {
+    "commitA": "b8eac196842d87e77ebe3023d1dc23edaca6d8fb",
+    "commitB": "0fad6ee0386f0b93e918d4983db9625d164c20ff",
+    "bFromA": {
+      "sourceCommit": "0fad6ee0386f0b93e918d4983db9625d164c20ff",
+      "digest": "edd17bac3b5418cdabde3e4b0771b98700464cd30ea934020f3bfa092c4ab82c",
+      "files": [
+        "b.js",
+        "build-identity.json",
+        "shared.js"
+      ]
+    },
+    "bFromB": {
+      "sourceCommit": "0fad6ee0386f0b93e918d4983db9625d164c20ff",
+      "digest": "edd17bac3b5418cdabde3e4b0771b98700464cd30ea934020f3bfa092c4ab82c",
+      "files": [
+        "b.js",
+        "build-identity.json",
+        "shared.js"
+      ]
+    },
+    "aFromB": {
+      "sourceCommit": "b8eac196842d87e77ebe3023d1dc23edaca6d8fb",
+      "digest": "72ea469652ca5a0958d41eb20a99a7756b2a2723fb90d9c55540cc67282fb585",
+      "files": [
+        "a.js",
+        "build-identity.json",
+        "shared.js"
+      ]
+    },
+    "aFromA": {
+      "sourceCommit": "b8eac196842d87e77ebe3023d1dc23edaca6d8fb",
+      "digest": "72ea469652ca5a0958d41eb20a99a7756b2a2723fb90d9c55540cc67282fb585",
+      "files": [
+        "a.js",
+        "build-identity.json",
+        "shared.js"
+      ]
+    },
+    "bFromAEqualsBFromB": true,
+    "aFromBEqualsAFromA": true,
+    "aExcludedFromBuildB": true,
+    "bExcludedFromBuildA": true
+  },
+  "unsafePaths": [
+    {
+      "name": "../outside.js",
+      "rejectedWith": "RELEASE_PATH_UNSAFE",
+      "outDirCreated": false,
+      "sentinelIntact": true
+    },
+    {
+      "name": "a/../../outside.js",
+      "rejectedWith": "RELEASE_PATH_UNSAFE",
+      "outDirCreated": false,
+      "sentinelIntact": true
+    },
+    {
+      "name": "/abs.js",
+      "rejectedWith": "RELEASE_PATH_UNSAFE",
+      "outDirCreated": false,
+      "sentinelIntact": true
+    },
+    {
+      "name": "C:/x.js",
+      "rejectedWith": "RELEASE_PATH_UNSAFE",
+      "outDirCreated": false,
+      "sentinelIntact": true
+    },
+    {
+      "name": "a//b.js",
+      "rejectedWith": "RELEASE_PATH_UNSAFE",
+      "outDirCreated": false,
+      "sentinelIntact": true
+    },
+    {
+      "name": "a/./b.js",
+      "rejectedWith": "RELEASE_PATH_UNSAFE",
+      "outDirCreated": false,
+      "sentinelIntact": true
+    }
+  ],
+  "headBuild": {
+    "sourceCommit": "772014042d0a154a87b55fbfe13f4e4a9784119a",
+    "digest": "2eed4a6ec0239ec82915c9fd01dd53eca44faa91a0c3ccd62bb99408fe68c40e",
+    "files": 17,
+    "verified": true
+  }
+}
