@@ -1,0 +1,30 @@
+# V5.2-G3.6.5.1.5 cross-consistency evidence
+
+generated: 2026-12-09T14:20:29.941Z
+mode: docs-only; no Host HTTP; no writes except this report
+
+| id | kind | check | result |
+| --- | --- | --- | --- |
+| T1 | text | 主文给出 C 三条件（晋级 releases → 3c 重新校验 → realpath 在 releases） | PASS |
+| T2 | text | 主文明确 staging 产物只是 staging candidate、不是 C | PASS |
+| T3 | text | 主文 §1.2.1 区分历史残留与 8.5 残留两种 next | PASS |
+| T4 | text | 主文明确 8.5 保留规则优先于清理规则 | PASS |
+| T5 | text | 主文 §1.1 两套隔离命名规则互不混用 | PASS |
+| T6 | text | 8.5 行引用 5.1.5 逆向矩阵（非 5.1.3） | PASS |
+| T7 | text | 正文/附录不再引用 5.1.3/5.1.4 逆向矩阵（仅“取代”说明可提及） | PASS |
+| T8 | text | 附录 A 声明 C 的部署前位置只能位于 releases | PASS |
+| T9 | text | 附录 D.3 保留 8.5 next 行且写明原样保留 | PASS |
+| T10 | text | 逆向文档也声明保留优先于 D.3 | PASS |
+| S1 | semantic | 附录 A 的 C 行部署前位置为 releases/... | PASS |
+| S2 | semantic | 附录 A 存在 SC 行且位置为 staging/ | PASS |
+| S3 | semantic | 附录 A 中除 SC 外没有 staging 作为部署前位置 | PASS |
+| S4 | semantic | 命名表 3c 行为 <release-name>.failed-<ts> | PASS |
+| S5 | semantic | 命名表 部署后 C 行为 failed-<ts> | PASS |
+| S6 | semantic | D.3 历史残留 next 行要求确认来源/无法确认 BLOCKED_STOPPED | PASS |
+| S7 | semantic | D.3 8.5 next 行要求原样保留 | PASS |
+| S8 | semantic | D.0 3c 隔离命名与命名表一致 | PASS |
+| S9 | semantic | 主文与附录 A 的 C 位置字符串一致 | PASS |
+| S10 | semantic | 状态表 ROLLING_BACK 仍恰好一行（回归） | PASS |
+
+total: 20, pass: 20, fail: 0
+VERDICT: CONSISTENT
