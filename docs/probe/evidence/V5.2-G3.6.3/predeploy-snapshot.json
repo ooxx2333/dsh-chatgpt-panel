@@ -1,0 +1,608 @@
+{
+  "takenAt": "2026-12-09T13:22:53.997Z",
+  "probe": {
+    "requestedPath": "C:\\Users\\123\\.dsh\\profiles\\desktop\\node_modules\\@local\\dsh-chatgpt-bridge-probe",
+    "isSymbolicLink": true,
+    "isDirectory": false,
+    "isReparsePoint": false,
+    "realpath": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe",
+    "realpathDiffers": true
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "size": 5736,
+      "mtime": "2026-12-08T16:56:57.969Z",
+      "sha256": "56c7bd5902edfd0f45139ddb58ccc635cb2b34d5b1fbb5f5b8f7e2838fb69ae4"
+    },
+    {
+      "path": "client.js",
+      "size": 75996,
+      "mtime": "2026-12-08T17:23:31.478Z",
+      "sha256": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803"
+    },
+    {
+      "path": "cordis.patch.yml",
+      "size": 87,
+      "mtime": "2026-12-08T15:53:58.193Z",
+      "sha256": "1c96f56c84b2516c9e5d81b0c6a67541668f06d475b4ed08f3a294b231e7b2bf"
+    },
+    {
+      "path": "index.js",
+      "size": 11231,
+      "mtime": "2026-12-09T11:40:30.232Z",
+      "sha256": "3b6e2ce81609f4dc8f3e9e6f5e5ee1af5e6bdeb757bf70ea402c0b9cdb065fa8"
+    },
+    {
+      "path": "package.json",
+      "size": 855,
+      "mtime": "2026-12-08T17:23:34.203Z",
+      "sha256": "7579bfb438ec334664f367c7040063313d4e3e3a81432bc8a49d58b7d5fb34e8"
+    },
+    {
+      "path": "queue.js",
+      "size": 14103,
+      "mtime": "2026-12-08T23:50:28.145Z",
+      "sha256": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722"
+    },
+    {
+      "path": "release-auth.js",
+      "size": 2706,
+      "mtime": "2026-12-08T16:47:22.599Z",
+      "sha256": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5"
+    },
+    {
+      "path": "test\\core.test.mjs",
+      "size": 19745,
+      "mtime": "2026-12-08T17:20:16.811Z",
+      "sha256": "181a0bb246bb47be193e4ab5a72cc1abca86ad5cd0d2dc2fbacd09a71ac27401"
+    },
+    {
+      "path": "test\\queue.test.mjs",
+      "size": 4573,
+      "mtime": "2026-12-08T16:48:52.640Z",
+      "sha256": "5781f361b2af324ba484a539849495eac5b8edcc92b537b76cfc406f9e82acf4"
+    },
+    {
+      "path": "test\\v51-faults.test.mjs",
+      "size": 5784,
+      "mtime": "2026-12-08T16:48:39.683Z",
+      "sha256": "59d6c802bd8c24a65731820286d23eccefd0a44fbcc275f3b9582881febdea0d"
+    },
+    {
+      "path": "test\\v51-safety.test.mjs",
+      "size": 7812,
+      "mtime": "2026-12-08T16:34:28.239Z",
+      "sha256": "cb5e13b3a8e191d11dc9614c46bf58f238dbee0e1a9856dd14a1a7b1b5642f0d"
+    },
+    {
+      "path": "test\\v511-fencing.test.mjs",
+      "size": 7373,
+      "mtime": "2026-12-08T16:38:47.991Z",
+      "sha256": "9a7890acb91596323a60e74ef87d06685f2054552850ecc14d2bbaca44ca8b7b"
+    },
+    {
+      "path": "test\\v511-restart.test.mjs",
+      "size": 3383,
+      "mtime": "2026-12-08T16:49:38.852Z",
+      "sha256": "5350baac6df518ab38eabb18db381e2b7c29b51c8d08eaa035066391689143ce"
+    },
+    {
+      "path": "test\\v512-protocol.test.mjs",
+      "size": 15530,
+      "mtime": "2026-12-09T11:18:48.979Z",
+      "sha256": "dffb6d9d0e9a53260a710c40f309e78d14b71c82b391ddc1319e9c2b23caef20"
+    },
+    {
+      "path": "test\\v513-result-route.test.mjs",
+      "size": 22220,
+      "mtime": "2026-12-09T11:18:53.838Z",
+      "sha256": "458ad8232fac70529ed900de571fd5a62e950b91527b257367a7cc6d617fccc9"
+    },
+    {
+      "path": "test\\v514-host-webserver.test.mjs",
+      "size": 12696,
+      "mtime": "2026-12-09T11:18:57.404Z",
+      "sha256": "b494ed99326583d9918dab4c52bdf754921df395120f62e373f9a1a15198ce6e"
+    },
+    {
+      "path": "test\\v52-result-auth.test.mjs",
+      "size": 13866,
+      "mtime": "2026-12-09T11:18:39.364Z",
+      "sha256": "05923659e6e8f6d8974570a80a61d91698dccc8291d616fd9ca39700fa626ec9"
+    },
+    {
+      "path": "test\\v52c-audit.test.mjs",
+      "size": 12072,
+      "mtime": "2026-12-09T11:19:16.795Z",
+      "sha256": "34d01513d9c4e96fc6efeb3cbe9baa9d45c0f3cabde0bb5ec875895c81ac2088"
+    },
+    {
+      "path": "test\\v52c1-release-audit.test.mjs",
+      "size": 12745,
+      "mtime": "2026-12-09T12:44:09.692Z",
+      "sha256": "880b5fefd8e7798993ca72cfb5bdb78cfa4cb060b1736568cf78c6f11985eb12"
+    },
+    {
+      "path": "test\\v52c1.1-file-persistence.test.mjs",
+      "size": 8830,
+      "mtime": "2026-12-09T12:44:11.389Z",
+      "sha256": "508a93052bec3f61aa378a8ac481215a0a13caea795984c95d85260852e948f9"
+    },
+    {
+      "path": "test\\v52g-guard.test.mjs",
+      "size": 19881,
+      "mtime": "2026-12-09T12:20:02.613Z",
+      "sha256": "6cdab75c1690d79f331608c3326da9954d1b96c5541b4a0910cb82910010ba29"
+    },
+    {
+      "path": "test\\v52g3-audit-limiter.test.mjs",
+      "size": 7283,
+      "mtime": "2026-12-09T12:43:15.299Z",
+      "sha256": "fe899760886697b91fe93fcd06ba8156949521c752f56a35f4810dde1753da2a"
+    },
+    {
+      "path": "test\\v52g31-audit-write-failure.test.mjs",
+      "size": 7940,
+      "mtime": "2026-12-09T12:30:52.214Z",
+      "sha256": "2ad094be23e8833f950ca13b7048b9691d637a63d02eb69fcd81510e4cc4c623"
+    },
+    {
+      "path": "test\\v52g33-p3-hardening.test.mjs",
+      "size": 11027,
+      "mtime": "2026-12-09T12:47:59.317Z",
+      "sha256": "b57dfc126b5b44e78696ca1d2169ba6f4a588c69b21de7f4b68948ea64235bca"
+    },
+    {
+      "path": "test\\v52g331-edge-cases.test.mjs",
+      "size": 12340,
+      "mtime": "2026-12-09T12:47:43.913Z",
+      "sha256": "5abbd10d4bad24f356f14f80d90052b998743423f222722cc991ff7a97a43916"
+    },
+    {
+      "path": "test-spec\\v52g3-audit-spec.test.mjs",
+      "size": 3351,
+      "mtime": "2026-12-09T12:30:36.596Z",
+      "sha256": "0513b137f5214457f352c17edb166ed4f5305f537abf39d37cd5bf74e6912817"
+    },
+    {
+      "path": "test-spec\\v52g32-p3-risks.test.mjs",
+      "size": 7726,
+      "mtime": "2026-12-09T12:43:39.551Z",
+      "sha256": "c822e4ef4d1d674fbb2a1a7d405e181a57c2c09cfc1fab0974ef1fac77d8e3ce"
+    },
+    {
+      "path": "tools\\v52-postcheck.mjs",
+      "size": 10100,
+      "mtime": "2026-12-08T23:25:59.474Z",
+      "sha256": "45eacdb005bb2c82aebbd73da249fe9a6fbfec8bbb69fdbc2cf0b5f742ba8950"
+    },
+    {
+      "path": "tools\\v52-preflight.mjs",
+      "size": 6265,
+      "mtime": "2026-12-08T22:55:28.743Z",
+      "sha256": "512e535c9b74afb2214138c7bdb043e27a04bce181723ace0474f0bf97ce4d15"
+    },
+    {
+      "path": "tools\\v52-rollback.mjs",
+      "size": 6259,
+      "mtime": "2026-12-08T22:55:45.161Z",
+      "sha256": "6e0e3fdc8b8aca6974601bbef05b2641905cd908e08189c3b4fc467bdf1f6e50"
+    },
+    {
+      "path": "tools\\v52g-guard.js",
+      "size": 12100,
+      "mtime": "2026-12-09T12:20:16.365Z",
+      "sha256": "a63037e77d8fceb3e2c328fd3934abe1eb24f7a5294cec6221f0a007eefb09b4"
+    },
+    {
+      "path": "tools\\v52g-refusal-test.mjs",
+      "size": 11917,
+      "mtime": "2026-12-09T12:16:59.312Z",
+      "sha256": "52a736bcd69622aeb5294d37d9a7ac27e75fa55defd2c6c510a49f621c6b6229"
+    },
+    {
+      "path": "tools\\v52g2-refusal-probe.mjs",
+      "size": 8731,
+      "mtime": "2026-12-09T12:24:30.578Z",
+      "sha256": "9ec4e33a95338babcafa782cca1179143ee794bbc0e5098bd4ca74e878ded082"
+    },
+    {
+      "path": "v5-audit.js",
+      "size": 10020,
+      "mtime": "2026-12-09T12:47:24.168Z",
+      "sha256": "9601a97bcf407bf3f63206e085dbfb126d56808275f47d0f64e560a613a2ebf0"
+    },
+    {
+      "path": "v5-endpoints.js",
+      "size": 4394,
+      "mtime": "2026-12-08T23:50:34.185Z",
+      "sha256": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578"
+    },
+    {
+      "path": "v5-http.js",
+      "size": 5097,
+      "mtime": "2026-12-09T11:17:54.739Z",
+      "sha256": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717"
+    },
+    {
+      "path": "v5-release.js",
+      "size": 3191,
+      "mtime": "2026-12-09T11:50:46.673Z",
+      "sha256": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c"
+    }
+  ],
+  "state": {
+    "path": "C:\\Users\\123\\.dsh\\chatgpt-bridge-probe",
+    "exists": true,
+    "queue": {
+      "version": 1,
+      "seq": 0,
+      "commands": [
+        {
+          "id": "v5-255dbffb-c9a9-4b6e-b5a3-1d643c7097c4",
+          "conversationId": "",
+          "text": "",
+          "status": "outcome_unknown",
+          "submittedAt": "2026-12-08T17:18:42.627Z",
+          "claimedBy": {
+            "clientId": "c-mxeyq67k-62a3on9y",
+            "epoch": "c-mxeyq67k-62a3on9y-e6"
+          },
+          "claimedAt": "2026-12-08T17:19:04.052Z",
+          "startedAt": "2026-12-08T17:19:04.079Z",
+          "leaseExpiresAt": 1796750524052,
+          "finishedAt": null,
+          "payload": null,
+          "failureMode": null,
+          "resend": false,
+          "history": [
+            {
+              "at": "2026-12-08T17:18:42.627Z",
+              "type": "submitted"
+            },
+            {
+              "at": "2026-12-08T17:19:04.052Z",
+              "type": "claimed",
+              "clientId": "c-mxeyq67k-62a3on9y",
+              "epoch": "c-mxeyq67k-62a3on9y-e6",
+              "leaseExpiresAt": 1796750524052
+            },
+            {
+              "at": "2026-12-08T17:19:04.079Z",
+              "type": "sending",
+              "clientId": "c-mxeyq67k-62a3on9y",
+              "epoch": "c-mxeyq67k-62a3on9y-e6"
+            },
+            {
+              "at": "2026-12-08T17:20:31.664Z",
+              "type": "host-restart-recovery",
+              "from": "sending",
+              "to": "outcome_unknown",
+              "clientId": "c-mxeyq67k-62a3on9y",
+              "epoch": "c-mxeyq67k-62a3on9y-e6"
+            }
+          ]
+        }
+      ],
+      "channel": {
+        "locked": true,
+        "reason": "host-restart",
+        "since": "2026-12-08T17:20:31.665Z",
+        "commandId": null
+      },
+      "audit": [
+        {
+          "at": "2026-12-08T17:20:31.665Z",
+          "type": "channel-locked",
+          "commandId": null,
+          "reason": "host-restart"
+        }
+      ]
+    },
+    "files": [
+      {
+        "name": "events.ndjson",
+        "size": 2718351,
+        "mtime": "2026-12-09T12:46:17.535Z",
+        "sha256": "8d8318a38f50e31e37317fa3f7c98643322636c0ed9fa880dabe40a2a19b020c"
+      },
+      {
+        "name": "result.json",
+        "size": 1724,
+        "mtime": "2026-12-09T12:46:17.535Z",
+        "sha256": "439bbdd22ebde6da40f94403c472f9258d2c177b3aaa469c24a1f701fa147b10"
+      },
+      {
+        "name": "v5-commands.ndjson",
+        "size": 8619,
+        "mtime": "2026-12-09T12:24:50.912Z",
+        "sha256": "d22aa437d49b0646a04c926f6254325a49909ec48e7bfa1ec8260b63add8800b"
+      },
+      {
+        "name": "v5-events.ndjson",
+        "size": 82560,
+        "mtime": "2026-12-08T17:19:04.199Z",
+        "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781"
+      },
+      {
+        "name": "v5-results.ndjson",
+        "size": 4502,
+        "mtime": "2026-12-08T23:26:03.096Z",
+        "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57"
+      },
+      {
+        "name": "v5-verdicts.ndjson",
+        "size": 5742,
+        "mtime": "2026-12-08T17:19:04.200Z",
+        "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33"
+      },
+      {
+        "name": "v51-queue.json",
+        "size": 1677,
+        "mtime": "2026-12-09T12:46:10.127Z",
+        "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581"
+      },
+      {
+        "name": "v52-postcheck-dryrun.json",
+        "size": 5358,
+        "mtime": "2026-12-08T22:56:33.006Z",
+        "sha256": "de7b534b4196950a1086566deee1a2c857c2862defc8c30e8b671c2e4741d3b1"
+      },
+      {
+        "name": "v52-postcheck.json",
+        "size": 5084,
+        "mtime": "2026-12-08T23:26:03.100Z",
+        "sha256": "1c46b05c574a051ebd2964a20729d8be3cfbf0c3fafc49a8b60ae6459226d240"
+      },
+      {
+        "name": "v52-preflight.json",
+        "size": 3083,
+        "mtime": "2026-12-08T22:56:00.300Z",
+        "sha256": "2e5f83d096f916f523babe1888b3e2d217dbfba07e6b9d75f0206c48e302e93c"
+      }
+    ]
+  },
+  "status": {
+    "url": "http://127.0.0.1:50266/plugins/dsh-chatgpt-bridge-probe/v5/status",
+    "httpStatus": 200,
+    "body": {
+      "ok": true,
+      "name": "chatgpt-bridge-probe",
+      "version": "0.6.7",
+      "build": "0.6.7",
+      "hostLoaded": true,
+      "pid": 13808,
+      "at": "2026-12-09T13:22:54.013Z",
+      "claimed": 0,
+      "audit": {
+        "windowMs": 60000,
+        "maxPerWindow": 30,
+        "windowStart": "2026-12-09T12:46:10.127Z",
+        "windowElapsedMs": 2203886,
+        "clockValid": true,
+        "total": 0,
+        "written": 0,
+        "suppressed": 0,
+        "failed": 0,
+        "failedInCurrentWindow": 0,
+        "droppedInCurrentWindow": 0,
+        "lastSuppressedAt": null,
+        "historyLimit": 20,
+        "retainedWindows": 0,
+        "history": [],
+        "persisted": false
+      },
+      "commands": {
+        "total": 1,
+        "byStatus": {
+          "outcome_unknown": 1
+        },
+        "activeId": null
+      },
+      "channel": {
+        "locked": true,
+        "reason": "host-restart",
+        "since": "2026-12-08T17:20:31.665Z",
+        "commandId": null
+      },
+      "results": {
+        "stored": 0,
+        "seenReplies": 0
+      }
+    }
+  },
+  "host": {
+    "takenAt": "2026-12-09T21:22:54.9219462+08:00",
+    "host": {
+      "pid": 13808
+    },
+    "process": {
+      "pid": 13808,
+      "name": "DeepSeek Harness",
+      "startTime": "2026-12-09T20:46:08.7187105+08:00"
+    },
+    "listeners": [
+      {
+        "port": 49669,
+        "pid": 1484,
+        "address": "::"
+      },
+      {
+        "port": 49668,
+        "pid": 4244,
+        "address": "::"
+      },
+      {
+        "port": 49667,
+        "pid": 1056,
+        "address": "::"
+      },
+      {
+        "port": 49666,
+        "pid": 2352,
+        "address": "::"
+      },
+      {
+        "port": 49665,
+        "pid": 1404,
+        "address": "::"
+      },
+      {
+        "port": 49664,
+        "pid": 1580,
+        "address": "::"
+      },
+      {
+        "port": 42050,
+        "pid": 2572,
+        "address": "::1"
+      },
+      {
+        "port": 7680,
+        "pid": 2740,
+        "address": "::"
+      },
+      {
+        "port": 445,
+        "pid": 4,
+        "address": "::"
+      },
+      {
+        "port": 135,
+        "pid": 1848,
+        "address": "::"
+      },
+      {
+        "port": 50266,
+        "pid": 13808,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 49669,
+        "pid": 1484,
+        "address": "0.0.0.0"
+      },
+      {
+        "port": 49668,
+        "pid": 4244,
+        "address": "0.0.0.0"
+      },
+      {
+        "port": 49667,
+        "pid": 1056,
+        "address": "0.0.0.0"
+      },
+      {
+        "port": 49666,
+        "pid": 2352,
+        "address": "0.0.0.0"
+      },
+      {
+        "port": 49665,
+        "pid": 1404,
+        "address": "0.0.0.0"
+      },
+      {
+        "port": 49664,
+        "pid": 1580,
+        "address": "0.0.0.0"
+      },
+      {
+        "port": 47653,
+        "pid": 20892,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 20018,
+        "pid": 3940,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 20017,
+        "pid": 3940,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 18787,
+        "pid": 23412,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 17891,
+        "pid": 13808,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 13508,
+        "pid": 4,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 9210,
+        "pid": 14608,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 9091,
+        "pid": 13196,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 7891,
+        "pid": 13196,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 5283,
+        "pid": 14608,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 5040,
+        "pid": 8344,
+        "address": "0.0.0.0"
+      },
+      {
+        "port": 4310,
+        "pid": 14608,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 4301,
+        "pid": 14608,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 4001,
+        "pid": 14608,
+        "address": "127.0.0.1"
+      },
+      {
+        "port": 139,
+        "pid": 4,
+        "address": "192.168.1.7"
+      },
+      {
+        "port": 135,
+        "pid": 1848,
+        "address": "0.0.0.0"
+      }
+    ],
+    "junction": {
+      "path": "C:\\Users\\123\\.dsh\\profiles\\desktop\\node_modules\\@local\\dsh-chatgpt-bridge-probe",
+      "linkType": "Junction",
+      "target": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe",
+      "realpath": [
+        "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe"
+      ]
+    },
+    "deployDir": {
+      "path": "C:\\Users\\123\\.dsh\\profiles\\desktop\\node_modules\\@local\\dsh-chatgpt-bridge-probe",
+      "files": 37,
+      "hash": "4d622af1a8b068b9fea82178016275490dc5957f46e5d04bdf03310b218e462f"
+    }
+  },
+  "logOffset": null,
+  "logPath": null
+}

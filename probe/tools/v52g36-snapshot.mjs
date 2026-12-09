@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // V5.2-G3.6 read-only pre-deployment snapshot.
 //
 // Records, without writing anything outside --out:
@@ -119,10 +119,10 @@ let host = null
 if (args['host-facts']) {
   host = JSON.parse(readFileSync(args['host-facts'], 'utf8'))
 } else if (process.platform === 'win32' && args['skip-host-probe'] !== '1') {
-  const out = join(dirname(resolve(out)), `v52g36-host-facts-${Date.now()}.json`)
+  const factsOut = join(dirname(resolve(out)), `v52g36-host-facts-${Date.now()}.json`)
   const pid = Number(args.pid ?? snapshot.status?.body?.pid ?? 0)
-  const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'v52g36-host-probe.ps1'), '-Out', out, '-ProbePath', probePath, '-HostPid', String(pid)], { encoding: 'utf8' })
-  if (result.status === 0 && existsSync(out)) host = JSON.parse(readFileSync(out, 'utf8'))
+  const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'v52g36-host-probe.ps1'), '-Out', factsOut, '-ProbePath', probePath, '-HostPid', String(pid)], { encoding: 'utf8' })
+  if (result.status === 0 && existsSync(factsOut)) host = JSON.parse(readFileSync(factsOut, 'utf8'))
   else console.error(`host probe failed: ${result.stderr || result.stdout}`)
 }
 snapshot.host = host

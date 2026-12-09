@@ -1,0 +1,30 @@
+{
+  "environment": {
+    "hostPid": 13808,
+    "hostStart": "2026-12-09T20:46:08.7187105+08:00",
+    "dshVersion": "0.2.2-rc.5",
+    "probeVersion": "0.6.7",
+    "identity": null
+  },
+  "http": {
+    "got": [
+      "GET /plugins/dsh-chatgpt-bridge-probe/v5/status"
+    ],
+    "count": 1,
+    "post": 0
+  },
+  "files": {
+    "readOnly": true,
+    "writtenOutsideEvidence": 0
+  },
+  "forbidden": {
+    "restart": 0,
+    "deploy": 0,
+    "junctionSwitch": 0,
+    "stateWrite": 0,
+    "queueClaim": 0,
+    "queueSend": 0,
+    "unlock": 0,
+    "webview": 0
+  }
+}

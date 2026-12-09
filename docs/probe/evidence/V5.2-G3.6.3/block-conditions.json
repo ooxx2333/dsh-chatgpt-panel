@@ -1,0 +1,45 @@
+{
+  "verdict": "BLOCKED",
+  "blocks": [
+    {
+      "id": "host-pid-and-port-owner",
+      "status": "PASS",
+      "evidence": "pid 13808; 50266 -> 13808; 17891 -> 13808"
+    },
+    {
+      "id": "junction-target",
+      "status": "PASS",
+      "evidence": "realpath C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe"
+    },
+    {
+      "id": "deployed-hash-matches-expected",
+      "status": "BLOCK",
+      "evidence": "no expected manifest exists (no build-identity.js in the deployed tree; target tree would add one only after deployment)"
+    },
+    {
+      "id": "backup-complete",
+      "status": "BLOCK",
+      "evidence": "no backup was taken in this round; runtime-logs have no persisted source"
+    },
+    {
+      "id": "state-files-readable-and-stable",
+      "status": "PASS",
+      "evidence": "10 state files; queue sha256 5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581"
+    },
+    {
+      "id": "queue-lock-outcome-unchanged",
+      "status": "PASS",
+      "evidence": "commands.total 1; channel.locked true; queue.commands[0].status outcome_unknown"
+    },
+    {
+      "id": "host-identity-evidence",
+      "status": "BLOCK",
+      "evidence": "status.identity absent; deployed build-identity.js missing; memory identity unprovable"
+    },
+    {
+      "id": "deploy-target-immutable",
+      "status": "BLOCK",
+      "evidence": "junction target is a writable, branch-switchable git worktree"
+    }
+  ]
+}

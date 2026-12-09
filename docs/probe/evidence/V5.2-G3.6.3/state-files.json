@@ -1,0 +1,198 @@
+{
+  "note": "every file directly under the probe state directory; no recursion into subdirectories (none exist today)",
+  "statePath": "C:\\Users\\123\\.dsh\\chatgpt-bridge-probe",
+  "entries": [
+    {
+      "name": "events.ndjson",
+      "size": 2718351,
+      "mtime": "2026-12-09T12:46:17.535Z",
+      "sha256": "8d8318a38f50e31e37317fa3f7c98643322636c0ed9fa880dabe40a2a19b020c"
+    },
+    {
+      "name": "result.json",
+      "size": 1724,
+      "mtime": "2026-12-09T12:46:17.535Z",
+      "sha256": "439bbdd22ebde6da40f94403c472f9258d2c177b3aaa469c24a1f701fa147b10"
+    },
+    {
+      "name": "v5-commands.ndjson",
+      "size": 8619,
+      "mtime": "2026-12-09T12:24:50.912Z",
+      "sha256": "d22aa437d49b0646a04c926f6254325a49909ec48e7bfa1ec8260b63add8800b"
+    },
+    {
+      "name": "v5-events.ndjson",
+      "size": 82560,
+      "mtime": "2026-12-08T17:19:04.199Z",
+      "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781"
+    },
+    {
+      "name": "v5-results.ndjson",
+      "size": 4502,
+      "mtime": "2026-12-08T23:26:03.096Z",
+      "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57"
+    },
+    {
+      "name": "v5-verdicts.ndjson",
+      "size": 5742,
+      "mtime": "2026-12-08T17:19:04.200Z",
+      "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33"
+    },
+    {
+      "name": "v51-queue.json",
+      "size": 1677,
+      "mtime": "2026-12-09T12:46:10.127Z",
+      "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581"
+    },
+    {
+      "name": "v52-postcheck-dryrun.json",
+      "size": 5358,
+      "mtime": "2026-12-08T22:56:33.006Z",
+      "sha256": "de7b534b4196950a1086566deee1a2c857c2862defc8c30e8b671c2e4741d3b1"
+    },
+    {
+      "name": "v52-postcheck.json",
+      "size": 5084,
+      "mtime": "2026-12-08T23:26:03.100Z",
+      "sha256": "1c46b05c574a051ebd2964a20729d8be3cfbf0c3fafc49a8b60ae6459226d240"
+    },
+    {
+      "name": "v52-preflight.json",
+      "size": 3083,
+      "mtime": "2026-12-08T22:56:00.300Z",
+      "sha256": "2e5f83d096f916f523babe1888b3e2d217dbfba07e6b9d75f0206c48e302e93c"
+    }
+  ],
+  "count": 10,
+  "totalBytes": 2836700,
+  "files": [
+    {
+      "path": "events.ndjson",
+      "size": 2718351,
+      "sha256": "8d8318a38f50e31e37317fa3f7c98643322636c0ed9fa880dabe40a2a19b020c"
+    },
+    {
+      "path": "result.json",
+      "size": 1724,
+      "sha256": "439bbdd22ebde6da40f94403c472f9258d2c177b3aaa469c24a1f701fa147b10"
+    },
+    {
+      "path": "v5-commands.ndjson",
+      "size": 8619,
+      "sha256": "d22aa437d49b0646a04c926f6254325a49909ec48e7bfa1ec8260b63add8800b"
+    },
+    {
+      "path": "v5-events.ndjson",
+      "size": 82560,
+      "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781"
+    },
+    {
+      "path": "v5-results.ndjson",
+      "size": 4502,
+      "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57"
+    },
+    {
+      "path": "v5-verdicts.ndjson",
+      "size": 5742,
+      "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33"
+    },
+    {
+      "path": "v51-queue.json",
+      "size": 1677,
+      "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581"
+    },
+    {
+      "path": "v52-postcheck-dryrun.json",
+      "size": 5358,
+      "sha256": "de7b534b4196950a1086566deee1a2c857c2862defc8c30e8b671c2e4741d3b1"
+    },
+    {
+      "path": "v52-postcheck.json",
+      "size": 5084,
+      "sha256": "1c46b05c574a051ebd2964a20729d8be3cfbf0c3fafc49a8b60ae6459226d240"
+    },
+    {
+      "path": "v52-preflight.json",
+      "size": 3083,
+      "sha256": "2e5f83d096f916f523babe1888b3e2d217dbfba07e6b9d75f0206c48e302e93c"
+    }
+  ],
+  "digest": "9c4471e0cd811c71af9896d2504afd631ab890ecf5679c66d383039e12d10c65",
+  "queue": {
+    "version": 1,
+    "seq": 0,
+    "commands": [
+      {
+        "id": "v5-255dbffb-c9a9-4b6e-b5a3-1d643c7097c4",
+        "conversationId": "",
+        "text": "",
+        "status": "outcome_unknown",
+        "submittedAt": "2026-12-08T17:18:42.627Z",
+        "claimedBy": {
+          "clientId": "c-mxeyq67k-62a3on9y",
+          "epoch": "c-mxeyq67k-62a3on9y-e6"
+        },
+        "claimedAt": "2026-12-08T17:19:04.052Z",
+        "startedAt": "2026-12-08T17:19:04.079Z",
+        "leaseExpiresAt": 1796750524052,
+        "finishedAt": null,
+        "payload": null,
+        "failureMode": null,
+        "resend": false,
+        "history": [
+          {
+            "at": "2026-12-08T17:18:42.627Z",
+            "type": "submitted"
+          },
+          {
+            "at": "2026-12-08T17:19:04.052Z",
+            "type": "claimed",
+            "clientId": "c-mxeyq67k-62a3on9y",
+            "epoch": "c-mxeyq67k-62a3on9y-e6",
+            "leaseExpiresAt": 1796750524052
+          },
+          {
+            "at": "2026-12-08T17:19:04.079Z",
+            "type": "sending",
+            "clientId": "c-mxeyq67k-62a3on9y",
+            "epoch": "c-mxeyq67k-62a3on9y-e6"
+          },
+          {
+            "at": "2026-12-08T17:20:31.664Z",
+            "type": "host-restart-recovery",
+            "from": "sending",
+            "to": "outcome_unknown",
+            "clientId": "c-mxeyq67k-62a3on9y",
+            "epoch": "c-mxeyq67k-62a3on9y-e6"
+          }
+        ]
+      }
+    ],
+    "channel": {
+      "locked": true,
+      "reason": "host-restart",
+      "since": "2026-12-08T17:20:31.665Z",
+      "commandId": null
+    },
+    "audit": [
+      {
+        "at": "2026-12-08T17:20:31.665Z",
+        "type": "channel-locked",
+        "commandId": null,
+        "reason": "host-restart"
+      }
+    ]
+  },
+  "protectedHashBaseline": {
+    "events.ndjson": "8d8318a38f50e31e37317fa3f7c98643322636c0ed9fa880dabe40a2a19b020c",
+    "result.json": "439bbdd22ebde6da40f94403c472f9258d2c177b3aaa469c24a1f701fa147b10",
+    "v5-commands.ndjson": "d22aa437d49b0646a04c926f6254325a49909ec48e7bfa1ec8260b63add8800b",
+    "v5-events.ndjson": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781",
+    "v5-results.ndjson": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57",
+    "v5-verdicts.ndjson": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33",
+    "v51-queue.json": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581",
+    "v52-postcheck-dryrun.json": "de7b534b4196950a1086566deee1a2c857c2862defc8c30e8b671c2e4741d3b1",
+    "v52-postcheck.json": "1c46b05c574a051ebd2964a20729d8be3cfbf0c3fafc49a8b60ae6459226d240",
+    "v52-preflight.json": "2e5f83d096f916f523babe1888b3e2d217dbfba07e6b9d75f0206c48e302e93c"
+  }
+}

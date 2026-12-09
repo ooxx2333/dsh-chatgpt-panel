@@ -1,0 +1,62 @@
+{
+  "takenAt": "2026-12-09T13:24:20.274Z",
+  "note": "read-only description of the backup the deployment step must take; nothing was copied in this round",
+  "requiredObjects": [
+    {
+      "id": "plugin-tree",
+      "count": 37,
+      "digest": "4122f16043e8c1afc22fc55d77856121f0c6ca47d8892a9490e4f0647971dc62",
+      "source": "C:/Users/123/.dsh/profiles/desktop/node_modules/@local/dsh-chatgpt-bridge-probe"
+    },
+    {
+      "id": "junction-link",
+      "linkType": "Junction",
+      "target": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe",
+      "realpath": [
+        "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe"
+      ]
+    },
+    {
+      "id": "profile-config",
+      "files": [
+        {
+          "path": "C:\\Users\\123\\.dsh\\profiles\\desktop\\package.json",
+          "sha256": "26dab0ed8abf972b472f04dc763a2eb99b338d4220c5ea9cdc377ff681ac02a3"
+        },
+        {
+          "path": "C:\\Users\\123\\.dsh\\profiles\\desktop\\cordis.patch.yml",
+          "sha256": "cb1ea114919d4fcc65b473aa20ea7f54454f49437521d1355ca42cf2e7479851"
+        }
+      ]
+    },
+    {
+      "id": "state-files",
+      "count": 10,
+      "digest": "9c4471e0cd811c71af9896d2504afd631ab890ecf5679c66d383039e12d10c65",
+      "source": "C:/Users/123/.dsh/chatgpt-bridge-probe"
+    },
+    {
+      "id": "runtime-logs",
+      "paths": [],
+      "note": "no persisted Host log was found; Host output is not written to a file today"
+    }
+  ],
+  "backedUp": [],
+  "collectable": [
+    "plugin-tree",
+    "junction-link",
+    "profile-config",
+    "state-files"
+  ],
+  "coverage": {
+    "complete": false,
+    "missing": [
+      "plugin-tree",
+      "junction-link",
+      "profile-config",
+      "state-files",
+      "runtime-logs"
+    ]
+  },
+  "backedUpInThisRound": false
+}

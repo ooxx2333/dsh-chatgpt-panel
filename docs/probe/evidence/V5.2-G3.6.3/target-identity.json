@@ -1,0 +1,17 @@
+{
+  "targetCommit": "6527951c993f52ad85877d0ed0db49e676cccc8e",
+  "targetPackageVersion": "0.6.7",
+  "deployedCommit": "fe9088109e14d76d0c2f5b57f906418ea010dbd0",
+  "deployedBranch": "audit/v5.2g34-runtime-preparation",
+  "deployedClean": true,
+  "deployedMatchesTarget": false,
+  "diffStat": "probe/build-identity.js                        | 221 ++++++++++++++++++\n probe/build-identity.json                      |  19 ++\n probe/index.js                                 |  38 +--\n probe/load-probe.js                            |  57 +++++\n probe/package.json                             |   3 +\n probe/test/v52g35-build-identity.test.mjs      | 194 ++++++++++++++++\n probe/test/v52g35-status-identity.test.mjs     | 103 +++++++++\n probe/test/v52g351-identity-load-race.test.mjs | 175 ++++++++++++++\n probe/test/v52g361-verify.test.mjs             | 307 +++++++++++++++++++++++++\n probe/tools/g351-race-demo.mjs                 |  69 ++++++\n probe/tools/make-build-identity.mjs            |  54 +++++\n probe/tools/v52g36-host-probe.ps1              |  65 ++++++\n probe/tools/v52g36-snapshot.mjs                | 139 +++++++++++\n probe/tools/v52g36-verify-core.js              | 246 ++++++++++++++++++++\n probe/tools/v52g36-verify.mjs                  | 159 +++++++++++++\n probe/v5-status.js                             |  46 ++++\n 16 files changed, 1876 insertions(+), 19 deletions(-)",
+  "buildIdentityFilePresentInDeployedDir": false,
+  "buildIdentityInTargetTree": true,
+  "expectedDeployedSha256": null,
+  "expectedDeployedSha256Reason": "the manifest is produced by the deployment step (make-build-identity.mjs) and does not exist yet; computing one now would be fabrication",
+  "outsideGitWorktree": false,
+  "outsideGitWorktreeReason": "the junction target is the main git worktree of dsh-chatgpt-panel (branch switchable, writable)",
+  "immutable": false,
+  "immutableReason": "no ACL or lock prevents writes; the worktree branch can be switched by any process"
+}

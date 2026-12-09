@@ -1,0 +1,13 @@
+{
+  "method": "pure manifest comparison + isolated temp directory copy",
+  "implementation": "probe/tools/v52g363-backup.js",
+  "tests": "probe/test/v52g363-backup.test.mjs (7 tests)",
+  "detected": [
+    "added file",
+    "removed file",
+    "changed sha256",
+    "changed size",
+    "missing required backup object"
+  ],
+  "realDirectoryTouched": false
+}
