@@ -13,13 +13,16 @@
 // No tools, no page access, no state outside $DSH_HOME/chatgpt-bridge-probe.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { createQueue } from './queue.js'
 import { createEndpoints } from './v5-endpoints.js'
 import { createResultHandler } from './v5-http.js'
 import { createRefusalAudit } from './v5-audit.js'
 import { createReleaseHandler } from './v5-release.js'
+import { inspectBuildIdentity } from './build-identity.js'
+import { buildStatusBody } from './v5-status.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
@@ -39,6 +42,13 @@ export const name = 'chatgpt-bridge-probe'
 // renderer. Only the client whose `?build=` matches the installed version is
 // served commands, so a stale (pre-version) instance can never consume them.
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+
+// V5.2-G3.5: freeze the build identity at module evaluation. Node imports this
+// file once at Host start, so the hashes computed here describe exactly the
+// bytes the loader read -- a later `git checkout` on disk cannot change what
+// the running Host reports. `/v5/status` exposes this frozen object as-is.
+const PROBE_DIR = dirname(fileURLToPath(import.meta.url))
+const BUILD_IDENTITY = inspectBuildIdentity({ root: PROBE_DIR })
 
 // V5.1.1: the queue is persisted, so a Host restart can recover unfinished
 // commands as outcome_unknown instead of forgetting them (or reviving them).
@@ -219,25 +229,16 @@ function stateHandler() {
 // beyond GET /report.
 function statusHandler() {
   return async (req, res) => {
-    const state = queue.state()
-    const commands = Array.isArray(state?.commands) ? state.commands : []
-    const byStatus = {}
-    for (const command of commands) byStatus[command.status] = (byStatus[command.status] ?? 0) + 1
-    const active = commands.find((command) => ['pending', 'claimed', 'sending'].includes(command.status)) ?? null
-    sendJson(res, 200, {
-      ok: true,
-      name,
+    sendJson(res, 200, buildStatusBody({
       version: VERSION,
-      build: VERSION,
-      hostLoaded: true,
       pid: process.pid,
       at: new Date().toISOString(),
       claimed,
       audit: audit.stats(),
-      commands: { total: commands.length, byStatus, activeId: active?.id ?? null },
-      channel: state?.channel ?? null,
+      queueState: queue.state(),
+      identity: BUILD_IDENTITY,
       results: { stored: results.length, seenReplies: seenReplies.size },
-    })
+    }))
   }
 }
 

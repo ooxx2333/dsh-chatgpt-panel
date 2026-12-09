@@ -11,6 +11,9 @@
   "files": [
     "index.js",
     "client.js",
+    "build-identity.js",
+    "build-identity.json",
+    "v5-status.js",
     "cordis.patch.yml",
     "README.md",
     "test"
