@@ -1,8 +1,9 @@
-﻿// V5.2-G1: execution guard for the one-shot refusal-audit test.
+// V5.2-G1: execution guard for the one-shot refusal-audit test.
+// V5.2-G1.1 hardens per-line log validation and the post-POST phase.
 //
-// Pure functions only: the CLI (v52g-refusal-test.mjs) gathers HTTP/file state
-// and passes it here. Keeping this side-effect free is what lets the tests
-// prove "zero POST when a precondition fails" without touching a real Host.
+// Pure functions only: the CLI gathers HTTP/file state and passes it here.
+// Keeping this side-effect free is what lets the tests prove "zero POST when a
+// precondition fails" without touching a real Host.
 //
 // Baseline values are the ones recorded by V5.2-G preparation
 // (docs/probe/V5.2-G-REFUSAL-PREP.md, 2026-12-09, Host pid 1416).
@@ -30,7 +31,7 @@ export const ALLOWED_ENTRY_KEYS = Object.freeze([
 const fail = (id, detail) => ({ id, ok: false, detail })
 const pass = (id, detail = '') => ({ id, ok: true, detail })
 
-// Returns { ok, checks, failures } for the 13 preconditions in V5.2-G1 搂1.
+// Returns { ok, checks, failures } for the 13 preconditions in V5.2-G1 §1.
 export function checkPreconditions({ status, state, files, baseline = BASELINE } = {}) {
   const checks = []
   const c = (id, ok, detail) => { checks.push(ok ? pass(id, detail) : fail(id, detail)); return ok }
@@ -74,43 +75,53 @@ export function expectedRefusal(release) {
   return { httpStatus: disabled ? 403 : 401, code: disabled ? 'RELEASE_DISABLED' : 'UNAUTHORIZED' }
 }
 
-// Validates every line appended to v5-commands.ndjson, not just the first one.
-// `afterLines` are the raw NDJSON lines after `beforeCount` lines.
-export function checkNewCommands({ beforeCount = 0, afterLines = [], reason = '' } = {}) {
-  const checks = []
-  const c = (id, ok, detail) => { checks.push(ok ? pass(id, detail) : fail(id, detail)); }
+// Validates EVERY appended line, not only the first one. Aggregate ids are kept
+// stable for the report, per-line detail is returned in `lines`.
+export function checkNewCommands({ beforeCount = 0, afterLines = [], reason = '', expectedEvent = 'channel-release-refused' } = {}) {
   const added = afterLines.slice(beforeCount)
+  const lines = added.map((raw, index) => {
+    const line = { index, rawLength: raw.length, parseError: null, entry: null }
+    try {
+      line.entry = JSON.parse(raw)
+    } catch (error) {
+      line.parseError = String(error?.message ?? error)
+    }
+    const entry = line.entry
+    const keys = entry && typeof entry === 'object' ? Object.keys(entry) : []
+    line.extraKeys = keys.filter((k) => !ALLOWED_ENTRY_KEYS.includes(k))
+    line.sensitive = /authorization|bearer/i.test(raw)
+    line.leaksReason = reason !== '' && raw.includes(reason)
+    line.identityOk = Boolean(entry) && entry.hasClientId === false && entry.hasEpoch === false
+    line.hashLeak = Boolean(entry) && entry.commandIdPresent === false
+      && (entry.commandIdHash !== undefined || entry.clientIdHash !== undefined || entry.epochHash !== undefined)
+    line.eventOk = entry?.event === expectedEvent
+    line.authorizedOk = entry?.authorized === false
+    line.ok = !line.parseError && line.extraKeys.length === 0 && !line.sensitive
+      && !line.leaksReason && line.identityOk && !line.hashLeak && line.eventOk && line.authorizedOk
+    return line
+  })
 
-  c('commands-added-exactly-one', added.length === 1, `added=${added.length}`)
-
-  const parsed = []
-  let allJson = true
-  for (const line of added) {
-    try { parsed.push(JSON.parse(line)) } catch { allJson = false }
-  }
-  c('commands-json-valid', allJson, allJson ? '' : 'parse error')
-
-  const entry = parsed[0] ?? null
-  const keys = entry ? Object.keys(entry) : []
-  const extra = keys.filter((k) => !ALLOWED_ENTRY_KEYS.includes(k))
-  c('commands-key-whitelist', parsed.length > 0 && extra.length === 0, extra.join(','))
-  c('commands-event', entry?.event === 'channel-release-refused', String(entry?.event))
-  c('commands-authorized-false', entry?.authorized === false, String(entry?.authorized))
-
-  const raw = added.join('\n')
-  c('commands-no-test-reason', reason === '' || !raw.includes(reason), '')
-  c('commands-no-auth-header', !/authorization|bearer/i.test(raw), '')
-  c('commands-no-command-id-leak', entry?.commandIdPresent === false ? entry?.commandIdHash === undefined : true, '')
-  c('commands-identity-flags-false', (entry?.hasClientId ?? null) === false && (entry?.hasEpoch ?? null) === false, `${entry?.hasClientId}/${entry?.hasEpoch}`)
+  const checks = []
+  const c = (id, ok, detail) => { checks.push(ok ? pass(id, detail) : fail(id, detail)) }
+  c('commands-added-exactly-one', lines.length === 1, `added=${lines.length}`)
+  c('commands-json-valid', added.length > 0 && lines.every((l) => !l.parseError), lines.filter((l) => l.parseError).map((l) => l.index).join(','))
+  c('commands-key-whitelist', added.length > 0 && lines.every((l) => l.extraKeys.length === 0), lines.flatMap((l) => l.extraKeys).join(','))
+  c('commands-event', added.length > 0 && lines.every((l) => l.eventOk), lines.filter((l) => !l.eventOk).map((l) => l.index).join(','))
+  c('commands-authorized-false', added.length > 0 && lines.every((l) => l.authorizedOk), lines.filter((l) => !l.authorizedOk).map((l) => l.index).join(','))
+  c('commands-identity-flags-false', added.length > 0 && lines.every((l) => l.identityOk), lines.filter((l) => !l.identityOk).map((l) => l.index).join(','))
+  c('commands-no-identity-hashes', added.length > 0 && lines.every((l) => !l.hashLeak), lines.filter((l) => l.hashLeak).map((l) => l.index).join(','))
+  c('commands-no-test-reason', added.length > 0 && lines.every((l) => !l.leaksReason), reason === '' ? 'no reason supplied' : '')
+  c('commands-no-auth-header', added.length > 0 && lines.every((l) => !l.sensitive), lines.filter((l) => l.sensitive).map((l) => l.index).join(','))
+  c('commands-every-line-ok', added.length > 0 && lines.every((l) => l.ok), lines.filter((l) => !l.ok).map((l) => l.index).join(','))
 
   const failures = checks.filter((x) => !x.ok).map((x) => ({ id: x.id, detail: x.detail }))
-  return { ok: failures.length === 0, checks, failures, entries: parsed, addedCount: added.length }
+  return { ok: failures.length === 0, checks, failures, lines, entries: lines.map((l) => l.entry).filter(Boolean), addedCount: lines.length }
 }
 
 // Post-run invariants derived from pre/post snapshots and audit stats.
 export function checkPostInvariants({ pre, post, auditDelta, newCommands } = {}) {
   const checks = []
-  const c = (id, ok, detail) => { checks.push(ok ? pass(id, detail) : fail(id, detail)); }
+  const c = (id, ok, detail) => { checks.push(ok ? pass(id, detail) : fail(id, detail)) }
 
   c('audit-total-delta-1', auditDelta?.total === 1, String(auditDelta?.total))
   c('audit-written-delta-1', auditDelta?.written === 1, String(auditDelta?.written))
@@ -133,4 +144,3 @@ export function checkPostInvariants({ pre, post, auditDelta, newCommands } = {})
   const failures = checks.filter((x) => !x.ok).map((x) => ({ id: x.id, detail: x.detail }))
   return { ok: failures.length === 0, checks, failures }
 }
-

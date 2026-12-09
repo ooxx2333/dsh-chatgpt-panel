@@ -1,6 +1,8 @@
 {
-  "at": "2026-12-09T12:14:32.356Z",
+  "at": "2026-12-09T12:17:19.626Z",
   "base": "http://127.0.0.1:60698/plugins/dsh-chatgpt-bridge-probe",
+  "stateDir": "C:\\Users\\123\\.dsh\\chatgpt-bridge-probe",
+  "stateExplicit": true,
   "mode": "DRY-RUN",
   "request": {
     "method": "POST",
@@ -14,7 +16,7 @@
     "timeoutMs": 5000
   },
   "pre": {
-    "at": "2026-12-09T12:14:32.370Z",
+    "at": "2026-12-09T12:17:19.655Z",
     "status": {
       "http": 200,
       "body": {
@@ -24,13 +26,13 @@
         "build": "0.6.7",
         "hostLoaded": true,
         "pid": 1416,
-        "at": "2026-12-09T12:14:32.362Z",
+        "at": "2026-12-09T12:17:19.647Z",
         "claimed": 0,
         "audit": {
           "windowMs": 60000,
           "maxPerWindow": 30,
           "windowStart": "2026-12-09T12:04:43.091Z",
-          "windowElapsedMs": 589271,
+          "windowElapsedMs": 756556,
           "total": 0,
           "written": 0,
           "suppressed": 0,
@@ -137,7 +139,7 @@
           "windowMs": 60000,
           "maxPerWindow": 30,
           "windowStart": "2026-12-09T12:04:43.091Z",
-          "windowElapsedMs": 589278,
+          "windowElapsedMs": 756563,
           "total": 0,
           "written": 0,
           "suppressed": 0,
@@ -295,5 +297,25 @@
       "suppressed": 0
     },
     "commandsAddedLines": 1
+  },
+  "postAttempted": false,
+  "postCount": 0,
+  "postChecksRan": false,
+  "postCheckErrors": [],
+  "baseline": {
+    "pid": 1416,
+    "version": "0.6.7",
+    "build": "0.6.7",
+    "queueSha": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581",
+    "commandsSha": "0905455c79f95e6c118c0af3702171d5dd1d9f00faa9e308860f0064d5bc5759",
+    "resultsSha": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57",
+    "eventsSha": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781",
+    "verdictsSha": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33",
+    "commandsLines": 46,
+    "outcomeUnknown": 1,
+    "channel": {
+      "locked": true,
+      "reason": "host-restart"
+    }
   }
 }

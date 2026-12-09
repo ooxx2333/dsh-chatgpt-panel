@@ -1,4 +1,5 @@
 // V5.2-G1: tests for the execution guard and the single-shot refusal script.
+// V5.2-G1.1 adds per-line NDJSON validation and post-POST fault injection.
 //
 // Every precondition-failure case asserts `postAttempts === 0` against an
 // in-process mock, so "zero POST when blocked" is proven, not assumed.
@@ -6,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runGuardTest } from '../tools/v52g-refusal-test.mjs'
@@ -24,6 +25,17 @@ const seed = {
 }
 
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
+const cleanEntry = (overrides = {}) => ({
+  at: new Date().toISOString(),
+  event: 'channel-release-refused',
+  authorized: false,
+  code: 'RELEASE_DISABLED',
+  commandIdPresent: false,
+  commandIdFormat: 'absent',
+  hasClientId: false,
+  hasEpoch: false,
+  ...overrides,
+})
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'v52g1-'))
@@ -49,12 +61,14 @@ function fixture() {
 function startMock({ dir, mode = 'ok' }) {
   const counts = { status: 0, state: 0, postAttempts: 0 }
   const audit = { total: 0, written: 0, suppressed: 0 }
+  let postHappened = false
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://local')
     const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
     if (url.pathname.endsWith('/v5/status')) {
       counts.status += 1
       if (mode === 'status-500') return json(500, { ok: false })
+      if (mode === 'post-status-timeout' && postHappened) return
       return json(200, {
         ok: true, name: 'chatgpt-bridge-probe', version: '0.6.7', build: '0.6.7', hostLoaded: true,
         pid: mode === 'pid-mismatch' ? 999 : 1416,
@@ -73,6 +87,7 @@ function startMock({ dir, mode = 'ok' }) {
     }
     if (url.pathname.endsWith('/v5/state')) {
       counts.state += 1
+      if (mode === 'post-state-fail' && postHappened) return json(500, { ok: false })
       return json(200, {
         ok: true,
         queue: {
@@ -86,18 +101,20 @@ function startMock({ dir, mode = 'ok' }) {
     }
     if (url.pathname.endsWith('/v5/release-channel') && req.method === 'POST') {
       counts.postAttempts += 1
+      postHappened = true
       if (mode === 'timeout') return
       audit.total += 1
       audit.written += 1
-      const entry = { at: new Date().toISOString(), event: 'channel-release-refused', authorized: false, code: 'RELEASE_DISABLED', commandIdPresent: false, commandIdFormat: 'absent', hasClientId: false, hasEpoch: false }
+      const entry = cleanEntry()
       if (mode === 'multi-line') {
         appendFileSync(join(dir, 'v5-commands.ndjson'), JSON.stringify(entry) + '\n')
-        appendFileSync(join(dir, 'v5-commands.ndjson'), JSON.stringify({ ...entry, at: new Date().toISOString() }) + '\n')
+        appendFileSync(join(dir, 'v5-commands.ndjson'), JSON.stringify(cleanEntry({ reason: REASON })) + '\n')
       } else if (mode === 'field-pollution') {
         appendFileSync(join(dir, 'v5-commands.ndjson'), JSON.stringify({ ...entry, reason: REASON, authorization: 'Bearer x' }) + '\n')
       } else {
         appendFileSync(join(dir, 'v5-commands.ndjson'), JSON.stringify(entry) + '\n')
       }
+      if (mode === 'commands-unreadable') unlinkSync(join(dir, 'v5-commands.ndjson'))
       return json(403, { ok: false, code: 'RELEASE_DISABLED', reason: REASON })
     }
     json(404, { ok: false })
@@ -110,21 +127,32 @@ function startMock({ dir, mode = 'ok' }) {
   })
 }
 
-async function runCase(mode, { mutate = null, execute = true, timeoutMs = 500 } = {}) {
+async function runCase(mode, { mutate = null, execute = true, timeoutMs = 500, outDir = null, log = () => {} } = {}) {
   const f = fixture()
   if (mutate) mutate(f)
   const mock = await startMock({ dir: f.dir, mode })
   try {
-    const result = await runGuardTest({ base: mock.base, stateDir: f.dir, outDir: f.out, execute, timeoutMs, baseline: f.baseline })
-    return { result, counts: mock.counts, dir: f.dir }
+    const result = await runGuardTest({
+      base: mock.base,
+      stateDir: f.dir,
+      stateExplicit: true,
+      outDir: outDir ?? f.out,
+      execute,
+      timeoutMs,
+      baseline: f.baseline,
+      log,
+    })
+    return { result, counts: mock.counts, dir: f.dir, out: f.out }
   } finally {
     mock.close()
   }
 }
 
+// ---------------------------------------------------------------- preconditions
+
 test('preconditions all pass -> single POST, PASS', async () => {
   const { result, counts } = await runCase('ok')
-  assert.equal(result.verdict, 'PASS', JSON.stringify(result.failed ?? result.blocked))
+  assert.equal(result.verdict, 'PASS', JSON.stringify(result.failed ?? result.blocked ?? result.postCheckErrors))
   assert.equal(counts.postAttempts, 1)
   assert.equal(result.newCommands.addedCount, 1)
 })
@@ -138,11 +166,10 @@ test('PID mismatch -> BLOCKED, zero POST', async () => {
 })
 
 test('version mismatch -> BLOCKED, zero POST', async () => {
-  // Mock always reports 0.6.7; force a mismatch through the baseline instead.
+  const mock = await startMock({ dir: fixture().dir, mode: 'ok' })
   const f = fixture()
-  const mock = await startMock({ dir: f.dir, mode: 'ok' })
   try {
-    const result = await runGuardTest({ base: mock.base, stateDir: f.dir, outDir: f.out, execute: true, timeoutMs: 500, baseline: { ...f.baseline, version: '0.6.8' } })
+    const result = await runGuardTest({ base: mock.base, stateDir: f.dir, stateExplicit: true, outDir: f.out, execute: true, timeoutMs: 500, baseline: { ...f.baseline, version: '0.6.8' } })
     assert.equal(result.verdict, 'BLOCKED')
     assert.equal(mock.counts.postAttempts, 0)
     assert.ok(result.blocked.some((x) => x.id === 'version'))
@@ -179,7 +206,89 @@ test('pre-GET failure (status 500) -> BLOCKED, zero POST', async () => {
   assert.ok(result.blocked.some((x) => x.id === 'status-http-200'))
 })
 
-test('post adds two command lines -> FAIL, still exactly one POST', async () => {
+test('--execute without explicit --state -> BLOCKED, zero POST', async () => {
+  const f = fixture()
+  const mock = await startMock({ dir: f.dir, mode: 'ok' })
+  try {
+    const result = await runGuardTest({ base: mock.base, stateDir: f.dir, stateExplicit: false, outDir: f.out, execute: true, timeoutMs: 500, baseline: f.baseline })
+    assert.equal(result.verdict, 'BLOCKED')
+    assert.equal(mock.counts.postAttempts, 0)
+    assert.ok(result.blocked.some((x) => x.id === 'state-required'))
+  } finally { mock.close() }
+})
+
+test('missing state files -> BLOCKED, zero POST', async () => {
+  const { result, counts } = await runCase('ok', { mutate: (f) => unlinkSync(join(f.dir, 'v5-results.ndjson')) })
+  assert.equal(result.verdict, 'BLOCKED')
+  assert.equal(counts.postAttempts, 0)
+  assert.ok(result.blocked.some((x) => x.id === 'state-files-missing'))
+})
+
+// ---------------------------------------------------------------- per-line logs
+
+test('first line valid, second has malicious reason -> every-line check fails', () => {
+  const out = checkNewCommands({
+    beforeCount: 0,
+    afterLines: [JSON.stringify(cleanEntry()), JSON.stringify(cleanEntry({ reason: REASON }))],
+    reason: REASON,
+  })
+  assert.equal(out.ok, false)
+  assert.equal(out.lines.length, 2)
+  assert.equal(out.lines[0].ok, true)
+  assert.equal(out.lines[1].ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-no-test-reason'))
+})
+
+test('first line valid, second has extra authorization field', () => {
+  const out = checkNewCommands({
+    beforeCount: 0,
+    afterLines: [JSON.stringify(cleanEntry()), JSON.stringify({ ...cleanEntry(), authorization: 'Bearer x' })],
+  })
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-key-whitelist'))
+  assert.ok(out.failures.some((x) => x.id === 'commands-no-auth-header'))
+})
+
+test('first line valid, second authorized=true', () => {
+  const out = checkNewCommands({
+    beforeCount: 0,
+    afterLines: [JSON.stringify(cleanEntry()), JSON.stringify(cleanEntry({ authorized: true }))],
+  })
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-authorized-false'))
+})
+
+test('two valid lines -> count fails but both lines are validated', () => {
+  const out = checkNewCommands({
+    beforeCount: 0,
+    afterLines: [JSON.stringify(cleanEntry()), JSON.stringify(cleanEntry())],
+  })
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-added-exactly-one'))
+  assert.equal(out.lines.filter((l) => l.ok).length, 2)
+  assert.equal(out.lines.length, 2)
+})
+
+test('unparseable NDJSON line is reported, other lines still parsed', () => {
+  const out = checkNewCommands({
+    beforeCount: 0,
+    afterLines: [JSON.stringify(cleanEntry()), '{"at":"broken",'],
+  })
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-json-valid'))
+  assert.equal(out.lines[0].ok, true)
+  assert.ok(out.lines[1].parseError)
+})
+
+test('checkNewCommands rejects zero new lines', () => {
+  const out = checkNewCommands({ beforeCount: 1, afterLines: ['{"at":"x"}'], reason: REASON })
+  assert.equal(out.ok, false)
+  assert.ok(out.failures.some((x) => x.id === 'commands-added-exactly-one'))
+})
+
+// ---------------------------------------------------------------- post-POST faults
+
+test('post adds two command lines -> FAIL, still one POST', async () => {
   const { result, counts } = await runCase('multi-line')
   assert.equal(result.verdict, 'FAIL')
   assert.equal(counts.postAttempts, 1)
@@ -190,35 +299,73 @@ test('command entry polluted with reason/authorization -> FAIL', async () => {
   const { result, counts } = await runCase('field-pollution')
   assert.equal(result.verdict, 'FAIL')
   assert.equal(counts.postAttempts, 1)
-  assert.ok(result.failed.includes('commands-key-whitelist'))
-  assert.ok(result.failed.includes('commands-no-test-reason'))
-  assert.ok(result.failed.includes('commands-no-auth-header'))
+  for (const id of ['commands-key-whitelist', 'commands-no-test-reason', 'commands-no-auth-header']) {
+    assert.ok(result.failed.includes(id), id)
+  }
 })
 
-test('transport timeout -> no retry, exactly one POST', async () => {
+test('post returns fine but later status GET times out -> INCOMPLETE, one POST', async () => {
+  const { result, counts } = await runCase('post-status-timeout', { timeoutMs: 300 })
+  assert.equal(result.verdict, 'INCOMPLETE')
+  assert.equal(counts.postAttempts, 1)
+  assert.equal(result.postChecksRan, true)
+  assert.ok(result.postCheckErrors.some((e) => e.step === 'post-status'))
+})
+
+test('post returns fine but later state GET fails -> INCOMPLETE, one POST', async () => {
+  const { result, counts } = await runCase('post-state-fail')
+  assert.equal(result.verdict, 'INCOMPLETE')
+  assert.equal(counts.postAttempts, 1)
+  assert.ok(result.postCheckErrors.some((e) => e.step === 'post-state'))
+})
+
+test('commands file unreadable after post -> INCOMPLETE, one POST', async () => {
+  const { result, counts } = await runCase('commands-unreadable')
+  assert.equal(result.verdict, 'INCOMPLETE')
+  assert.equal(counts.postAttempts, 1)
+  assert.ok(result.postCheckErrors.some((e) => e.step === 'post-snapshot' || e.step === 'commands-read'))
+})
+
+test('POST timeout -> no retry, post checks still run once', async () => {
   const { result, counts } = await runCase('timeout', { timeoutMs: 300 })
-  assert.equal(result.verdict, 'FAIL')
+  assert.ok(['FAIL', 'INCOMPLETE'].includes(result.verdict))
   assert.equal(counts.postAttempts, 1)
   assert.ok(result.actual.transportError)
+  assert.equal(result.postChecksRan, true)
   await new Promise((r) => setTimeout(r, 600))
   assert.equal(counts.postAttempts, 1, 'must not retry after timeout')
 })
 
-test('dry-run never posts', async () => {
-  const { result, counts } = await runCase('ok', { execute: false })
+test('output dir unwritable -> console still reports postAttempted and verdict', async () => {
+  const f = fixture()
+  const blocker = join(f.out, 'blocker')
+  writeFileSync(blocker, 'x')
+  const logs = []
+  const mock = await startMock({ dir: f.dir, mode: 'ok' })
+  try {
+    const result = await runGuardTest({
+      base: mock.base, stateDir: f.dir, stateExplicit: true, outDir: blocker, execute: true, timeoutMs: 500, baseline: f.baseline, log: (line) => logs.push(line),
+    })
+    assert.equal(result.postAttempted, true)
+    assert.ok(result.writeError)
+    assert.ok(logs.some((l) => l.startsWith('WRITE-FAILED')))
+    assert.ok(logs.some((l) => l.includes('postAttempted=true') && l.includes('result not written')))
+  } finally { mock.close() }
+})
+
+test('dry-run never posts and prints the state dir in use', async () => {
+  const logs = []
+  const { result, counts } = await runCase('ok', { execute: false, log: (l) => logs.push(l) })
   assert.equal(result.verdict, 'DRY-RUN')
   assert.equal(counts.postAttempts, 0)
+  assert.ok(logs.some((l) => l.includes('state dir:')))
 })
+
+// ---------------------------------------------------------------- pure helpers
 
 test('expectedRefusal maps disabled/enabled to 403/401', () => {
   assert.deepEqual(expectedRefusal({ enabled: false }), { httpStatus: 403, code: 'RELEASE_DISABLED' })
   assert.deepEqual(expectedRefusal({ enabled: true }), { httpStatus: 401, code: 'UNAUTHORIZED' })
-})
-
-test('checkNewCommands rejects zero new lines', () => {
-  const out = checkNewCommands({ beforeCount: 1, afterLines: ['{"at":"x"}'], reason: REASON })
-  assert.equal(out.ok, false)
-  assert.ok(out.failures.some((x) => x.id === 'commands-added-exactly-one'))
 })
 
 test('shipped BASELINE matches V5.2-G preparation report', () => {
