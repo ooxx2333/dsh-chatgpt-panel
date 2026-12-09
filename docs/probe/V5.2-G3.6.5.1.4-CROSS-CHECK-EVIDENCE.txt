@@ -1,0 +1,30 @@
+# V5.2-G3.6.5.1.4 cross-consistency evidence
+
+generated: 2026-12-09T14:09:44.899Z
+mode: docs-only; no Host HTTP; no writes except this report
+
+| id | kind | check | result |
+| --- | --- | --- | --- |
+| T1 | text | 3a staging 校验 → 3b 晋级 → 3c 晋级后重新校验 的顺序存在 | PASS |
+| T2 | text | 3c 明确“对 release 实际目录重新执行完整校验”（不复用 3a） | PASS |
+| T3 | text | 3c 通过之前不得定义 C | PASS |
+| T4 | text | C 必须位于 releases/<shortsha>-<digest12> | PASS |
+| T5 | text | next 只能指向 releases，禁止 staging | PASS |
+| T6 | text | 晋级失败不得进入 Junction 切换 | PASS |
+| T7 | text | 目标冲突：已存在且有效 → 幂等复用，不覆盖 | PASS |
+| T8 | text | 晋级后校验失败 → 隔离 .failed-<ts>，Host 运行 A | PASS |
+| T9 | text | 8.5 失败不自动隔离 next | PASS |
+| T10 | text | 8.5 后 next 残留 → TOPOLOGY_INCOMPLETE / BLOCKED_STOPPED | PASS |
+| T11 | text | 禁止启动 A / 不重试 / 不删除现场 / 保锁 | PASS |
+| T12 | text | CANDIDATE_NOT_IN_RELEASES 在正文与附录 C 出现 | PASS |
+| T13 | text | 主文 step 3 同时包含 3a/3b/3c | PASS |
+| S1 | semantic | 状态表状态名唯一（无重复行） | PASS |
+| S2 | semantic | ROLLING_BACK 恰好一行 | PASS |
+| S3 | semantic | ROLLING_BACK 去向包含 ROLLED_BACK / BLOCKED_STOPPED / TOPOLOGY_INCOMPLETE | PASS |
+| S4 | semantic | 状态表包含 PROMOTED 且位于 STAGING_VERIFIED 之后 | PASS |
+| S5 | semantic | ABORT 行覆盖 3a/3b/3c | PASS |
+| S6 | semantic | D.0 晋级表 3a→3b→3c 顺序 | PASS |
+| S7 | semantic | D.1 的 D2 要求 next 指向 releases 且 verify ok | PASS |
+
+total: 20, pass: 20, fail: 0
+VERDICT: CONSISTENT
