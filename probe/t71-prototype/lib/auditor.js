@@ -5,13 +5,13 @@ import { verifyManifest } from './manifest.js';
 import { verifyChain } from './certs.js';
 import { verifyCrl, isRevoked } from './crl.js';
 import { verifyText } from './keys.js';
+import { verifyCreatorEvidence, decideEvidenceLevels, normalizeEvidence } from './evidence.js';
+
+export { normalizeEvidence };
 
 export const NONCE_RE = /^[A-Za-z0-9_-]{16,128}$/;
 const TOP_KEYS = ['receiptVersion', 'nonce', 'epoch', 'releaseDigest', 'verifier', 'certs', 'receiptPublicKey', 'evidenceLevels', 'creatorEvidence', 'revocation', 'verdict', 'issuedAt'];
 const LEVEL_KEYS = ['approvedEnrollmentKey', 'createdUnderApprovedBuildContext', 'createdByApprovedVerifier'];
-const LEVELS = ['true', 'false', 'unknown'];
-const WEAK_TYPES = ['tpm-certify-creation'];
-const STRONG_TYPES = ['protected-install-transaction', 'tpm-activate-credential'];
 
 function exactKeys(obj, allowed, label) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error(`E_SCHEMA ${label}`);
@@ -19,46 +19,8 @@ function exactKeys(obj, allowed, label) {
   if (JSON.stringify(keys) !== JSON.stringify([...allowed].sort())) throw new Error(`E_SCHEMA_KEYS ${label}`);
 }
 
-export function normalizeEvidence(levels, creatorEvidence, { chainOk }) {
-  const errors = [];
-  try {
-    exactKeys(levels, LEVEL_KEYS, 'evidenceLevels');
-  } catch (error) {
-    return { ok: false, errors: [error.message], normalized: null };
-  }
-  for (const key of LEVEL_KEYS) {
-    if (!LEVELS.includes(levels[key])) return { ok: false, errors: [`E_EVIDENCE_VALUE ${key}`], normalized: null };
-  }
-  const proof = creatorEvidence;
-  const proofPass = Boolean(
-    proof && typeof proof === 'object' && proof.verificationResult === 'pass'
-      && typeof proof.type === 'string' && typeof proof.issuer === 'string' && typeof proof.verifier === 'string',
-  );
-  if (levels.createdUnderApprovedBuildContext === 'true' && !(proofPass && WEAK_TYPES.includes(proof.type))) {
-    errors.push('E_EVIDENCE_WEAK_UNSUPPORTED');
-  }
-  if (levels.createdByApprovedVerifier === 'true' && !(proofPass && STRONG_TYPES.includes(proof.type))) {
-    errors.push('E_EVIDENCE_STRONG_UNSUPPORTED');
-  }
-  if (levels.createdByApprovedVerifier === 'true' && levels.createdUnderApprovedBuildContext === 'false') {
-    errors.push('E_EVIDENCE_CONFLICT');
-  }
-  if (levels.approvedEnrollmentKey !== 'true' && chainOk) {
-    errors.push('E_EVIDENCE_ENROLLMENT_CLAIM');
-  }
-  return {
-    ok: errors.length === 0,
-    errors,
-    normalized: {
-      approvedEnrollmentKey: chainOk ? 'true' : 'unknown',
-      createdUnderApprovedBuildContext: levels.createdUnderApprovedBuildContext,
-      createdByApprovedVerifier: levels.createdByApprovedVerifier,
-    },
-  };
-}
-
 export function createAuditState() {
-  return { seenNonces: new Set(), lastEpochByKey: new Map(), lastCrlEpoch: undefined };
+  return { seenNonces: new Set(), lastEpochByKey: new Map(), lastCrlEpoch: undefined, seenEvents: new Set() };
 }
 
 // trustedNow MUST come from the auditor's own trusted clock, never from the receipt.
@@ -114,7 +76,26 @@ export function verifyReceipt({
   if (manifestCheck.releaseDigest !== body.releaseDigest) errors.push('E_RELEASE_DIGEST_MISMATCH');
   if (manifestBody?.version !== body.verifier?.version) errors.push('E_MANIFEST_VERSION_MISMATCH');
 
-  const evidence = normalizeEvidence(body.evidenceLevels, body.creatorEvidence, { chainOk: chain.ok });
+  const claimsHigh = body.evidenceLevels.createdUnderApprovedBuildContext === 'true'
+    || body.evidenceLevels.createdByApprovedVerifier === 'true';
+  let verification = { ok: false, errors: ['E_EVIDENCE_MISSING'], capability: { weak: false, strong: false } };
+  if (body.creatorEvidence !== null) {
+    verification = verifyCreatorEvidence({
+      evidence: body.creatorEvidence,
+      trustStore: expected.creatorIssuers ?? {},
+      receiptPublicKey: body.receiptPublicKey,
+      installId: chain.install?.installId,
+      buildCertSerial: chain.build?.serial,
+      buildSha256: chain.build?.buildSha256,
+      nonce: body.nonce,
+      trustedNow,
+      state,
+    });
+    if (!verification.ok && claimsHigh) errors.push(...verification.errors);
+  } else if (claimsHigh) {
+    errors.push('E_EVIDENCE_MISSING');
+  }
+  const evidence = decideEvidenceLevels(body.evidenceLevels, verification, { chainOk: chain.ok });
   if (!evidence.ok) errors.push(...evidence.errors);
 
   const crlCheck = verifyCrl({

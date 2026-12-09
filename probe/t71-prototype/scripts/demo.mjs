@@ -8,6 +8,7 @@ import { signManifest } from '../lib/manifest.js';
 import { issueCrl, verifyCrl, DAY } from '../lib/crl.js';
 import { TestVerifier } from '../lib/receipt.js';
 import { verifyReceipt, createAuditState } from '../lib/auditor.js';
+import { createEvidenceIssuer, issueCreatorEvidence } from '../lib/evidence.js';
 import { canonicalize } from '../lib/jcs.js';
 
 const NOW = Date.parse('2026-12-10T00:00:00.000Z');
@@ -95,4 +96,81 @@ forgedVerdict.body.receiptPublicKey = receipt.body.receiptPublicKey;
 forgedVerdict.sig = signText(installKeyPair.privateKey, canonicalize(forgedVerdict.body));
 emit('audit.forgedVerdict.matchAllowed', verifyReceipt({ receipt: forgedVerdict, manifestBody, manifestSig: manifest.sig, rootPublicKey: root.publicKey, trustedNow: NOW + 7 * DAY + 60 * 60 * 1000, expected: { buildSha256, keyId: 'build' } }).matchAllowed);
 
+// ── A.1: independently verified creator evidence ──────────────────────────────
+const issuer = createEvidenceIssuer({ issuerKeyId: 'issuer-1', now: NOW });
+const issuerTrust = { 'issuer-1': issuer.publicKey };
+const strongLevels = {
+  approvedEnrollmentKey: 'true',
+  createdUnderApprovedBuildContext: 'unknown',
+  createdByApprovedVerifier: 'true',
+};
+function evidenceFor(nonce, overrides = {}) {
+  return issueCreatorEvidence({
+    issuer,
+    type: 'protected-install-transaction',
+    receiptPublicKey: enrolled.installCert.body.subjectPublicKey,
+    installId: 'demo-install-1',
+    buildCertSerial: 1001,
+    buildSha256,
+    creationEventId: `evt-${nonce.slice(-12)}`,
+    nonce,
+    now: NOW,
+    ...overrides,
+  });
+}
+function evidenceReceipt(nonce, evidence) {
+  const v = new TestVerifier({
+    rootPublicKey: root.publicKey,
+    buildCert,
+    installCert: enrolled.installCert,
+    installPrivateKey: installKeyPair.privateKey,
+    manifest: manifestBody,
+    manifestSig: manifest.sig,
+    crl,
+    now: () => NOW,
+    creatorEvidence: evidence,
+    evidenceLevels: strongLevels,
+  });
+  return v.issueReceipt({ nonce });
+}
+const evNonce = 'demo-nonce-000000000002';
+const evReceipt = evidenceReceipt(evNonce, evidenceFor(evNonce));
+const evAudit = verifyReceipt({
+  receipt: evReceipt,
+  manifestBody,
+  manifestSig: manifest.sig,
+  rootPublicKey: root.publicKey,
+  trustedNow: NOW,
+  expected: { buildSha256, version: VERSION, name: NAME, keyId: 'build', creatorIssuers: issuerTrust },
+  state: createAuditState(),
+});
+emit('evidence.valid.matchAllowed', evAudit.matchAllowed);
+emit('evidence.valid.L4b', evAudit.evidence.createdByApprovedVerifier);
+
+const untrustedNonce = 'demo-nonce-000000000003';
+const untrusted = verifyReceipt({
+  receipt: evidenceReceipt(untrustedNonce, evidenceFor(untrustedNonce)),
+  manifestBody,
+  manifestSig: manifest.sig,
+  rootPublicKey: root.publicKey,
+  trustedNow: NOW,
+  expected: { buildSha256, version: VERSION, name: NAME, keyId: 'build', creatorIssuers: {} },
+  state: createAuditState(),
+});
+emit('evidence.unknownIssuer.matchAllowed', untrusted.matchAllowed);
+emit('evidence.unknownIssuer.errors', untrusted.errors);
+
+const forgedEvNonce = 'demo-nonce-000000000004';
+const forgedEvidence = { ...evidenceFor(forgedEvNonce), verificationResult: 'pass' };
+const forgedEv = verifyReceipt({
+  receipt: evidenceReceipt(forgedEvNonce, forgedEvidence),
+  manifestBody,
+  manifestSig: manifest.sig,
+  rootPublicKey: root.publicKey,
+  trustedNow: NOW,
+  expected: { buildSha256, version: VERSION, name: NAME, keyId: 'build', creatorIssuers: issuerTrust },
+  state: createAuditState(),
+});
+emit('evidence.forgedVerificationResult.matchAllowed', forgedEv.matchAllowed);
+emit('evidence.forgedVerificationResult.errors', forgedEv.errors);
 console.log(out.join('\n'));

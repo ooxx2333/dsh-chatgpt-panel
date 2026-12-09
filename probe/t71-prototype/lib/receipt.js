@@ -9,13 +9,19 @@ import { signText } from './keys.js';
 export const NONCE_RE = /^[A-Za-z0-9_-]{16,128}$/;
 
 export class TestVerifier {
-  constructor({ rootPublicKey, buildCert, installCert, installPrivateKey, manifest, manifestSig, crl, now = () => Date.now() }) {
+  constructor({ rootPublicKey, buildCert, installCert, installPrivateKey, manifest, manifestSig, crl, now = () => Date.now(), creatorEvidence = null, evidenceLevels }) {
     this.rootPublicKey = rootPublicKey;
     this.buildCert = buildCert;
     this.installCert = installCert;
     this.installPrivateKey = installPrivateKey;
     this.crl = crl;
     this.now = now;
+    this.creatorEvidence = creatorEvidence;
+    this.evidenceLevels = evidenceLevels ?? {
+      approvedEnrollmentKey: 'true',
+      createdUnderApprovedBuildContext: 'unknown',
+      createdByApprovedVerifier: 'unknown',
+    };
     this.epoch = 0;
     const chain = verifyChain({
       buildCert,
@@ -60,12 +66,8 @@ export class TestVerifier {
       },
       certs: { build: this.buildCert, install: this.installCert },
       receiptPublicKey: this.installCert.body.subjectPublicKey,
-      evidenceLevels: {
-        approvedEnrollmentKey: 'true',
-        createdUnderApprovedBuildContext: 'unknown',
-        createdByApprovedVerifier: 'unknown',
-      },
-      creatorEvidence: null,
+      evidenceLevels: { ...this.evidenceLevels },
+      creatorEvidence: this.creatorEvidence,
       revocation: { crl: this.crl },
       verdict,
       issuedAt: new Date(this.now()).toISOString(),
