@@ -1,0 +1,23 @@
+﻿✔ preconditions all pass -> single POST, PASS (503.4807ms)
+✔ PID mismatch -> BLOCKED, zero POST (16.8211ms)
+✔ version mismatch -> BLOCKED, zero POST (14.8512ms)
+✔ audit already non-zero -> BLOCKED, zero POST (15.1634ms)
+✔ queue SHA mismatch -> BLOCKED, zero POST (15.0196ms)
+✔ channel lock changed -> BLOCKED, zero POST (13.9681ms)
+✔ pre-GET failure (status 500) -> BLOCKED, zero POST (15.9452ms)
+✔ post adds two command lines -> FAIL, still exactly one POST (427.4329ms)
+✔ command entry polluted with reason/authorization -> FAIL (423.7061ms)
+✔ transport timeout -> no retry, exactly one POST (1324.9367ms)
+✔ dry-run never posts (8.5674ms)
+✔ expectedRefusal maps disabled/enabled to 403/401 (1.2946ms)
+✔ checkNewCommands rejects zero new lines (0.1087ms)
+✔ shipped BASELINE matches V5.2-G preparation report (0.044ms)
+✔ checkPreconditions reports every failing id (0.1018ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2872.3168

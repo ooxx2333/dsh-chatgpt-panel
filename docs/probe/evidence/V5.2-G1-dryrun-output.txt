@@ -1,0 +1,19 @@
+﻿verdict: DRY-RUN
+PASS guard:status-http-200 http=200
+PASS guard:host-loaded true
+PASS guard:version 0.6.7
+PASS guard:build 0.6.7
+PASS guard:pid 1416
+PASS guard:state-http-200 http=200
+PASS guard:release-disabled false
+PASS guard:audit-total-zero 0
+PASS guard:audit-written-zero 0
+PASS guard:audit-suppressed-zero 0
+PASS guard:queue-sha 5d7dd41f9a04
+PASS guard:outcome-unknown-1 1
+PASS guard:channel-locked true
+PASS guard:channel-reason host-restart
+PASS guard:commands-sha 0905455c79f9
+PASS guard:results-sha 43c360224438
+PASS guard:events-sha 8f9a61b16eb8
+PASS guard:verdicts-sha f5fbad579b98
