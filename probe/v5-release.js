@@ -35,9 +35,14 @@ export function createReleaseHandler({ endpoints, audit, append, now = Date.now 
       try {
         body = JSON.parse(raw || '{}')
       } catch {
-        return sendJson(400, { ok: false, error: 'BAD_JSON' })
+        return sendJson(res, 400, { ok: false, error: 'BAD_JSON' })
       }
-      const out = endpoints.release({ authorization: req.headers?.authorization ?? null, body })
+      // The reason is bounded before it reaches the endpoints on purpose: the
+      // queue keeps the operator reason in its own audit, so an over-long body
+      // must not be able to grow that state either. safeReason() is idempotent,
+      // so applying it again to out.audit.reason on the append path is harmless.
+      const requestedReason = safeReason(body?.reason)
+      const out = endpoints.release({ authorization: req.headers?.authorization ?? null, body: { reason: requestedReason } })
       if (out.audit.authorized === false) {
         // Unauthenticated attempt: fixed event/code only. The reason, the
         // Authorization header and any other request field never reach the log.
@@ -47,7 +52,7 @@ export function createReleaseHandler({ endpoints, audit, append, now = Date.now 
       }
       return sendJson(res, out.status, out.body)
     } catch (error) {
-      return sendJson(500, { ok: false, error: String(error?.message ?? error) })
+      return sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
     }
   }
 }
@@ -63,3 +68,4 @@ function readBody(req) {
     req.on('error', reject)
   })
 }
+
