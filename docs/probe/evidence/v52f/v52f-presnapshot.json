@@ -1,0 +1,155 @@
+{
+  "at": "2026-12-09T12:03:48.116Z",
+  "dsh": {
+    "pid": 15664,
+    "start": "2026-12-09T10:59:29.9022926Z"
+  },
+  "host": {
+    "pid": 16260,
+    "start": "2026-12-09T10:59:30.7607670Z",
+    "version": "0.2.2-rc.5"
+  },
+  "junction": {
+    "path": "C:\\Users\\123\\.dsh\\profiles\\desktop\\node_modules\\@local\\dsh-chatgpt-bridge-probe",
+    "realpath": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe"
+  },
+  "worktreeProbeRealpath": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe",
+  "git": {
+    "branch": "audit/v5.2f-controlled-load",
+    "head": "9a6cbad07832a927bb06fcaaedd0aa4f1e4ce0d8",
+    "status": ""
+  },
+  "plugin": {
+    "name": "@local/dsh-chatgpt-bridge-probe",
+    "version": "0.6.7",
+    "private": true,
+    "type": "module",
+    "description": "Probe for the ChatGPT Bridge. V1-V4/R are read-only (locate webview, executeJavaScript, page state, last completed reply as Markdown, tab resolver). V5 adds a controlled command queue: send one message into one explicitly named conversation, attribute the reply by turn, detect completion by data-final-response, and read it back.",
+    "exports": {
+      ".": "./index.js",
+      "./client": "./client.js"
+    },
+    "files": [
+      "index.js",
+      "client.js",
+      "cordis.patch.yml",
+      "README.md",
+      "test"
+    ],
+    "scripts": {
+      "test": "node --test test/core.test.mjs"
+    },
+    "dsh": {
+      "bundle": {
+        "patch": "./cordis.patch.yml"
+      },
+      "client": {
+        "platform": "web",
+        "immediately": true
+      }
+    }
+  },
+  "queue": {
+    "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581",
+    "bytes": 1677,
+    "lines": 64,
+    "channel": {
+      "locked": true,
+      "reason": "host-restart",
+      "since": "2026-12-08T17:20:31.665Z",
+      "commandId": null
+    },
+    "commandTotal": 1,
+    "actives": 0,
+    "outcomeUnknown": [
+      {
+        "id": "v5-255dbffb-c9a9-4b6e-b5a3-1d643c7097c4",
+        "conversationId": "",
+        "text": "",
+        "submittedAt": "2026-12-08T17:18:42.627Z",
+        "claimedBy": {
+          "clientId": "c-mxeyq67k-62a3on9y",
+          "epoch": "c-mxeyq67k-62a3on9y-e6"
+        }
+      }
+    ]
+  },
+  "files": {
+    "v5-commands.ndjson": {
+      "bytes": 8417,
+      "lines": 46,
+      "sha256": "0905455c79f95e6c118c0af3702171d5dd1d9f00faa9e308860f0064d5bc5759"
+    },
+    "v5-results.ndjson": {
+      "bytes": 4502,
+      "lines": 11,
+      "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57"
+    },
+    "v5-events.ndjson": {
+      "bytes": 82560,
+      "lines": 42,
+      "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781"
+    },
+    "v5-verdicts.ndjson": {
+      "bytes": 5742,
+      "lines": 6,
+      "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33"
+    },
+    "events.ndjson": {
+      "bytes": 2712548,
+      "lines": 1432,
+      "sha256": "9ef57fb5aefe457460ce930d29b17937d9713c4c137370c7e555d36b6bee4fff"
+    },
+    "result.json": {
+      "bytes": 231,
+      "lines": 11,
+      "sha256": "993eacf0adcc406c9221f34b43726388a0379dd145bbc4540a0b9102eaf24d65"
+    }
+  },
+  "probeManifest": {
+    "client.js": {
+      "bytes": 75996,
+      "sha256": "9071564616d88dac0a20117d7dcba1c44f3b40343f03e8d8aa209363360c5803"
+    },
+    "cordis.patch.yml": {
+      "bytes": 87,
+      "sha256": "1c96f56c84b2516c9e5d81b0c6a67541668f06d475b4ed08f3a294b231e7b2bf"
+    },
+    "index.js": {
+      "bytes": 11231,
+      "sha256": "3b6e2ce81609f4dc8f3e9e6f5e5ee1af5e6bdeb757bf70ea402c0b9cdb065fa8"
+    },
+    "package.json": {
+      "bytes": 855,
+      "sha256": "7579bfb438ec334664f367c7040063313d4e3e3a81432bc8a49d58b7d5fb34e8"
+    },
+    "queue.js": {
+      "bytes": 14103,
+      "sha256": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722"
+    },
+    "README.md": {
+      "bytes": 5736,
+      "sha256": "56c7bd5902edfd0f45139ddb58ccc635cb2b34d5b1fbb5f5b8f7e2838fb69ae4"
+    },
+    "release-auth.js": {
+      "bytes": 2706,
+      "sha256": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5"
+    },
+    "v5-audit.js": {
+      "bytes": 4371,
+      "sha256": "c0c54098525816a426c8720e51a0eab42d5fb61f6c53cbb3e240382d693e18ab"
+    },
+    "v5-endpoints.js": {
+      "bytes": 4394,
+      "sha256": "49a529f1a86a60d7a66e7ad06f27ff5a2f834b2bc6336aeef87876a9a2cd4578"
+    },
+    "v5-http.js": {
+      "bytes": 5097,
+      "sha256": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717"
+    },
+    "v5-release.js": {
+      "bytes": 3191,
+      "sha256": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c"
+    }
+  }
+}

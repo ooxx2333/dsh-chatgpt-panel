@@ -1,0 +1,30 @@
+{
+  "events.ndjson": {
+    "bytes": 2712548,
+    "sha256": "9ef57fb5aefe457460ce930d29b17937d9713c4c137370c7e555d36b6bee4fff"
+  },
+  "result.json": {
+    "bytes": 231,
+    "sha256": "993eacf0adcc406c9221f34b43726388a0379dd145bbc4540a0b9102eaf24d65"
+  },
+  "v5-commands.ndjson": {
+    "bytes": 8417,
+    "sha256": "0905455c79f95e6c118c0af3702171d5dd1d9f00faa9e308860f0064d5bc5759"
+  },
+  "v5-events.ndjson": {
+    "bytes": 82560,
+    "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781"
+  },
+  "v5-results.ndjson": {
+    "bytes": 4502,
+    "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57"
+  },
+  "v5-verdicts.ndjson": {
+    "bytes": 5742,
+    "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33"
+  },
+  "v51-queue.json": {
+    "bytes": 1677,
+    "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581"
+  }
+}

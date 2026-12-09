@@ -1,0 +1,48 @@
+{
+    "newHostPid":  1416,
+    "hostPort":  60698,
+    "hasAuditField":  true,
+    "statusOk":  true,
+    "at":  "2026-12-09T12:04:47.4259051Z",
+    "hostStart":  "2026-12-09T12:04:37.1139762Z",
+    "newMainPid":  11484,
+    "files":  {
+                  "v5-results.ndjson":  {
+                                            "lines":  11,
+                                            "sha256":  "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57",
+                                            "bytes":  4502
+                                        },
+                  "result.json":  {
+                                      "lines":  11,
+                                      "sha256":  "993eacf0adcc406c9221f34b43726388a0379dd145bbc4540a0b9102eaf24d65",
+                                      "bytes":  231
+                                  },
+                  "events.ndjson":  {
+                                        "lines":  1432,
+                                        "sha256":  "9ef57fb5aefe457460ce930d29b17937d9713c4c137370c7e555d36b6bee4fff",
+                                        "bytes":  2712548
+                                    },
+                  "v5-verdicts.ndjson":  {
+                                             "lines":  6,
+                                             "sha256":  "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33",
+                                             "bytes":  5742
+                                         },
+                  "v5-commands.ndjson":  {
+                                             "lines":  46,
+                                             "sha256":  "0905455c79f95e6c118c0af3702171d5dd1d9f00faa9e308860f0064d5bc5759",
+                                             "bytes":  8417
+                                         },
+                  "v5-events.ndjson":  {
+                                           "lines":  42,
+                                           "sha256":  "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781",
+                                           "bytes":  82560
+                                       },
+                  "v51-queue.json":  {
+                                         "lines":  65,
+                                         "sha256":  "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581",
+                                         "bytes":  1677
+                                     }
+              },
+    "mainPid":  15664,
+    "stateOk":  true
+}
