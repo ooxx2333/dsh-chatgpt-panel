@@ -1,0 +1,35 @@
+# V5.2-G3.6.5.1.6 cross-consistency evidence
+
+generated: 2026-12-09T14:23:22.620Z
+mode: docs-only; no Host HTTP; no writes except this report
+
+| id | kind | check | result |
+| --- | --- | --- | --- |
+| T1 | text | 主文给出 SC / 待验证 release / C 三身份表 | PASS |
+| T2 | text | 3b 完成后不再称 SC | PASS |
+| T3 | text | 3c 失败隔离对象是待验证 release | PASS |
+| T4 | text | 3c 前不得定义 C 且待验证 release 不得说成仍在 staging | PASS |
+| T5 | text | 状态机顺序 BUILDING → STAGING_VERIFIED → PROMOTING → PROMOTED | PASS |
+| T6 | text | 只有 PROMOTED 允许进入 step 4 | PASS |
+| T7 | text | STAGING_VERIFIED 不得跳过 3b/3c | PASS |
+| T8 | text | PROMOTED 需同时满足 3b、3c | PASS |
+| T9 | text | §4 step 2/3 使用 SC 与待验证 release 措辞 | PASS |
+| T10 | text | 正文/附录不再引用 5.1.5 逆向矩阵（仅“取代”说明可提及） | PASS |
+| S1 | semantic | 附录 A：SC 在 staging | PASS |
+| S2 | semantic | 附录 A：P（待验证 release）在 releases | PASS |
+| S3 | semantic | 附录 A：C 在 releases | PASS |
+| S4 | semantic | BUILDING → STAGING_VERIFIED | PASS |
+| S5 | semantic | STAGING_VERIFIED → PROMOTING（3b） | PASS |
+| S6 | semantic | PROMOTING → PROMOTED（3c 通过） | PASS |
+| S7 | semantic | PROMOTED → STATIC_BACKED_UP | PASS |
+| S8 | semantic | PROMOTING 行失败去向含隔离待验证 release 且 ABORT | PASS |
+| S9 | semantic | STAGING_VERIFIED 行失败去向为 ABORT | PASS |
+| S10 | semantic | 状态表状态名唯一 | PASS |
+| S11 | semantic | D.0 3b 行状态含 PROMOTING 与待验证 release | PASS |
+| S12 | semantic | D.0 3c 行状态含 PROMOTING → PROMOTED / C | PASS |
+| S13 | semantic | D.0 3c 失败隔离待验证 release | PASS |
+| S14 | semantic | 状态表 ROLLING_BACK 仍恰好一行（回归） | PASS |
+| S15 | semantic | 主文与附录 A 的 C 位置字符串一致 | PASS |
+
+total: 25, pass: 25, fail: 0
+VERDICT: CONSISTENT
