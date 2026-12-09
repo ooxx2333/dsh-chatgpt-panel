@@ -1,0 +1,37 @@
+[
+    {
+        "file":  "v52g-baseline.json",
+        "bytes":  4869,
+        "sha256":  "4fe476a2da6e306f8abf9e3f4f64b58d8dfb7daba7209fef6b4db8bbd1a00b29"
+    },
+    {
+        "file":  "v52g-dryrun.json",
+        "bytes":  6612,
+        "sha256":  "c127ab1ab211943aaff7ada8b3ba8d848c1e1365db5e8f8010f623960588f504"
+    },
+    {
+        "file":  "v52g-selftest-output.txt",
+        "bytes":  2014,
+        "sha256":  "437e4ca044c14b8a0538a82584883257568c2af6d1497193749fd60271530e7c"
+    },
+    {
+        "file":  "v52g_refusal_test.mjs",
+        "bytes":  10000,
+        "sha256":  "0ad27caea418762a29fdff99a60844805b9d4532afb9b94c769862771eafbb84"
+    },
+    {
+        "file":  "v52g_mock_host.mjs",
+        "bytes":  2541,
+        "sha256":  "dc464ac6ec7246d5449d686ecc75aa810fd55e88a1748dc5984faef7b0628034"
+    },
+    {
+        "file":  "v52g_selftest.mjs",
+        "bytes":  1738,
+        "sha256":  "45978415a2cbe319a2f4ffb6af6e033ab7fa93780b7cc9083ca9d4a5fe7f38c1"
+    },
+    {
+        "file":  "v52g_baseline.mjs",
+        "bytes":  2013,
+        "sha256":  "8229de0108fd08d8f9b79711b269b3accb65f854aa42df546eff80835e86247a"
+    }
+]

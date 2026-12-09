@@ -1,0 +1,28 @@
+mock base = http://127.0.0.1:59948/plugins/dsh-chatgpt-bridge-probe
+PASS http-status 403 vs 403
+PASS body-code RELEASE_DISABLED
+PASS body-ok-false false
+PASS audit-total-delta 1
+PASS audit-written-delta 1
+PASS audit-suppressed-delta 0
+PASS commands-lines-delta 1
+PASS entry-event channel-release-refused
+PASS entry-authorized-false false
+PASS entry-code RELEASE_DISABLED
+PASS entry-commandId-present-false false
+PASS entry-commandId-format-absent absent
+PASS entry-hasClientId-false false
+PASS entry-hasEpoch-false false
+PASS entry-key-whitelist at,event,authorized,code,commandIdPresent,commandIdFormat,hasClientId,hasEpoch
+PASS entry-no-raw-reason 
+PASS entry-no-authorization-text 
+PASS queue-unchanged 5d7dd41f9a04
+PASS channel-unchanged {"locked":true,"reason":"host-restart","since":"2026-12-08T17:20:31.665Z","commandId":null}
+PASS outcome-unknown-unchanged 1 -> 1
+PASS results-unchanged 
+PASS events-unchanged 
+PASS verdicts-unchanged 
+
+VERDICT: PASS
+
+selftest exit = 0

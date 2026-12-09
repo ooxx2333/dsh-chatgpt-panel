@@ -1,0 +1,227 @@
+{
+  "pre": {
+    "at": "2026-12-09T12:09:48.599Z",
+    "base": "http://127.0.0.1:60698/plugins/dsh-chatgpt-bridge-probe",
+    "dryRun": true,
+    "request": {
+      "method": "POST",
+      "url": "http://127.0.0.1:60698/plugins/dsh-chatgpt-bridge-probe/v5/release-channel",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"reason\":\"v5.2g-refusal-probe\"}",
+      "authorization": null,
+      "retries": 0,
+      "timeoutMs": 5000
+    },
+    "files": {
+      "v51-queue.json": {
+        "bytes": 1677,
+        "lines": 65,
+        "sha256": "5d7dd41f9a04e8fb6db828902fbf9b0e4a15179877d06865591bebbf1aeab581"
+      },
+      "v5-commands.ndjson": {
+        "bytes": 8417,
+        "lines": 46,
+        "sha256": "0905455c79f95e6c118c0af3702171d5dd1d9f00faa9e308860f0064d5bc5759"
+      },
+      "v5-results.ndjson": {
+        "bytes": 4502,
+        "lines": 11,
+        "sha256": "43c360224438f52a7a4d1ac704cda7d3aeb5683c93175fa5d8ed6ffb61befd57"
+      },
+      "v5-events.ndjson": {
+        "bytes": 82560,
+        "lines": 42,
+        "sha256": "8f9a61b16eb89b0440a419eff2f2444e3b044acfd3bd3af332d34c1447953781"
+      },
+      "v5-verdicts.ndjson": {
+        "bytes": 5742,
+        "lines": 6,
+        "sha256": "f5fbad579b980972f2b7c50d3d71b58c69e3d847035207f3b1e4976a3b8ddd33"
+      },
+      "events.ndjson": {
+        "bytes": 2715239,
+        "lines": 1438,
+        "sha256": "3680fc7134e41aaca2c8324aa0c8ad8e4ea37f56c48f23eed32370c234597575"
+      },
+      "result.json": {
+        "bytes": 251,
+        "lines": 11,
+        "sha256": "d49fe719464e129fe8cfa40b86790fdba39df3a367ba7a66dd6e6c8295cb5afc"
+      }
+    },
+    "status": {
+      "http": 200,
+      "body": {
+        "ok": true,
+        "name": "chatgpt-bridge-probe",
+        "version": "0.6.7",
+        "build": "0.6.7",
+        "hostLoaded": true,
+        "pid": 1416,
+        "at": "2026-12-09T12:09:48.638Z",
+        "claimed": 0,
+        "audit": {
+          "windowMs": 60000,
+          "maxPerWindow": 30,
+          "windowStart": "2026-12-09T12:04:43.091Z",
+          "windowElapsedMs": 305547,
+          "total": 0,
+          "written": 0,
+          "suppressed": 0,
+          "droppedInCurrentWindow": 0,
+          "lastSuppressedAt": null,
+          "historyLimit": 20,
+          "retainedWindows": 0,
+          "history": [],
+          "persisted": false
+        },
+        "commands": {
+          "total": 1,
+          "byStatus": {
+            "outcome_unknown": 1
+          },
+          "activeId": null
+        },
+        "channel": {
+          "locked": true,
+          "reason": "host-restart",
+          "since": "2026-12-08T17:20:31.665Z",
+          "commandId": null
+        },
+        "results": {
+          "stored": 0,
+          "seenReplies": 0
+        }
+      }
+    },
+    "state": {
+      "http": 200,
+      "body": {
+        "ok": true,
+        "queue": {
+          "commands": [
+            {
+              "id": "v5-255dbffb-c9a9-4b6e-b5a3-1d643c7097c4",
+              "conversationId": "",
+              "text": "",
+              "status": "outcome_unknown",
+              "submittedAt": "2026-12-08T17:18:42.627Z",
+              "claimedBy": {
+                "clientId": "c-mxeyq67k-62a3on9y",
+                "epoch": "c-mxeyq67k-62a3on9y-e6"
+              },
+              "claimedAt": "2026-12-08T17:19:04.052Z",
+              "startedAt": "2026-12-08T17:19:04.079Z",
+              "leaseExpiresAt": 1796750524052,
+              "finishedAt": null,
+              "payload": null,
+              "failureMode": null,
+              "resend": false,
+              "history": [
+                {
+                  "at": "2026-12-08T17:18:42.627Z",
+                  "type": "submitted"
+                },
+                {
+                  "at": "2026-12-08T17:19:04.052Z",
+                  "type": "claimed",
+                  "clientId": "c-mxeyq67k-62a3on9y",
+                  "epoch": "c-mxeyq67k-62a3on9y-e6",
+                  "leaseExpiresAt": 1796750524052
+                },
+                {
+                  "at": "2026-12-08T17:19:04.079Z",
+                  "type": "sending",
+                  "clientId": "c-mxeyq67k-62a3on9y",
+                  "epoch": "c-mxeyq67k-62a3on9y-e6"
+                },
+                {
+                  "at": "2026-12-08T17:20:31.664Z",
+                  "type": "host-restart-recovery",
+                  "from": "sending",
+                  "to": "outcome_unknown",
+                  "clientId": "c-mxeyq67k-62a3on9y",
+                  "epoch": "c-mxeyq67k-62a3on9y-e6"
+                }
+              ]
+            }
+          ],
+          "channel": {
+            "locked": true,
+            "reason": "host-restart",
+            "since": "2026-12-08T17:20:31.665Z",
+            "commandId": null
+          },
+          "audit": [
+            {
+              "at": "2026-12-08T17:20:31.665Z",
+              "type": "channel-locked",
+              "commandId": null,
+              "reason": "host-restart"
+            }
+          ]
+        },
+        "release": {
+          "enabled": false,
+          "code": "RELEASE_DISABLED",
+          "operator": null
+        },
+        "claimed": 0,
+        "audit": {
+          "windowMs": 60000,
+          "maxPerWindow": 30,
+          "windowStart": "2026-12-09T12:04:43.091Z",
+          "windowElapsedMs": 305554,
+          "total": 0,
+          "written": 0,
+          "suppressed": 0,
+          "droppedInCurrentWindow": 0,
+          "lastSuppressedAt": null,
+          "historyLimit": 20,
+          "retainedWindows": 0,
+          "history": [],
+          "persisted": false
+        },
+        "results": [],
+        "seenReplies": []
+      }
+    }
+  },
+  "expected": {
+    "httpStatus": 403,
+    "code": "RELEASE_DISABLED",
+    "auditDelta": {
+      "total": 1,
+      "written": 1,
+      "suppressed": 0
+    },
+    "commandsDeltaLines": 1,
+    "newEntry": {
+      "event": "channel-release-refused",
+      "authorized": false,
+      "code": "RELEASE_DISABLED",
+      "commandIdPresent": false,
+      "commandIdFormat": "absent",
+      "hasClientId": false,
+      "hasEpoch": false
+    },
+    "queueShaUnchanged": true,
+    "channelUnchanged": true,
+    "resultsEventsVerdictsUnchanged": true,
+    "otherEndpointsUntouched": true
+  },
+  "requestSpec": {
+    "method": "POST",
+    "url": "http://127.0.0.1:60698/plugins/dsh-chatgpt-bridge-probe/v5/release-channel",
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": "{\"reason\":\"v5.2g-refusal-probe\"}",
+    "authorization": null,
+    "retries": 0,
+    "timeoutMs": 5000
+  },
+  "willSend": false
+}
