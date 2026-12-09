@@ -1,0 +1,36 @@
+﻿✔ 1 normal enrollment: chain valid, receipt MATCH, only enrollment evidence proven (6.557ms)
+✔ 2 CA rejects enrollment for an unapproved build (1.1787ms)
+✔ 3 CA rejects a CSR without proof of possession (1.2199ms)
+✔ 4 unknown root rejected by auditor (1.5075ms)
+✔ 5 tampered build certificate rejected (1.8113ms)
+✔ 6 tampered install certificate rejected (1.2838ms)
+✔ 7 receipt signature tamper rejected (1.2858ms)
+✔ 8 nonce mismatch rejected (1.5378ms)
+✔ 9 nonce replay rejected (1.8522ms)
+✔ 10 epoch rollback rejected (2.3654ms)
+✔ 11 manifest path traversal rejected (0.4286ms)
+✔ 12 manifest duplicate JSON keys rejected (0.2683ms)
+✔ 13 manifest duplicate / unsorted file paths rejected (0.1395ms)
+✔ 14 tampered manifest rejected (1.059ms)
+✔ 15 receipt releaseDigest tamper rejected (1.4607ms)
+✔ 16 verdict PASS while CRL is in GRACE rejected by auditor (2.2454ms)
+✔ 17 CRL signature error rejected (1.4591ms)
+✔ 18 revoked install certificate rejected (1.7904ms)
+✔ 19 CRL future thisUpdate rejected (0.9072ms)
+✔ 20 six freshness boundaries (1.3345ms)
+✔ 21 CRL epoch rollback rejected (0.9064ms)
+✔ 22 L4b stays UNKNOWN without creator evidence (1.4791ms)
+✔ 23 strong L4b claim without creator evidence rejected (0.0675ms)
+✔ 24 L4b does not imply L4b- (weak stays independent) (0.0692ms)
+✔ 25 issueReceipt accepts only a nonce (0.8608ms)
+✔ 26 receipt digest mismatch against a different (validly signed) manifest rejected (1.4087ms)
+✔ 27 expired install certificate rejected at audit time (1.8077ms)
+✔ 28 unknown manifest fields rejected (0.0953ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 105.2249

@@ -1,0 +1,15 @@
+﻿enrollment.ok = true
+install.serial = 2001
+install.buildSha256 = 5a724afbb948814addbbb1d0b2f1a3ba54b8eb2df722dbe47ff0f01fa945a2aa
+receipt.verdict = PASS
+receipt.evidenceLevels = {"approvedEnrollmentKey":"true","createdUnderApprovedBuildContext":"unknown","createdByApprovedVerifier":"unknown"}
+receipt.releaseDigest = 68a705d8630a23d24b89985aaf6d16c3fc4dea3fa4eaf873575138fcc66206f8
+audit.matchAllowed = true
+audit.verdict = PASS
+audit.crlStatus = FRESH
+audit.evidence = {"approvedEnrollmentKey":"true","createdUnderApprovedBuildContext":"unknown","createdByApprovedVerifier":"unknown"}
+audit.errors = []
+crl.at(+7d+1h) = {"status":"GRACE","matchAllowed":false}
+crl.at(+8d+1s) = {"status":"STALE","matchAllowed":false}
+audit.tamperedDigest.matchAllowed = false
+audit.forgedVerdict.matchAllowed = false
