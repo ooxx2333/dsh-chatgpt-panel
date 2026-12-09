@@ -1,0 +1,34 @@
+# V5.2-G3.6.5.1.8 cross-consistency evidence
+
+generated: 2026-12-09T14:32:15.266Z
+mode: docs-only; no Host HTTP; no writes except this report
+
+| id | kind | check | result |
+| --- | --- | --- | --- |
+| T1 | text | 主文给出 P-A/P-B 与回滚版本 A/B 的命名区分 | PASS |
+| T2 | text | P-B 复用前核对 current/previous/target realpath | PASS |
+| T3 | text | 目标与 A/B 重合 → REUSE_TARGET_PROTECTED → ABORT 且不移动/删除/改名/隔离 | PASS |
+| T4 | text | 仅不重合时允许进入 P 与 3c | PASS |
+| T5 | text | 3c 失败隔离前再次核对 realpath（3c-F0） | PASS |
+| T6 | text | 重合或无法确认 → 禁止隔离、保留 P、ABORT | PASS |
+| T7 | text | A/B 保护优先于 .failed 隔离且禁止先隔离再恢复 | PASS |
+| T8 | text | realpath 无法确认时 fail-closed | PASS |
+| T9 | text | 主文/附录 A/B/D 均含 A/B 保护规则 | PASS |
+| T10 | text | 正文/附录不再引用 5.1.7 逆向矩阵（仅“取代”说明可提及） | PASS |
+| T11 | text | §4 step 3 含 3b-P0 与 3c-F0 | PASS |
+| T12 | text | 晋级段落不再使用“路径 A / 路径 B”简写 | PASS |
+| S1 | semantic | 附录 A：A/B/SC/P/C 五行齐全 | PASS |
+| S2 | semantic | 附录 A：P 行含复用与 realpath 保护 | PASS |
+| S3 | semantic | 附录 B：PROMOTING 进入条件含 3b-P0 | PASS |
+| S4 | semantic | 附录 B：PROMOTING 失败去向含 3c-F0 或保护码 | PASS |
+| S5 | semantic | 附录 B：不变量 10–12 齐全 | PASS |
+| S6 | semantic | 状态表状态名唯一 | PASS |
+| S7 | semantic | ROLLING_BACK 仍恰好一行（回归） | PASS |
+| S8 | semantic | D.0 含 3b-P0 / 3b-P-A / 3b-P-B / 3c / 3c-F0 五行 | PASS |
+| S9 | semantic | D.0 3b-P0 操作含 realpath 且判据为不重合 | PASS |
+| S10 | semantic | D.0 3b-P0 失败含两保护码且不移动 | PASS |
+| S11 | semantic | D.0 3c-F0 失败含 ISOLATION_REFUSED 且禁止隔离 | PASS |
+| S12 | semantic | 主文与附录 A 的 C 位置字符串一致 | PASS |
+
+total: 24, pass: 24, fail: 0
+VERDICT: CONSISTENT
