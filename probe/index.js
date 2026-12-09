@@ -19,6 +19,7 @@ import { createQueue } from './queue.js'
 import { createEndpoints } from './v5-endpoints.js'
 import { createResultHandler } from './v5-http.js'
 import { createRefusalAudit } from './v5-audit.js'
+import { createReleaseHandler } from './v5-release.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
@@ -240,19 +241,6 @@ function statusHandler() {
   }
 }
 
-function releaseChannelHandler() {
-  return async (req, res) => {
-    try {
-      const raw = await readBody(req)
-      const body = JSON.parse(raw || '{}')
-      const out = endpoints.release({ authorization: req.headers?.authorization ?? null, body })
-      append('v5-commands.ndjson', { at: new Date().toISOString(), ...out.audit })
-      sendJson(res, out.status, out.body)
-    } catch (error) {
-      sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
-    }
-  }
-}
 
 // Cordis throws when a plugin reads ctx.config without a declared inject; the
 // probe only needs the (optional) operator-token config, so a missing service
@@ -291,7 +279,7 @@ export function apply(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: RESULT, handler: resultHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: STATE, handler: stateHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: STATUS, handler: statusHandler() }),
-        webCtx.webServer.register({ kind: 'exact', path: RELEASE, handler: releaseChannelHandler() }),
+        webCtx.webServer.register({ kind: 'exact', path: RELEASE, handler: createReleaseHandler({ endpoints, audit, append }) }),
       ]
       return () => {
         for (const dispose of disposes) dispose()

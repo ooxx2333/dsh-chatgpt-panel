@@ -74,6 +74,7 @@ export function createRefusalAudit({
     const entry = {
       at: new Date(at).toISOString(),
       event: typeof event === 'string' && EVENT_RE.test(event) ? event : 'refused',
+      authorized: false,
       code: typeof code === 'string' && CODE_RE.test(code) ? code : null,
       commandIdPresent: id.present,
       commandIdFormat: id.format,
