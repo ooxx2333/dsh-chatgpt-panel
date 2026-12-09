@@ -1,0 +1,96 @@
+﻿fe90881 HEAD@{2026-12-09 20:53:04 +0800}: commit: docs(v5.2g3.4): read-only preflight (BLOCKED: loaded code predates G3.3.1) + real rate-limit plan
+5821473 HEAD@{2026-12-09 20:50:51 +0800}: checkout: moving from fix/v5.2g3.3.1-audit-edge-cases to audit/v5.2g34-runtime-preparation
+5821473 HEAD@{2026-12-09 20:48:21 +0800}: commit: docs(v5.2g3.3.1): report, evidence and diff for the audit edge-case fixes
+6aaf125 HEAD@{2026-12-09 20:48:21 +0800}: commit: fix(v5.2g3.3.1): refuse rather than truncate on stat failure; harden the clock
+a2f2f13 HEAD@{2026-12-09 20:46:55 +0800}: checkout: moving from fix/v5.2g3-audit-p3-hardening to fix/v5.2g3.3.1-audit-edge-cases
+a2f2f13 HEAD@{2026-12-09 20:44:59 +0800}: commit: docs(v5.2g3.3): report, evidence and diff for the P3 audit hardening
+e343ab4 HEAD@{2026-12-09 20:44:30 +0800}: commit: fix(v5.2g3.3): roll back partial audit writes and fail closed on an invalid clock
+46a5177 HEAD@{2026-12-09 20:42:26 +0800}: checkout: moving from audit/v5.2g3.2-p3-risk-review to fix/v5.2g3-audit-p3-hardening
+46a5177 HEAD@{2026-12-09 20:34:12 +0800}: commit: docs(probe): V5.2-G3.2 review of D3 partial write, D4 invalid clock, D5 stats semantics
+580c399 HEAD@{2026-12-09 20:33:21 +0800}: checkout: moving from fix/v5.2g3-audit-write-failure to audit/v5.2g3.2-p3-risk-review
+580c399 HEAD@{2026-12-09 20:32:15 +0800}: commit: docs(probe): V5.2-G3.1 fix report and D1/D2 before-after evidence
+1b345d0 HEAD@{2026-12-09 20:32:03 +0800}: commit: fix(v5.2g3.1): count a refusal only after the audit append succeeds
+e41b021 HEAD@{2026-12-09 20:30:13 +0800}: checkout: moving from audit/v5.2g3-rate-limit-isolated to fix/v5.2g3-audit-write-failure
+e41b021 HEAD@{2026-12-09 20:28:52 +0800}: commit: V5.2-G3: isolate audit rate-limit behaviour and record spec gaps
+14437e6 HEAD@{2026-12-09 20:27:39 +0800}: checkout: moving from audit/v5.2g2-single-refusal-probe to audit/v5.2g3-rate-limit-isolated
+14437e6 HEAD@{2026-12-09 20:25:01 +0800}: commit: V5.2-G2: single real refusal request against live Host
+68356a5 HEAD@{2026-12-09 20:24:41 +0800}: checkout: moving from audit/v5.2g1.2-audit-schema-validation to audit/v5.2g2-single-refusal-probe
+68356a5 HEAD@{2026-12-09 20:21:05 +0800}: commit: V5.2-G1.2: validate refusal audit field values against production schema
+6d02ed5 HEAD@{2026-12-09 20:19:44 +0800}: checkout: moving from audit/v5.2g1.1-postcheck-hardening to audit/v5.2g1.2-audit-schema-validation
+6d02ed5 HEAD@{2026-12-09 20:17:45 +0800}: commit: ﻿V5.2-G1.1: validate every command log line and harden the post-POST phase
+7395a84 HEAD@{2026-12-09 20:17:45 +0800}: checkout: moving from audit/v5.2g1-execution-guard to audit/v5.2g1.1-postcheck-hardening
+7395a84 HEAD@{2026-12-09 20:14:46 +0800}: commit: ﻿V5.2-G1: execution guard before the one-shot refusal audit
+109f515 HEAD@{2026-12-09 20:14:41 +0800}: checkout: moving from audit/v5.2g-refusal-runtime-preparation to audit/v5.2g1-execution-guard
+109f515 HEAD@{2026-12-09 20:10:27 +0800}: commit: V5.2-G: refusal-audit verification preparation (PREPARED)
+9ea9f62 HEAD@{2026-12-09 20:10:23 +0800}: checkout: moving from audit/v5.2f-controlled-load to audit/v5.2g-refusal-runtime-preparation
+9ea9f62 HEAD@{2026-12-09 20:06:30 +0800}: commit: V5.2-F: add sanitized restart log evidence
+8e806e1 HEAD@{2026-12-09 20:06:26 +0800}: commit: V5.2-F: controlled load of C1.1 in real DSH (PASS)
+9a6cbad HEAD@{2026-12-09 20:03:32 +0800}: checkout: moving from audit/v5.2e-deployment-readiness to audit/v5.2f-controlled-load
+9a6cbad HEAD@{2026-12-09 20:00:27 +0800}: commit: docs(probe): record the V5.2-E C1.1 deployment-readiness audit
+b31d5a2 HEAD@{2026-12-09 19:58:34 +0800}: checkout: moving from audit/v5.2d-readonly-preflight to audit/v5.2e-deployment-readiness
+b31d5a2 HEAD@{2026-12-09 19:57:05 +0800}: commit: docs(probe): record the V5.2-D real-host read-only preflight
+6d709d5 HEAD@{2026-12-09 19:55:23 +0800}: checkout: moving from fix/v5.2c1.1-release-file-persistence to audit/v5.2d-readonly-preflight
+6d709d5 HEAD@{2026-12-09 19:51:09 +0800}: commit: docs(probe): record the V5.2-C1.1 file-persistence evidence and handoff
+59c1f34 HEAD@{2026-12-09 19:51:06 +0800}: commit: fix(probe): bound release reason end-to-end and prove refusals hit the real NDJSON file
+f64aa25 HEAD@{2026-12-09 19:44:27 +0800}: checkout: moving from fix/v5.2c1-release-audit-limiter to fix/v5.2c1.1-release-file-persistence
+f64aa25 HEAD@{2026-12-09 19:43:02 +0800}: commit: docs(probe): record the V5.2-C1 release-audit fix and handoff
+1931be8 HEAD@{2026-12-09 19:42:31 +0800}: commit: fix(probe): route release-channel refusals through the V5.2-C audit limiter
+c12a140 HEAD@{2026-12-09 19:40:17 +0800}: checkout: moving from fix/v5.2c-audit-abuse-protection to fix/v5.2c1-release-audit-limiter
+c12a140 HEAD@{2026-12-09 19:19:58 +0800}: commit: v5.2-c: 补交抗滥用结果与交接文档
+f7c104f HEAD@{2026-12-09 19:19:58 +0800}: commit: v5.2-c: 拒绝审计命令标识约束与全局窗口限流
+c7b5ac1 HEAD@{2026-12-09 19:15:47 +0800}: checkout: moving from fix/v5.2-result-auth-before-persist to fix/v5.2c-audit-abuse-protection
+c7b5ac1 HEAD@{2026-12-09 07:52:10 +0800}: commit: v5.2-b: 补交结果完整性与交接文档
+6a9aab2 HEAD@{2026-12-09 07:52:09 +0800}: commit: v5.2-b: 结果路由身份门禁前置，未授权请求零污染
+46f667d HEAD@{2026-12-09 07:49:35 +0800}: checkout: moving from test/v5.2-readonly-runtime to fix/v5.2-result-auth-before-persist
+46f667d HEAD@{2026-12-09 07:32:35 +0800}: commit: v5.2-a: 审计核对 V5.2-R 对 v5-results / v5-commands 的写入
+9795f6c HEAD@{2026-12-09 07:26:22 +0800}: commit: v5.2-r: 修正 #5 客户端 build 读取，补记授权重启后的 10/10 核对结果
+8859e10 HEAD@{2026-12-09 06:56:36 +0800}: commit: v5.2-r: 准备重启前的只读快照、重启后 10 项核对与回滚护栏
+aa3a564 HEAD@{2026-12-09 01:24:57 +0800}: commit: docs(v5.2): record commits in handoff
+39c608b HEAD@{2026-12-09 01:24:43 +0800}: commit: docs(v5.2): real-host read-only result and handoff
+efa21b0 HEAD@{2026-12-09 01:24:43 +0800}: commit: probe(v5.2): read-only page state, status route, and page-state command
+141020f HEAD@{2026-12-09 01:16:56 +0800}: checkout: moving from fix/v5.1.4-host-compatibility to test/v5.2-readonly-runtime
+141020f HEAD@{2026-12-09 01:14:26 +0800}: commit: docs(v5.1.4): host compatibility result and handoff
+404e89f HEAD@{2026-12-09 01:14:23 +0800}: commit: test(v5.1.4): host webserver compatibility over the real module
+d4b07c5 HEAD@{2026-12-09 01:14:20 +0800}: commit: probe(v5.1.4): keep executor identity last in postFinish
+0fbda86 HEAD@{2026-12-09 00:59:30 +0800}: checkout: moving from fix/v5.1.3-result-route-consistency to fix/v5.1.4-host-compatibility
+0fbda86 HEAD@{2026-12-09 00:57:05 +0800}: commit: docs(probe): V5.1.3 result report and handoff
+259ede3 HEAD@{2026-12-09 00:57:05 +0800}: commit: test(probe): V5.1.3 result route and identity clearing tests
+8543ca7 HEAD@{2026-12-09 00:57:05 +0800}: commit: fix(probe): V5.1.3 result route contract and identity clearing
+f872646 HEAD@{2026-12-09 00:53:42 +0800}: checkout: moving from fix/v5.1.2-protocol-closure to fix/v5.1.3-result-route-consistency
+f872646 HEAD@{2026-12-09 00:51:32 +0800}: commit: fix(probe): converge snapshot claims to a terminal state
+24736dd HEAD@{2026-12-09 00:50:30 +0800}: commit: docs(probe): V5.1.2 result report, handoff and README section
+b52d4ef HEAD@{2026-12-09 00:50:21 +0800}: commit: test(probe): V5.1.2 Host+Client integration, finish order and release auth (23 tests)
+33895e0 HEAD@{2026-12-09 00:50:17 +0800}: commit: feat(probe): V5.1.2 identity closure, finish ordering, release authorisation
+e90a98f HEAD@{2026-12-09 00:45:48 +0800}: checkout: moving from fix/v5.1.1-host-execution-fencing to fix/v5.1.2-protocol-closure
+e90a98f HEAD@{2026-12-09 00:40:57 +0800}: commit: docs(probe): V5.1.1 结果报告 + 交接记录 + README（0.5.1）
+665a375 HEAD@{2026-12-09 00:40:34 +0800}: commit: feat(probe): V5.1.1 执行者围栏 + 发送通道隔离 + 重启安全恢复（0.5.1）
+4bf7406 HEAD@{2026-12-09 00:39:00 +0800}: commit: test(probe): V5.1.1 执行权围栏/租约隔离/重启恢复失败路径基线（18/18 红）
+3dcb419 HEAD@{2026-12-09 00:38:36 +0800}: checkout: moving from fix/v5.1-send-safety to fix/v5.1.1-host-execution-fencing
+3dcb419 HEAD@{2026-12-09 00:35:54 +0800}: commit: test(probe): V5.1 模拟故障测试 + 结果报告 + 交接记录（0.5.0）
+829b4d9 HEAD@{2026-12-09 00:35:07 +0800}: commit: feat(probe): Host 队列生命周期（租约/终态不可逆/outcome_unknown）
+dd8fb83 HEAD@{2026-12-09 00:34:40 +0800}: commit: fix(probe): 严格身份/草稿保护/精确归属 + epoch 隔离（V5.1 P1 1-4、P2-1）
+ec7ea53 HEAD@{2026-12-09 00:32:57 +0800}: commit: test(probe): V5.1 失败路径基线（13/15 红，queue 模块缺失）
+fc1b658 HEAD@{2026-12-09 00:32:18 +0800}: checkout: moving from probe/v5-bidirectional to fix/v5.1-send-safety
+fc1b658 HEAD@{2026-12-09 00:24:19 +0800}: commit: docs(probe): V5 端到端发送与关联实测结果（含身份门禁拦截记录）
+8e8ba60 HEAD@{2026-12-09 00:19:22 +0800}: commit: feat(probe): V5 双向通信引擎 + callInGuest 8s 超时保护
+23e2b92 HEAD@{2026-12-08 23:53:58 +0800}: checkout: moving from docs/git-baseline-survey to probe/v5-bidirectional
+fd3d300 HEAD@{2026-12-08 23:50:32 +0800}: commit: docs(git): 基线调查——origin/main 是本地 main 的直接子提交（仅 manifest 乱码修复，1.4.1 已部署）
+13ccd7c HEAD@{2026-12-08 23:50:20 +0800}: checkout: moving from probe/v3v4-status-read to docs/git-baseline-survey
+23e2b92 HEAD@{2026-12-08 23:47:30 +0800}: commit: docs(probe): V3/V4 原始脱敏证据片段（client-loaded/V3/V4/R 逐条转录）
+1cedb04 HEAD@{2026-12-08 23:47:00 +0800}: commit: feat(probe): V3 页面状态读取 + V4 完整回复读取 + Tab Resolver 识别矩阵
+8619c34 HEAD@{2026-12-08 23:46:50 +0800}: checkout: moving from probe/v1v2-client-verify to probe/v3v4-status-read
+8619c34 HEAD@{2026-12-08 23:22:50 +0800}: commit: docs(probe): V1/V2 现场验证结果（客户端取 webview + executeJavaScript 通过）
+bce79b8 HEAD@{2026-12-08 23:22:24 +0800}: commit: feat(probe): 只读 V1/V2 现场验证探针（客户端取 webview + executeJavaScript）
+13ccd7c HEAD@{2026-12-08 23:22:22 +0800}: checkout: moving from docs/chatgpt-bridge-technical-investigation to probe/v1v2-client-verify
+d0184e0 HEAD@{2026-12-08 22:51:55 +0800}: commit: docs(bridge): 附录1——三项补充旁证（预加载选择器/分区约束/Host 无 CDP）
+c62984f HEAD@{2026-12-08 22:38:32 +0800}: rebase (finish): returning to refs/heads/docs/chatgpt-bridge-technical-investigation
+c62984f HEAD@{2026-12-08 22:38:32 +0800}: rebase (pick): docs(bridge): ChatGPT Bridge 第一阶段技术调查报告（只读）
+13ccd7c HEAD@{2026-12-08 22:38:32 +0800}: rebase (start): checkout origin/main
+3cc0aeb HEAD@{2026-12-08 22:38:05 +0800}: commit: docs(bridge): ChatGPT Bridge 第一阶段技术调查报告（只读）
+7b0af24 HEAD@{2026-12-08 22:37:16 +0800}: checkout: moving from main to docs/chatgpt-bridge-technical-investigation
+7b0af24 HEAD@{2026-12-05 21:20:19 +0800}: commit: feat(panel): 打开站点新增 Gemini（复用 Google 登录态）（1.4.1）
+3c1a9d7 HEAD@{2026-11-29 01:19:19 +0800}: commit: feat(panel): 打开站点可选 ChatGPT / Grok / X.com，代理名单随站点切换（1.4.0）
+fabeab7 HEAD@{2026-11-29 01:17:20 +0800}: commit: fix(manifest): 去掉 package.json 的 UTF-8 BOM（导致宿主拒绝加载插件）
+9698aeb HEAD@{2026-11-29 00:54:12 +0800}: commit: fix(panel): 全局模式同时把 GLOBAL 选择器拨到 PROXY（1.3.1）
+e802592 HEAD@{2026-11-29 00:18:51 +0800}: commit: feat(panel): 出网范围开关 + 代理节点选择（1.3.0）
+da271e9 HEAD@{2026-11-27 19:49:37 +0800}: clone: from https://github.com/ooxx2333/dsh-chatgpt-panel.git

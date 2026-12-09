@@ -1,0 +1,6 @@
+﻿plugin old=37 new=37
+plugin changed=0 removed=0 added=0
+changed sample: []
+state old=10 new=10 changed=0 removed=0
+[]
+state removed: []

@@ -1,0 +1,15 @@
+# V5.2-G3.6.6-T1 只读请求清单
+
+采集窗口：2026-12-09T22:52:00+08:00 – 2026-12-09T22:53:30+08:00
+Host：pid 13808（`DeepSeek Harness.exe --expose-internals … dsh-desktop-host`），启动 2026-12-09T20:46:08+08:00
+Web 端口：127.0.0.1:50266（同 pid），另 127.0.0.1:17891（同 pid，PAC/内置页面服务）
+
+| # | 时间 (+08:00) | 方法 | URL | 状态 | 响应字节 | 用途 |
+|---|---|---|---|---|---|---|
+| 1 | 2026-12-09T22:52:09.231 | GET | `http://127.0.0.1:50266/plugins/dsh-chatgpt-bridge-probe/v5/status` | 200 | 686 | 运行时自报：版本/构建/pid/audit/queue/channel |
+| 2 | 2026-12-09T22:52:09.289 | GET | `http://127.0.0.1:50266/v5/status` | 404 | 0 | 确认根路径未注册（路由前缀为 `/plugins/dsh-chatgpt-bridge-probe`） |
+
+写请求：0（无 POST/PUT/PATCH/DELETE）。
+其他真实环境操作：0（未重启、未部署、未安装/激活、未备份/恢复、未改状态文件、未解队列锁、未处理 `outcome_unknown`）。
+
+说明：`/v5/status` 的 404 是无副作用的探测；两个请求都是只读，且响应体已落盘为 `V5.2-G3.6.6-T1-STATUS.json`（仅 200 的 body）。只读 GET 不能数学地证明"零副作用"，只能证明返回体与状态文件前后哈希未变（见快照 JSON 的 `integrity`）。
