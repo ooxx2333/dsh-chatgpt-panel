@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "sourceCommit": "0526262ec74b75fa18dc8b705b0156ffc464b79d",
-  "generatedAt": "2026-12-09T13:01:58.867Z",
+  "sourceCommit": "4724e4827caadc0c089073b6c479f97fa6c555fb",
+  "generatedAt": "2026-12-09T15:00:48.330Z",
   "files": {
     "index.js": "ab857438a71e97c0fb9fea4b204da866c6a432b6ad2953b9e73dcf2087200653",
     "build-identity.js": "95fabe457182a9a899d0605a0ffe9345be635b0495bda5ccad1c63ef947fc5cf",
