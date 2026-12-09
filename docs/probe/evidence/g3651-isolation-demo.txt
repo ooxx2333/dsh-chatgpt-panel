@@ -1,0 +1,12 @@
+﻿V5.2-G3.6.5.1 isolation demo (temp dir, deleted afterwards)
+repo: C:/Users/123/Documents/deepseek-harness/default-workspace/plugins-src/dsh-chatgpt-panel-g364
+commit: 4724e4827caadc0c089073b6c479f97fa6c555fb
+
+{"sameCommitSameDigest":{"a":"100b334c27d695a44eade3d504713b173d5e6bae44b0b53826328c32664617a3","b":"100b334c27d695a44eade3d504713b173d5e6bae44b0b53826328c32664617a3","equal":true,"files":15}}
+{"reuse":true}
+{"verifyV1":true}
+{"verifyV1b":true}
+{"corrupted":{"ok":false,"codes":["FILE_MODIFIED","DIGEST_MISMATCH"]}}
+{"junctionTarget":"C:\\Users\\123\\AppData\\Local\\Temp\\g3651-demo-ztgMBV\\releases\\v1"}
+{"junctionRemoved":true}
+{"root":"C:\\Users\\123\\AppData\\Local\\Temp\\g3651-demo-ztgMBV"}
