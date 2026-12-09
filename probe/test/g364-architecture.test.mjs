@@ -1,4 +1,4 @@
-﻿// V5.2-G3.6.4 isolated tests: deterministic release, tamper detection,
+// V5.2-G3.6.4 isolated tests: deterministic release, tamper detection,
 // worktree independence, backup/restore and the Host identity chain.
 // All filesystem work happens under the OS temp directory.
 import test from 'node:test'
@@ -177,7 +177,7 @@ test('restore refuses a corrupted backup file', () => {
   const restored = temp('restore3')
   const result = restoreBackup({ backupDir, toDir: restored })
   assert.equal(result.ok, false)
-  assert.ok(result.problems.some((p) => p.code === 'BACKUP_FILE_CORRUPT' && p.path === 'a.txt'))
+  assert.ok(result.problems.some((p) => (p.code === 'BACKUP_FILE_CORRUPT' || p.code === 'BACKUP_SIZE_MISMATCH') && p.path === 'a.txt'))
   assert.equal(existsSync(join(restored, 'a.txt')), false)
 })
 

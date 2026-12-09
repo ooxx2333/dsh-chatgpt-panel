@@ -1,4 +1,4 @@
-﻿// V5.2-G3.6.4.1 isolated tests: malicious manifests, restore integrity,
+// V5.2-G3.6.4.1 isolated tests: malicious manifests, restore integrity,
 // strict identity and build-directory safety. Everything runs in %TEMP%.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -221,7 +221,7 @@ test('restore aborts on a corrupted backup file without partial output', () => {
   const target = temp('tgt9')
   const result = restoreBackup({ backupDir: dir, toDir: target, manifest })
   assert.equal(result.ok, false)
-  assert.ok(result.problems.some((p) => p.code === 'BACKUP_FILE_CORRUPT'))
+  assert.ok(result.problems.some((p) => p.code === 'BACKUP_FILE_CORRUPT' || p.code === 'BACKUP_SIZE_MISMATCH'))
   const left = readdirSync(target)
   assert.ok(!left.includes('a.txt'), 'corrupt file must not be written')
 })

@@ -1,4 +1,4 @@
-﻿// V5.2-G3.6.4.1: hardened backup / restore.
+// V5.2-G3.6.4.1: hardened backup / restore.
 //
 // Threat model for restore: the backup directory is data, not code. A manifest
 // path like `../outside.txt`, `C:\Windows\x`, `//server/share/x` or `a\..\b`
@@ -204,6 +204,26 @@ export function verifyBackup({ dir, manifest }) {
  * Restore into a *new or empty* target, then verify the whole target.
  * The manifest is fully validated (paths + digest) before the first write.
  */
+/** Classify the restore root with lstat: link / directory / other / missing / unknown. */
+function classifyTargetRoot(root) {
+  try {
+    const st = lstatSync(root)
+    if (st.isSymbolicLink()) return 'link'
+    if (st.isDirectory()) return 'directory'
+    return 'other'
+  } catch (error) {
+    if (error.code === 'ENOENT') return 'missing'
+    return 'unknown'
+  }
+}
+
+/**
+ * Restore into a *new or empty* target, then verify the whole target.
+ * The manifest is fully validated (paths + digest) and every backup file is
+ * read and hashed before the first write, so a corrupt source can never leave a
+ * half-restored target. The write phase itself is not atomic (no rename of a
+ * whole tree), so a crash mid-write still leaves partial files.
+ */
 export function restoreBackup({ backupDir, toDir, manifest }) {
   let expected = manifest
   if (!expected) {
@@ -219,15 +239,26 @@ export function restoreBackup({ backupDir, toDir, manifest }) {
   }
 
   const root = resolve(toDir)
-  try {
-    const st = statSync(root)
-    if (!st.isDirectory()) return { ok: false, restored: 0, problems: [{ code: 'TARGET_NOT_A_DIRECTORY' }], verification: null }
-    if (readdirSync(root).length > 0) return { ok: false, restored: 0, problems: [{ code: 'TARGET_NOT_EMPTY' }], verification: null }
-  } catch {
+  const rootKind = classifyTargetRoot(root)
+  if (rootKind === 'link') {
+    return { ok: false, restored: 0, problems: [{ code: 'TARGET_ROOT_SYMLINK', path: root }], verification: null }
+  }
+  if (rootKind === 'other') {
+    return { ok: false, restored: 0, problems: [{ code: 'TARGET_ROOT_NOT_DIRECTORY', path: root }], verification: null }
+  }
+  if (rootKind === 'unknown') {
+    return { ok: false, restored: 0, problems: [{ code: 'TARGET_ROOT_UNVERIFIABLE', path: root }], verification: null }
+  }
+  if (rootKind === 'missing') {
     mkdirSync(root, { recursive: true })
+    if (classifyTargetRoot(root) !== 'directory') {
+      return { ok: false, restored: 0, problems: [{ code: 'TARGET_ROOT_UNVERIFIABLE', path: root }], verification: null }
+    }
+  } else if (readdirSync(root).length > 0) {
+    return { ok: false, restored: 0, problems: [{ code: 'TARGET_NOT_EMPTY' }], verification: null }
   }
 
-  // Plan every write before touching the disk: path boundary + backup source type.
+  // Plan every write before touching the disk: path boundary + target ancestors.
   const problems = []
   const plans = []
   for (const entry of expected.files) {
@@ -241,9 +272,17 @@ export function restoreBackup({ backupDir, toDir, manifest }) {
       problems.push(ancestor)
       continue
     }
+    plans.push({ entry, target })
+  }
+  if (problems.length > 0) return { ok: false, restored: 0, problems, verification: null }
+
+  // Read and verify EVERY backup file before the first write.
+  const buffers = new Map()
+  for (const { entry } of plans) {
+    const source = join(backupDir, entry.path)
     let st
     try {
-      st = lstatSync(join(backupDir, entry.path))
+      st = lstatSync(source)
     } catch {
       problems.push({ code: 'BACKUP_FILE_MISSING', path: entry.path })
       continue
@@ -256,15 +295,21 @@ export function restoreBackup({ backupDir, toDir, manifest }) {
       problems.push({ code: 'BACKUP_UNSUPPORTED_TYPE', path: entry.path })
       continue
     }
-    plans.push({ entry, target })
+    const bytes = readFileSync(source)
+    if (bytes.length !== entry.bytes) {
+      problems.push({ code: 'BACKUP_SIZE_MISMATCH', path: entry.path })
+      continue
+    }
+    if (sha256(bytes) !== entry.sha256) {
+      problems.push({ code: 'BACKUP_FILE_CORRUPT', path: entry.path })
+      continue
+    }
+    buffers.set(entry.path, bytes)
   }
   if (problems.length > 0) return { ok: false, restored: 0, problems, verification: null }
 
   for (const { entry, target } of plans) {
-    const bytes = readFileSync(join(backupDir, entry.path))
-    if (sha256(bytes) !== entry.sha256) {
-      return { ok: false, restored: 0, problems: [{ code: 'BACKUP_FILE_CORRUPT', path: entry.path }], verification: null }
-    }
+    const bytes = buffers.get(entry.path)
     mkdirSync(join(target, '..'), { recursive: true })
     writeFileSync(target, bytes)
     const written = lstatSync(target)

@@ -14,6 +14,7 @@
 // Limitation kept on purpose: index.js, build-identity.js and load-probe.js are
 // outside the in-process hash bracket, so this is a load-time self-attestation.
 import { digestEntries, SCHEMA } from './g364-release.js'
+import { checkRelativePath } from './g364-backup.js'
 
 const SHA40 = /^[0-9a-f]{40}$/
 const SHA64 = /^[0-9a-f]{64}$/
@@ -54,8 +55,8 @@ export function validateReleaseManifest(manifest) {
       continue
     }
     if (typeof entry.path !== 'string' || entry.path.length === 0) bad(CODES.MANIFEST_INVALID, entry.path)
-    if (seen.has(entry.path)) bad(CODES.PATH_DUPLICATE, entry.path)
-    seen.add(entry.path)
+    for (const problem of checkRelativePath(entry.path, seen)) problems.push(problem)
+    if (typeof entry.path === 'string') seen.add(entry.path)
     if (!Number.isInteger(entry.bytes) || entry.bytes < 0) bad(CODES.MANIFEST_INVALID, entry.path)
     else sum += entry.bytes
     if (typeof entry.sha256 !== 'string' || !SHA64.test(entry.sha256)) bad(CODES.FILE_HASH_MISMATCH, entry.path)
@@ -96,7 +97,9 @@ export function evaluateHostIdentity({ status, manifest } = {}) {
       reasons.push({ code: CODES.IDENTITY_INVALID })
       continue
     }
-    if (seen.has(file.path)) reasons.push({ code: CODES.PATH_DUPLICATE, path: file.path })
+    // The identity's own paths are untrusted input too: a malicious path must
+    // fail even when the manifest happens to contain the very same path.
+    for (const problem of checkRelativePath(file.path, seen)) reasons.push(problem)
     seen.add(file.path)
     if (typeof file.sha256 !== 'string' || !SHA64.test(file.sha256)) {
       reasons.push({ code: CODES.FILE_HASH_MISMATCH, path: file.path })
@@ -133,4 +136,6 @@ export function evaluateHostIdentity({ status, manifest } = {}) {
     summary: reasons.length === 0 ? 'loaded identity matches the release manifest' : 'loaded identity does not match',
   }
 }
+
+
 

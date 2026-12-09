@@ -10,7 +10,7 @@
 // and also rewrite the manifest. The digest only makes changes *detectable*.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 export const MANIFEST_FILE = 'release-manifest.json'
@@ -172,12 +172,20 @@ export function buildRelease({ repo, commit, outDir, files: override }) {
   }
 }
 
-function walk(root, base = root, acc = []) {
+/**
+ * Walk the release directory with lstat. Links and non-regular entries are
+ * reported, never followed: the verifier must not read bytes outside the
+ * release directory.
+ */
+function scanRelease(root, base = root, acc = { files: [], links: [], unsupported: [] }) {
   for (const name of readdirSync(base).sort()) {
     const abs = join(base, name)
-    const st = statSync(abs)
-    if (st.isDirectory()) walk(root, abs, acc)
-    else if (st.isFile()) acc.push(relative(root, abs).split('\\').join('/'))
+    const rel = relative(root, abs).split('\\').join('/')
+    const st = lstatSync(abs)
+    if (st.isSymbolicLink()) acc.links.push({ path: rel })
+    else if (st.isDirectory()) scanRelease(root, abs, acc)
+    else if (st.isFile()) acc.files.push(rel)
+    else acc.unsupported.push({ path: rel })
   }
   return acc
 }
@@ -194,16 +202,31 @@ export function readManifest(dir, manifestPath = join(dir, MANIFEST_FILE)) {
 export function verifyRelease({ dir, manifest: given }) {
   let manifest = given
   if (!manifest) {
+    let manifestStat
+    try {
+      manifestStat = lstatSync(join(dir, MANIFEST_FILE))
+    } catch {
+      return { ok: false, reasons: [{ code: 'MANIFEST_MISSING' }], fileCount: 0, totalBytes: 0, digest: null }
+    }
+    if (manifestStat.isSymbolicLink()) {
+      return { ok: false, reasons: [{ code: 'MANIFEST_SYMLINK' }], fileCount: 0, totalBytes: 0, digest: null }
+    }
+    if (!manifestStat.isFile()) {
+      return { ok: false, reasons: [{ code: 'MANIFEST_NOT_A_FILE' }], fileCount: 0, totalBytes: 0, digest: null }
+    }
     try {
       manifest = readManifest(dir)
     } catch {
-      return { ok: false, reasons: [{ code: 'MANIFEST_MISSING' }], fileCount: 0, totalBytes: 0, digest: null }
+      return { ok: false, reasons: [{ code: 'MANIFEST_UNREADABLE' }], fileCount: 0, totalBytes: 0, digest: null }
     }
   }
   const reasons = []
   const actual = []
   const present = new Set()
-  for (const file of walk(dir)) {
+  const scan = scanRelease(dir)
+  for (const link of scan.links) reasons.push({ code: 'LINK_IN_RELEASE', path: link.path })
+  for (const other of scan.unsupported) reasons.push({ code: 'UNSUPPORTED_TYPE', path: other.path })
+  for (const file of scan.files) {
     if (file === MANIFEST_FILE) continue
     present.add(file)
     const bytes = readFileSync(join(dir, file))
@@ -231,4 +254,5 @@ export function verifyRelease({ dir, manifest: given }) {
     digest,
   }
 }
+
 
