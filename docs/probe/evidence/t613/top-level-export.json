@@ -1,0 +1,147 @@
+{
+  "tool": "V5.2-G3.6.6 T6.1.3",
+  "generatedAt": "2026-12-09T16:12:18.605Z",
+  "cases": 17,
+  "passed": 17,
+  "failed": 0,
+  "accepted": 5,
+  "rejected": 12,
+  "results": [
+    {
+      "id": "A1-exported-const",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A2-exported-freeze",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A3-comment-between",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A4-no-semicolon",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "A5-after-block",
+      "expectedError": null,
+      "actualError": null,
+      "ok": true,
+      "outDirCreated": true,
+      "identityCreated": true
+    },
+    {
+      "id": "R1-function-local",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R2-bare-block-local",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R3-if-block-local",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R4-class-method-local",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R5-unexported-top-level",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R6-export-plus-nested",
+      "expectedError": "TRACKED_DECL_MULTIPLE",
+      "actualError": "TRACKED_DECL_MULTIPLE",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R7-fake-in-string",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R8-fake-in-comment",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R9-fake-in-template",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R10-fake-in-regex",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R11-indirect-export",
+      "expectedError": "TRACKED_EXPORT_UNSUPPORTED",
+      "actualError": "TRACKED_EXPORT_UNSUPPORTED",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    },
+    {
+      "id": "R12-export-default",
+      "expectedError": "TRACKED_DECL_MISSING",
+      "actualError": "TRACKED_DECL_MISSING",
+      "ok": true,
+      "outDirCreated": false,
+      "identityCreated": false
+    }
+  ]
+}

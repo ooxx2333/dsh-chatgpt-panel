@@ -200,6 +200,22 @@ function describeToken(token) {
 }
 
 /**
+ * True when the module re-exports the binding via `export { TRACKED_FILES }`.
+ * That form is not supported, but it must be rejected explicitly instead of
+ * being reported as "no declaration at all".
+ */
+function hasIndirectExport(tokens, depths) {
+  for (let i = 0; i < tokens.length - 2; i += 1) {
+    if (!isIdent(tokens[i], 'export') || !isPunct(tokens[i + 1], '{') || depths[i] !== 0) continue
+    for (let j = i + 2; j < tokens.length; j += 1) {
+      if (isPunct(tokens[j], '}')) break
+      if (isIdent(tokens[j], 'TRACKED_FILES')) return true
+    }
+  }
+  return false
+}
+
+/**
  * Parse TRACKED_FILES out of the build-identity.js source of a commit.
  *
  * T6.1.1: this is a strict reader, not a regex extractor. The declaration must
@@ -208,32 +224,59 @@ function describeToken(token) {
  * literals -- rejects the whole declaration instead of being skipped. A file
  * with zero or several declarations is rejected too, so a malformed list can
  * never yield a partially populated identity manifest.
+ *
+ * T6.1.2: the right-hand side must be the whole expression; trailing member
+ * access, calls, operators or index access reject the declaration.
+ *
+ * T6.1.3: only a module-top-level `export const|let|var TRACKED_FILES = ...`
+ * counts. A nested local of the same name and an indirect `export { ... }`
+ * form are rejected, so the identity list can never come from a binding the
+ * module does not actually export.
  */
 export function parseTrackedFiles(source) {
   const tokens = tokenize(source)
   const text = String(source)
-  const declarations = []
+  // T6.1.3: brace depth per token, so a declaration nested in a function, block,
+  // class body or conditional is not mistaken for the module's binding.
+  const depths = []
+  let depth = 0
+  for (const token of tokens) {
+    if (isPunct(token, '}')) depth = Math.max(0, depth - 1)
+    depths.push(depth)
+    if (isPunct(token, '{')) depth += 1
+  }
+  // Count every binding of the name, at any depth. More than one is rejected
+  // even when exactly one of them is the exported module-level binding, so a
+  // later local shadow can never coexist with the identity list.
+  const bindings = []
   for (let k = 1; k < tokens.length - 1; k += 1) {
-    // Only a real declaration counts: `const|let|var TRACKED_FILES = ...`.
-    // An object property (`obj.TRACKED_FILES = ...`) or a name inside a regex,
-    // string, template or comment is not a declaration of this binding.
     if (
       isIdent(tokens[k], 'TRACKED_FILES')
       && isPunct(tokens[k + 1], '=')
       && tokens[k - 1].type === 'ident'
       && DECLARATOR_IDENTS.has(tokens[k - 1].value)
     ) {
-      declarations.push(k + 2)
+      bindings.push({
+        valueAt: k + 2,
+        exported: isIdent(tokens[k - 2], 'export') && depths[k - 2] === 0,
+      })
     }
   }
-  if (declarations.length === 0) {
-    throw new ReleaseBuildError('TRACKED_DECL_MISSING', 'build-identity.js has no TRACKED_FILES declaration')
-  }
-  if (declarations.length > 1) {
+  if (bindings.length > 1) {
     throw new ReleaseBuildError('TRACKED_DECL_MULTIPLE', 'build-identity.js declares TRACKED_FILES more than once')
   }
+  const exported = bindings.filter((binding) => binding.exported)
+  if (exported.length === 0) {
+    if (hasIndirectExport(tokens, depths)) {
+      throw new ReleaseBuildError(
+        'TRACKED_EXPORT_UNSUPPORTED',
+        'TRACKED_FILES is only exported indirectly (`export { ... }`); the parser accepts only `export const|let|var TRACKED_FILES = ...`',
+      )
+    }
+    throw new ReleaseBuildError('TRACKED_DECL_MISSING', 'build-identity.js has no top-level exported TRACKED_FILES declaration')
+  }
 
-  let p = declarations[0]
+  let p = exported[0].valueAt
   let frozen = false
   if (isIdent(tokens[p], 'Object') && isPunct(tokens[p + 1], '.') && isIdent(tokens[p + 2], 'freeze') && isPunct(tokens[p + 3], '(')) {
     frozen = true
