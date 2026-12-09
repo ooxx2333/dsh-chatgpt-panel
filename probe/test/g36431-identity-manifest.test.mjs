@@ -72,9 +72,24 @@ test('A6 sameObject: ino=0 with dev/size/mtime equal is accepted (degraded rule)
   assert.equal(sameObject({ dev: 1, ino: 0, size: 9, mtimeMs: 100 }, { dev: 1, ino: 0, size: 9, mtimeMs: 100 }), true)
 })
 
-test('A7 sameObject: missing ino falls back to the degraded fields', () => {
-  assert.equal(sameObject({ size: 9, mtimeMs: 100 }, { size: 9, mtimeMs: 100 }), true)
-  assert.equal(sameObject({ size: 9, mtimeMs: 100 }, { size: 9, mtimeMs: 101 }), false)
+test('A7 sameObject: both sides missing dev fails closed (size/mtime alone is not identity)', () => {
+  assert.equal(sameObject({ size: 9, mtimeMs: 100 }, { size: 9, mtimeMs: 100 }), false)
+})
+
+test('A10 sameObject: one side missing dev fails closed', () => {
+  assert.equal(sameObject({ dev: 1, ino: 0, size: 9, mtimeMs: 100 }, { ino: 0, size: 9, mtimeMs: 100 }), false)
+})
+
+test('A11 sameObject: a NaN dev is not a usable field', () => {
+  assert.equal(sameObject({ dev: NaN, ino: 0, size: 9, mtimeMs: 100 }, { dev: NaN, ino: 0, size: 9, mtimeMs: 100 }), false)
+})
+
+test('A12 sameObject: stable inode without dev fails closed', () => {
+  assert.equal(sameObject({ ino: 42, size: 9, mtimeMs: 100 }, { ino: 42, size: 9, mtimeMs: 100 }), false)
+})
+
+test('A13 sameObject: one stable inode and one unstable inode fails closed', () => {
+  assert.equal(sameObject({ dev: 1, ino: 42, size: 9, mtimeMs: 100 }, { dev: 1, ino: 0, size: 9, mtimeMs: 100 }), false)
 })
 
 test('A8 sameObject: NaN ino is not a stable id and still compares size/mtime', () => {
@@ -133,6 +148,16 @@ test('B5 readVerifiedFile: stable inode mismatch -> BACKUP_FILE_REPLACED', () =>
   assert.equal(read.code, 'BACKUP_FILE_REPLACED')
 })
 
+test('B6 readVerifiedFile: missing dev -> BACKUP_FILE_REPLACED', () => {
+  const dir = tempDir()
+  const file = join(dir, 'a.txt')
+  writeFileSync(file, 'alpha\n')
+  const real = identityOf(file)
+  const { dev, ...withoutDev } = real
+  const read = readVerifiedFile(file, withoutDev)
+  assert.equal(read.code, 'BACKUP_FILE_REPLACED')
+})
+
 // --- C. release reader ------------------------------------------------------
 
 test('C1 readFileThroughHandle: matching identity is read', () => {
@@ -177,6 +202,16 @@ test('C5 readFileThroughHandle: stable inode mismatch -> FILE_REPLACED', () => {
   writeFileSync(file, 'alpha\n')
   const real = identityOf(file)
   const read = readFileThroughHandle(file, { ...real, ino: real.ino + 1 })
+  assert.equal(read.code, 'FILE_REPLACED')
+})
+
+test('C6 readFileThroughHandle: missing dev -> FILE_REPLACED', () => {
+  const dir = tempDir()
+  const file = join(dir, 'a.txt')
+  writeFileSync(file, 'alpha\n')
+  const real = identityOf(file)
+  const { dev, ...withoutDev } = real
+  const read = readFileThroughHandle(file, withoutDev)
   assert.equal(read.code, 'FILE_REPLACED')
 })
 

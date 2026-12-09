@@ -240,26 +240,28 @@ function scanRelease(root, base = root, acc = { files: [], links: [], unsupporte
  * Identity comparison between the lstat taken before a read and the fstat of the
  * handle that was actually read.
  *
- * With a stable inode on both sides, dev/ino/size/mtime must all match. When the
- * platform does not expose a stable inode (Windows reports 0 for some file
- * systems), the comparison degrades to the fields the platform does provide —
- * dev, size and mtime — and is reported as degraded by `fdReadSafety()`. If
- * even those fields are unavailable the comparison fails closed: an object that
- * cannot be identified is never treated as the same object.
+ * Every field used for the decision must be valid on both sides; a missing,
+ * NaN or non-finite field means "cannot tell", and an object that cannot be
+ * identified is never treated as the same object.
+ *
+ * With a stable inode on both sides, dev, ino, size and mtime must all match.
+ * Without a stable inode (0, missing, NaN — some Windows file systems report 0)
+ * the comparison degrades to dev, size and mtime, all of which must be present
+ * and equal. A pair where one side exposes a stable inode and the other does
+ * not is rejected: the inode is the field that would prove sameness, and its
+ * absence on one side is an anomaly rather than a degradation.
  */
 export function sameObject(a, b) {
   if (!a || !b) return false
-  const sameSize = Number.isFinite(a.size) && Number.isFinite(b.size) && a.size === b.size
-  const sameMtime = Number.isFinite(a.mtimeMs) && Number.isFinite(b.mtimeMs) && a.mtimeMs === b.mtimeMs
   const devKnown = Number.isFinite(a.dev) && Number.isFinite(b.dev)
-  const sameDev = devKnown ? a.dev === b.dev : null
+  const sizeKnown = Number.isFinite(a.size) && Number.isFinite(b.size)
+  const mtimeKnown = Number.isFinite(a.mtimeMs) && Number.isFinite(b.mtimeMs)
+  if (!devKnown || !sizeKnown || !mtimeKnown) return false
+  if (a.dev !== b.dev || a.size !== b.size || a.mtimeMs !== b.mtimeMs) return false
   const stableIno = (s) => Number.isFinite(s.ino) && s.ino !== 0
-  if (stableIno(a) && stableIno(b)) {
-    return sameDev !== false && a.ino === b.ino && sameSize && sameMtime
-  }
-  // Degraded: no stable inode. dev (when both expose it) plus size and mtime is
-  // the strongest comparison available; a missing field means "cannot tell".
-  return sameDev !== false && sameSize && sameMtime
+  if (stableIno(a) && stableIno(b)) return a.ino === b.ino
+  if (stableIno(a) || stableIno(b)) return false
+  return true
 }
 
 /**
