@@ -1,17 +1,25 @@
-#!/usr/bin/env node
-// V5.2-G3.6 post-restart read-only acceptance check.
+﻿#!/usr/bin/env node
+// V5.2-G3.6.1 post-restart read-only acceptance check.
 //
-// Compares a live /v5/status body and the probe state directory against a
-// pre-deployment snapshot produced by v52g36-snapshot.mjs. Every check is
-// read-only: one GET and file reads.
+// Collects facts (one GET /v5/status, one GET of a guaranteed-absent path, file
+// reads, optional Windows probe) and hands them to v52g36-verify-core.js, which
+// owns the 24-item acceptance list. The script never POSTs, never claims,
+// never releases and never writes outside --json.
 //
 // usage:
 //   node tools/v52g36-verify.mjs --before <snapshot.json> --expect-source-commit <sha>
-//        [--status-url <url>] [--expect-version 0.6.7] [--allow-queue-recovery] [--json <out>]
+//        [--expect-version 0.6.7] [--expect-deploy-dir <dir>] [--expect-deploy-hash <sha256>]
+//        [--host-facts <json>] [--run-host-probe] [--status-url <url>]
+//        [--probe-dir <dir>] [--state <dir>] [--log <file>] [--allow-queue-recovery] [--json <out>]
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { evaluate } from './v52g36-verify-core.js'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, value, index, all) => {
@@ -23,91 +31,119 @@ const args = Object.fromEntries(
 const beforePath = args.before
 const expectSourceCommit = args['expect-source-commit']
 if (!beforePath || !expectSourceCommit) {
-  console.error('usage: node tools/v52g36-verify.mjs --before <snapshot.json> --expect-source-commit <sha> [--allow-queue-recovery] [--json <out>]')
+  console.error('usage: node tools/v52g36-verify.mjs --before <snapshot.json> --expect-source-commit <sha> [--json <out>]')
   process.exit(2)
 }
 
 const before = JSON.parse(readFileSync(beforePath, 'utf8'))
-const statePath = resolve(args.state ?? before.state?.path ?? join(process.env.USERPROFILE ?? homedir(), '.dsh', 'chatgpt-bridge-probe'))
 const statusUrl = args['status-url'] ?? before.status?.url ?? 'http://127.0.0.1:50266/plugins/dsh-chatgpt-bridge-probe/v5/status'
+const statusBase = statusUrl.replace(/\/[^/]*$/, '')
+const probeDir = resolve(args['probe-dir'] ?? before.probe?.requestedPath ?? join(process.env.USERPROFILE ?? homedir(), '.dsh', 'profiles', 'desktop', 'node_modules', '@local', 'dsh-chatgpt-bridge-probe'))
+const statePath = resolve(args.state ?? before.state?.path ?? join(process.env.USERPROFILE ?? homedir(), '.dsh', 'chatgpt-bridge-probe'))
 const expectVersion = args['expect-version'] ?? before.status?.body?.version ?? '0.6.7'
+const statusPort = Number(new URL(statusUrl).port || 80)
 const allowQueueRecovery = args['allow-queue-recovery'] === '1'
+const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
-const results = []
-const check = (id, ok, detail) => results.push({ id, ok, detail })
-
-let status
+// --- HTTP facts (read-only) -------------------------------------------------
+let statusHttp = null
+let status = null
 try {
   const response = await fetch(statusUrl, { headers: { accept: 'application/json' } })
+  statusHttp = response.status
   status = await response.json()
-  check('status-http', response.status === 200, `HTTP ${response.status}`)
 } catch (error) {
-  check('status-http', false, String(error?.message ?? error))
+  statusHttp = null
+  status = null
+  console.error(`status request failed: ${error?.message ?? error}`)
 }
 
-const body = status ?? {}
-const identity = body.identity
-const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+// A path that is certainly not registered: proves the router answers 404 for
+// unknown paths without invoking any plugin handler.
+let route404Status = null
+try {
+  const absent = `${statusBase}/__v52g36_absent_${Math.random().toString(16).slice(2)}`
+  const response = await fetch(absent, { headers: { accept: 'application/json' } })
+  route404Status = response.status
+} catch {
+  route404Status = null
+}
 
-check('status-ok', body.ok === true, `ok=${body.ok}`)
-check('host-loaded', body.hostLoaded === true, `hostLoaded=${body.hostLoaded}`)
-check('version', body.version === expectVersion && body.build === expectVersion, `version=${body.version} build=${body.build} expected=${expectVersion}`)
-check('identity-present', identity !== undefined && identity !== null, identity ? 'present' : 'absent')
-check('identity-valid', identity?.valid === true, `valid=${identity?.valid}`)
-check('identity-reason', identity?.reason === 'ok', `reason=${identity?.reason}`)
-check('identity-consistent', identity?.verification?.consistent === true, `consistent=${identity?.verification?.consistent}`)
-check('identity-method', identity?.verification?.method === 'hash-bracket-dynamic-import', `method=${identity?.verification?.method}`)
-check('identity-source-commit', identity?.sourceCommit === expectSourceCommit, `sourceCommit=${identity?.sourceCommit} expected=${expectSourceCommit}`)
+// --- filesystem facts -------------------------------------------------------
+const probeSource = existsSync(join(probeDir, 'index.js')) ? readFileSync(join(probeDir, 'index.js'), 'utf8') : null
 
-const files = identity?.files && typeof identity.files === 'object' ? Object.entries(identity.files) : []
-const filesAllMatch = files.length > 0 && files.every(([, entry]) => entry?.match === true)
-check('identity-files-match', filesAllMatch, `files=${files.length} mismatched=${files.filter(([, entry]) => entry?.match !== true).map(([name]) => name).join(',') || 'none'}`)
-check('identity-files-count', files.length === 12, `files=${files.length} expected=12`)
-check('identity-has-load-probe', files.some(([name]) => name === 'load-probe.js'), `has load-probe=${files.some(([name]) => name === 'load-probe.js')}`)
-
-const audit = body.audit
-check('audit-present', audit !== undefined && audit !== null && typeof audit === 'object', audit ? 'present' : 'absent')
-check('audit-shape', audit?.windowMs === 60000 && audit?.maxPerWindow === 30 && audit?.clockValid === true, `windowMs=${audit?.windowMs} max=${audit?.maxPerWindow} clockValid=${audit?.clockValid}`)
-
-const beforePid = before.status?.body?.pid
-check('pid-changed', typeof body.pid === 'number' && body.pid !== beforePid, `before=${beforePid} after=${body.pid}`)
-check('status-at-newer', typeof body.at === 'string' && typeof before.takenAt === 'string' && body.at > before.takenAt, `at=${body.at} beforeTakenAt=${before.takenAt}`)
-
-check('channel-locked', body.channel?.locked === true && body.channel?.reason === 'host-restart', `channel=${JSON.stringify(body.channel)}`)
-check('channel-unchanged', same(body.channel, before.status?.body?.channel), `before=${JSON.stringify(before.status?.body?.channel)} after=${JSON.stringify(body.channel)}`)
-check('commands-unchanged', same(body.commands, before.status?.body?.commands), `before=${JSON.stringify(before.status?.body?.commands)} after=${JSON.stringify(body.commands)}`)
-check('results-unchanged', same(body.results, before.status?.body?.results), `before=${JSON.stringify(before.status?.body?.results)} after=${JSON.stringify(body.results)}`)
-
-const stateNow = { files: [], queue: null }
+const stateNow = { path: statePath, exists: false, files: [], queue: null, queueSha256: null }
 if (existsSync(statePath)) {
-  for (const name of (await import('node:fs')).readdirSync(statePath).sort()) {
-    stateNow.files.push({ name, sha256: sha256(join(statePath, name)) })
+  stateNow.exists = true
+  for (const name of readdirSync(statePath).sort()) {
+    const full = join(statePath, name)
+    const info = statSync(full)
+    if (!info.isFile()) continue
+    stateNow.files.push({ name, size: info.size, sha256: sha256(full) })
+  }
+  const queueFile = join(statePath, 'v51-queue.json')
+  if (existsSync(queueFile)) {
+    stateNow.queueSha256 = sha256(queueFile)
+    try {
+      stateNow.queue = JSON.parse(readFileSync(queueFile, 'utf8'))
+    } catch {
+      stateNow.queue = null
+    }
   }
 }
-if (existsSync(join(statePath, 'v51-queue.json'))) {
-  try {
-    stateNow.queue = JSON.parse(readFileSync(join(statePath, 'v51-queue.json'), 'utf8'))
-  } catch {
-    stateNow.queue = null
-  }
-}
-const beforeState = new Map((before.state?.files ?? []).map((entry) => [entry.name, entry.sha256]))
-const stateDrift = stateNow.files.filter((entry) => entry.name !== 'v51-queue.json' && beforeState.get(entry.name) !== entry.sha256)
-check('state-files-unchanged', stateDrift.length === 0, `changed=${stateDrift.map((entry) => entry.name).join(',') || 'none'}`)
-check('state-queue-present', stateNow.queue !== null, stateNow.queue ? 'parsed' : 'missing')
 
-const queueSame = same(stateNow.queue, before.state?.queue)
-if (allowQueueRecovery) {
-  const semantic = (queue) => JSON.stringify({ version: queue?.version, seq: queue?.seq, commands: (queue?.commands ?? []).map((cmd) => ({ id: cmd.id, status: cmd.status })), channel: queue?.channel, audit: (queue?.audit ?? []).map((entry) => entry.type) })
-  check('state-queue-unchanged', same(semantic(stateNow.queue), semantic(before.state?.queue)), queueSame ? 'byte-identical' : 'semantic comparison (recovery allowed)')
-} else {
-  check('state-queue-unchanged', queueSame, queueSame ? 'byte-identical' : 'queue bytes changed')
+// --- Windows-only facts -----------------------------------------------------
+let hostFacts = null
+if (args['host-facts']) {
+  hostFacts = JSON.parse(readFileSync(args['host-facts'], 'utf8'))
+} else if (args['run-host-probe'] === '1') {
+  const out = join(statePath, '..', `v52g36-host-facts-${Date.now()}.json`)
+  const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'v52g36-host-probe.ps1'), '-Out', out, '-ProbePath', probeDir, '-HostPid', String(Number(args.pid ?? before.host?.process?.pid ?? 0))], { encoding: 'utf8' })
+  if (result.status !== 0) console.error(`host probe failed: ${result.stderr || result.stdout}`)
+  else if (existsSync(out)) hostFacts = JSON.parse(readFileSync(out, 'utf8'))
 }
 
-const failed = results.filter((entry) => !entry.ok)
-const report = { checkedAt: new Date().toISOString(), statusUrl, expectSourceCommit, passed: results.length - failed.length, total: results.length, results }
-for (const entry of results) console.log(`${entry.ok ? 'PASS' : 'FAIL'} ${entry.id} :: ${entry.detail}`)
-console.log(`\n${report.passed}/${report.total} checks passed`)
+// --- optional log scan ------------------------------------------------------
+let logScan = null
+if (args.log && existsSync(args.log)) {
+  const offset = Number(args['log-offset'] ?? before.logOffset ?? 0)
+  const size = statSync(args.log).size
+  const bytes = Math.max(0, size - offset)
+  const text = bytes > 0 ? readFileSync(args.log).subarray(offset).toString('utf8') : ''
+  const matches = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /\b(error|unhandled|failed to load|Cannot find module|SyntaxError)\b/i.test(line))
+    .slice(0, 20)
+  logScan = { path: args.log, offset, newBytes: bytes, matches }
+}
+
+const result = evaluate({
+  before,
+  statusHttp,
+  status,
+  statusPort,
+  hostFacts,
+  stateNow,
+  probeSource,
+  route404Status,
+  logScan,
+  expect: {
+    version: expectVersion,
+    sourceCommit: expectSourceCommit,
+    generatedAt: args['expect-generated-at'] ?? before.status?.body?.identity?.generatedAt,
+    deployDir: args['expect-deploy-dir'] ?? null,
+    deployHash: args['expect-deploy-hash'] ?? null,
+  },
+})
+
+const report = { checkedAt: new Date().toISOString(), statusUrl, expectSourceCommit, allowQueueRecovery, ...result }
+for (const entry of result.checks) console.log(`${entry.ok === true ? 'PASS' : entry.ok === 'na' ? 'N/A ' : 'FAIL'} ${entry.id} :: ${entry.detail}`)
+console.log(`\nverdict ${result.verdict} :: ${result.passed}/${result.total} pass, ${result.failed} fail, ${result.notApplicable} not applicable`)
+if (result.manualReview.length > 0) console.log(`manual review required: ${result.manualReview.join(',')}`)
 if (args.json) writeFileSync(args.json, JSON.stringify(report, null, 2) + '\n')
-process.exit(failed.length === 0 ? 0 : 1)
+
+// 0 PASS, 1 FAIL, 2 usage, 3 REVIEW_REQUIRED, 4 BLOCKED.
+const codes = { PASS: 0, PASS_WITH_LIMITATIONS: 0, FAIL: 1, REVIEW_REQUIRED: 3, BLOCKED: 4 }
+process.exit(codes[result.verdict] ?? 1)
+

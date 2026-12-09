@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 // V5.2-G3.6 read-only pre-deployment snapshot.
 //
 // Records, without writing anything outside --out:
@@ -12,8 +12,12 @@
 //   node tools/v52g36-snapshot.mjs --probe <dir> --state <dir> --status-url <url> --out <file>
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, value, index, all) => {
@@ -108,6 +112,23 @@ const snapshot = {
   status: await fetchStatus(),
 }
 
+// V5.2-G3.6.1: the Windows probe is part of the pre-deployment snapshot so the
+// post-restart check can compare process start time, port ownership, junction
+// metadata and the deployed directory hash against a recorded baseline.
+let host = null
+if (args['host-facts']) {
+  host = JSON.parse(readFileSync(args['host-facts'], 'utf8'))
+} else if (process.platform === 'win32' && args['skip-host-probe'] !== '1') {
+  const out = join(dirname(resolve(out)), `v52g36-host-facts-${Date.now()}.json`)
+  const pid = Number(args.pid ?? snapshot.status?.body?.pid ?? 0)
+  const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'v52g36-host-probe.ps1'), '-Out', out, '-ProbePath', probePath, '-HostPid', String(pid)], { encoding: 'utf8' })
+  if (result.status === 0 && existsSync(out)) host = JSON.parse(readFileSync(out, 'utf8'))
+  else console.error(`host probe failed: ${result.stderr || result.stdout}`)
+}
+snapshot.host = host
+snapshot.logOffset = args.log && existsSync(args.log) ? statSync(args.log).size : null
+snapshot.logPath = args.log ?? null
+
 writeFileSync(out, JSON.stringify(snapshot, null, 2) + '\n')
 const top = snapshot.files.filter((entry) => !entry.path.includes('/') && !entry.path.includes('\\'))
 console.log(`snapshot written: ${out}`)
@@ -115,3 +136,4 @@ console.log(`probe realpath: ${snapshot.probe.realpath}`)
 console.log(`files: ${snapshot.files.length} (top-level ${top.length})`)
 console.log(`state files: ${snapshot.state.files.length}`)
 console.log(`status: ${snapshot.status.error ?? `HTTP ${snapshot.status.httpStatus} version=${snapshot.status.body?.version} identity=${snapshot.status.body?.identity ? 'present' : 'absent'}`}`)
+

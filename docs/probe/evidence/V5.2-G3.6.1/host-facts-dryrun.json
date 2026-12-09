@@ -1,0 +1,191 @@
+{
+    "takenAt":  "2026-12-09T21:12:58.1920033+08:00",
+    "host":  {
+                 "pid":  13808
+             },
+    "process":  {
+                    "pid":  13808,
+                    "name":  "DeepSeek Harness",
+                    "startTime":  "2026-12-09T20:46:08.7187105+08:00"
+                },
+    "listeners":  [
+                      {
+                          "port":  49669,
+                          "pid":  1484,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  49668,
+                          "pid":  4244,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  49667,
+                          "pid":  1056,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  49666,
+                          "pid":  2352,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  49665,
+                          "pid":  1404,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  49664,
+                          "pid":  1580,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  42050,
+                          "pid":  2572,
+                          "address":  "::1"
+                      },
+                      {
+                          "port":  7680,
+                          "pid":  2740,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  445,
+                          "pid":  4,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  135,
+                          "pid":  1848,
+                          "address":  "::"
+                      },
+                      {
+                          "port":  50266,
+                          "pid":  13808,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  49669,
+                          "pid":  1484,
+                          "address":  "0.0.0.0"
+                      },
+                      {
+                          "port":  49668,
+                          "pid":  4244,
+                          "address":  "0.0.0.0"
+                      },
+                      {
+                          "port":  49667,
+                          "pid":  1056,
+                          "address":  "0.0.0.0"
+                      },
+                      {
+                          "port":  49666,
+                          "pid":  2352,
+                          "address":  "0.0.0.0"
+                      },
+                      {
+                          "port":  49665,
+                          "pid":  1404,
+                          "address":  "0.0.0.0"
+                      },
+                      {
+                          "port":  49664,
+                          "pid":  1580,
+                          "address":  "0.0.0.0"
+                      },
+                      {
+                          "port":  47653,
+                          "pid":  20892,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  20018,
+                          "pid":  3940,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  20017,
+                          "pid":  3940,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  18787,
+                          "pid":  23412,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  17891,
+                          "pid":  13808,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  13508,
+                          "pid":  4,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  9210,
+                          "pid":  14608,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  9091,
+                          "pid":  13196,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  7891,
+                          "pid":  13196,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  5283,
+                          "pid":  14608,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  5040,
+                          "pid":  8344,
+                          "address":  "0.0.0.0"
+                      },
+                      {
+                          "port":  4310,
+                          "pid":  14608,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  4301,
+                          "pid":  14608,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  4001,
+                          "pid":  14608,
+                          "address":  "127.0.0.1"
+                      },
+                      {
+                          "port":  139,
+                          "pid":  4,
+                          "address":  "192.168.1.7"
+                      },
+                      {
+                          "port":  135,
+                          "pid":  1848,
+                          "address":  "0.0.0.0"
+                      }
+                  ],
+    "junction":  {
+                     "path":  "C:\\Users\\123\\.dsh\\profiles\\desktop\\node_modules\\@local\\dsh-chatgpt-bridge-probe",
+                     "linkType":  "Junction",
+                     "target":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe",
+                     "realpath":  [
+                                      "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe"
+                                  ]
+                 },
+    "deployDir":  {
+                      "path":  "C:\\Users\\123\\.dsh\\profiles\\desktop\\node_modules\\@local\\dsh-chatgpt-bridge-probe",
+                      "files":  37,
+                      "hash":  "4d622af1a8b068b9fea82178016275490dc5957f46e5d04bdf03310b218e462f"
+                  }
+}

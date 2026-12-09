@@ -1,0 +1,212 @@
+{
+  "checkedAt": "2026-12-09T13:12:58.493Z",
+  "statusUrl": "http://127.0.0.1:50266/plugins/dsh-chatgpt-bridge-probe/v5/status",
+  "expectSourceCommit": "0526262ec74b75fa18dc8b705b0156ffc464b79d",
+  "allowQueueRecovery": false,
+  "verdict": "FAIL",
+  "passed": 20,
+  "failed": 12,
+  "notApplicable": 1,
+  "total": 33,
+  "manualReview": [],
+  "checks": [
+    {
+      "id": "status-http",
+      "ok": true,
+      "detail": "HTTP 200",
+      "evidence": "http"
+    },
+    {
+      "id": "status-ok",
+      "ok": true,
+      "detail": "ok=true name=chatgpt-bridge-probe",
+      "evidence": "http"
+    },
+    {
+      "id": "host-loaded",
+      "ok": true,
+      "detail": "hostLoaded=true",
+      "evidence": "http"
+    },
+    {
+      "id": "version-build",
+      "ok": true,
+      "detail": "version=0.6.7 build=0.6.7 expected=0.6.7",
+      "evidence": "http"
+    },
+    {
+      "id": "status-shape",
+      "ok": false,
+      "detail": "missing=identity",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-present",
+      "ok": false,
+      "detail": "absent",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-valid",
+      "ok": false,
+      "detail": "valid=undefined",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-reason",
+      "ok": false,
+      "detail": "reason=undefined",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-consistent",
+      "ok": false,
+      "detail": "consistent=undefined",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-method",
+      "ok": false,
+      "detail": "method=undefined",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-source-commit",
+      "ok": false,
+      "detail": "sourceCommit=undefined expected=0526262ec74b75fa18dc8b705b0156ffc464b79d",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-files-match",
+      "ok": false,
+      "detail": "files=0 mismatched=none",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-files-count",
+      "ok": false,
+      "detail": "files=0 expected=12",
+      "evidence": "http"
+    },
+    {
+      "id": "identity-has-load-probe",
+      "ok": false,
+      "detail": "has load-probe=false",
+      "evidence": "http"
+    },
+    {
+      "id": "audit-present",
+      "ok": true,
+      "detail": "present",
+      "evidence": "http"
+    },
+    {
+      "id": "audit-shape",
+      "ok": true,
+      "detail": "windowMs=60000 max=30 clockValid=true",
+      "evidence": "http"
+    },
+    {
+      "id": "pid-changed",
+      "ok": false,
+      "detail": "before=13808 after=13808",
+      "evidence": "http"
+    },
+    {
+      "id": "start-time-changed",
+      "ok": false,
+      "detail": "before=undefined after=2026-12-09T20:46:08.7187105+08:00",
+      "evidence": "windows-probe"
+    },
+    {
+      "id": "port-owner",
+      "ok": true,
+      "detail": "port=50266 expectedPid=13808 listeners=[{\"port\":49669,\"pid\":1484,\"address\":\"::\"},{\"port\":49668,\"pid\":4244,\"address\":\"::\"},{\"port\":49667,\"pid\":1056,\"address\":\"::\"},{\"port\":49666,\"pid\":2352,\"address\":\"::\"},{\"port\":49665,\"pid\":1404,\"address\":\"::\"},{\"port\":49664,\"pid\":1580,\"address\":\"::\"},{\"port\":42050,\"pid\":2572,\"address\":\"::1\"},{\"port\":7680,\"pid\":2740,\"address\":\"::\"},{\"port\":445,\"pid\":4,\"address\":\"::\"},{\"port\":135,\"pid\":1848,\"address\":\"::\"},{\"port\":50266,\"pid\":13808,\"address\":\"127.0.0.1\"},{\"port\":49669,\"pid\":1484,\"address\":\"0.0.0.0\"},{\"port\":49668,\"pid\":4244,\"address\":\"0.0.0.0\"},{\"port\":49667,\"pid\":1056,\"address\":\"0.0.0.0\"},{\"port\":49666,\"pid\":2352,\"address\":\"0.0.0.0\"},{\"port\":49665,\"pid\":1404,\"address\":\"0.0.0.0\"},{\"port\":49664,\"pid\":1580,\"address\":\"0.0.0.0\"},{\"port\":47653,\"pid\":20892,\"address\":\"127.0.0.1\"},{\"port\":20018,\"pid\":3940,\"address\":\"127.0.0.1\"},{\"port\":20017,\"pid\":3940,\"address\":\"127.0.0.1\"},{\"port\":18787,\"pid\":23412,\"address\":\"127.0.0.1\"},{\"port\":17891,\"pid\":13808,\"address\":\"127.0.0.1\"},{\"port\":13508,\"pid\":4,\"address\":\"127.0.0.1\"},{\"port\":9210,\"pid\":14608,\"address\":\"127.0.0.1\"},{\"port\":9091,\"pid\":13196,\"address\":\"127.0.0.1\"},{\"port\":7891,\"pid\":13196,\"address\":\"127.0.0.1\"},{\"port\":5283,\"pid\":14608,\"address\":\"127.0.0.1\"},{\"port\":5040,\"pid\":8344,\"address\":\"0.0.0.0\"},{\"port\":4310,\"pid\":14608,\"address\":\"127.0.0.1\"},{\"port\":4301,\"pid\":14608,\"address\":\"127.0.0.1\"},{\"port\":4001,\"pid\":14608,\"address\":\"127.0.0.1\"},{\"port\":139,\"pid\":4,\"address\":\"192.168.1.7\"},{\"port\":135,\"pid\":1848,\"address\":\"0.0.0.0\"}]",
+      "evidence": "windows-probe"
+    },
+    {
+      "id": "status-at-newer",
+      "ok": true,
+      "detail": "at=2026-12-09T13:12:58.481Z beforeTakenAt=2026-12-09T13:08:39.496Z",
+      "evidence": "http"
+    },
+    {
+      "id": "channel-locked",
+      "ok": true,
+      "detail": "channel={\"locked\":true,\"reason\":\"host-restart\",\"since\":\"2026-12-08T17:20:31.665Z\",\"commandId\":null}",
+      "evidence": "http"
+    },
+    {
+      "id": "channel-unchanged",
+      "ok": true,
+      "detail": "before={\"locked\":true,\"reason\":\"host-restart\",\"since\":\"2026-12-08T17:20:31.665Z\",\"commandId\":null} after={\"locked\":true,\"reason\":\"host-restart\",\"since\":\"2026-12-08T17:20:31.665Z\",\"commandId\":null}",
+      "evidence": "http"
+    },
+    {
+      "id": "commands-unchanged",
+      "ok": true,
+      "detail": "before={\"total\":1,\"byStatus\":{\"outcome_unknown\":1},\"activeId\":null} after={\"total\":1,\"byStatus\":{\"outcome_unknown\":1},\"activeId\":null}",
+      "evidence": "http"
+    },
+    {
+      "id": "results-unchanged",
+      "ok": true,
+      "detail": "before={\"stored\":0,\"seenReplies\":0} after={\"stored\":0,\"seenReplies\":0}",
+      "evidence": "http"
+    },
+    {
+      "id": "state-files-set",
+      "ok": true,
+      "detail": "added=none removed=none changed=none",
+      "evidence": "file"
+    },
+    {
+      "id": "state-queue-present",
+      "ok": true,
+      "detail": "parsed",
+      "evidence": "file"
+    },
+    {
+      "id": "state-queue-unchanged",
+      "ok": true,
+      "detail": "byte-identical",
+      "evidence": "file"
+    },
+    {
+      "id": "junction-type",
+      "ok": true,
+      "detail": "linkType=Junction",
+      "evidence": "windows-probe"
+    },
+    {
+      "id": "junction-target",
+      "ok": true,
+      "detail": "target=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe expected=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe",
+      "evidence": "windows-probe"
+    },
+    {
+      "id": "deploy-dir-hash",
+      "ok": true,
+      "detail": "hash=4d622af1a8b068b9fea82178016275490dc5957f46e5d04bdf03310b218e462f expected=4d622af1a8b068b9fea82178016275490dc5957f46e5d04bdf03310b218e462f",
+      "evidence": "windows-probe"
+    },
+    {
+      "id": "routes-source",
+      "ok": true,
+      "detail": "routes=9 missing=none; static evidence, safe GET /v5/status + 404 probe only",
+      "evidence": "source"
+    },
+    {
+      "id": "route-404-unregistered",
+      "ok": true,
+      "detail": "absent path -> HTTP 404",
+      "evidence": "http"
+    },
+    {
+      "id": "log-new-errors",
+      "ok": "na",
+      "detail": "no --log path supplied; Host log not discoverable from the plugin",
+      "evidence": "file"
+    }
+  ]
+}
