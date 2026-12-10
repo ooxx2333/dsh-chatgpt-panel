@@ -35,6 +35,8 @@ export class MockWebView {
   async send({ requestId, conversationId, text }) {
     this.seq += 1
     this.sent.push({ requestId, conversationId, text, at: this.clock })
+    if (this.failSend === 'throw') throw new Error('mock transport threw before acknowledging')
+    if (this.failSend === 'rejected') return { kind: 'rejected', code: 'MOCK_REJECTED' }
     if (this.failSend) return { kind: this.failSend }
     this.planReplies(requestId, conversationId)
     return { kind: 'accepted' }
