@@ -175,7 +175,8 @@ test('R51-6 claim → start → finish carries turnKey / assistantMessageId / co
   const requestId = Object.keys(registry)[0]
   const commandId = registry[requestId].commandId
 
-  const next = await json(`/v5/next?build=${encodeURIComponent('0.7.0')}&clientId=${CLIENT.clientId}&epoch=${CLIENT.epoch}`)
+  const build = JSON.parse(readFileSync(join(probeDir, 'package.json'), 'utf8')).version
+  const next = await json(`/v5/next?build=${encodeURIComponent(build)}&clientId=${CLIENT.clientId}&epoch=${CLIENT.epoch}`)
   assert.equal(next.status, 200)
   assert.equal(next.body.command.id, commandId)
 
