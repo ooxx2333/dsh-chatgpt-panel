@@ -1,0 +1,12 @@
+{
+  "version": "r2-identity-1",
+  "sourceCommit": "0be57af04cb5bda4c07ca6f1f1c5accd1e4776d8",
+  "files": {
+    "channel.js": "c26ad414099675542208101a3a7632bd6632a69c68bb3c8fabddd6295da11a2e",
+    "identity.js": "0e052801937f6a413d5c5e8240102b08a7c29eb8cc2569e0eb8d417375c9499f",
+    "mock-webview.js": "2c7eac096b7a0c87272a291fb332b6d861e9cdf38804b0c4fa6e71563a43587c",
+    "runtime.js": "cf6b4b1e8953e29135322c20b6f2afea1a3f2b74cfdefc61967ac04145e2afe7",
+    "state.js": "eb47a4f8121dfd938a40c894629d3d21d5706fc4d67b0c7d2c290d8ef65cfdc5"
+  },
+  "digest": "88665b461389ff4e31e3742cb36fb7a96e5b7eb442ae95dab52d4f12348d57e6"
+}

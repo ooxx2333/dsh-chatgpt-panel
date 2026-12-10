@@ -1,0 +1,6 @@
+﻿{"step":"identity","digest":"88665b461389ff4e31e3742cb36fb7a96e5b7eb442ae95dab52d4f12348d57e6","generation":"gen-demo"}
+{"step":"send","accepted":true,"requestId":"req-demo-0001","status":"sent","attempt":1,"send":{"kind":"accepted","at":"2026-12-10T15:40:19.640Z"}}
+{"step":"awaitReply","ok":true,"requestId":"req-demo-0001","reply":{"id":"reply-0002","text":"DSH_LINK_OK","at":"2026-12-10T15:40:19.644Z"},"status":"replied"}
+{"step":"status","found":true,"requestId":"req-demo-0001","conversationId":"conv-demo","status":"replied","attempt":1,"attemptOf":null,"reply":{"id":"reply-0002","text":"DSH_LINK_OK","at":"2026-12-10T15:40:19.644Z"},"send":{"kind":"accepted","at":"2026-12-10T15:40:19.640Z"},"updatedAt":"2026-12-10T15:40:19.644Z"}
+{"step":"duplicate-send","accepted":false,"code":"DUPLICATE_REPLIED","requestId":"req-demo-0001"}
+{"step":"transport-sent-count","count":1}

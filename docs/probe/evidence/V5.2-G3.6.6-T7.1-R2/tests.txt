@@ -1,0 +1,36 @@
+﻿warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/b.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/b.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+fatal: path 'probe/r2-prototype/missing.js' does not exist in '033f8cce8ed771c799b29b56395ad371347050a9'
+✔ identity: the target commit, not the worktree, decides the file bytes (557.2948ms)
+✔ identity: a commit with a missing file is refused (271.6095ms)
+✔ identity: deterministic digest for the same files (2.6128ms)
+✔ identity: a changed file is rejected (1.1062ms)
+✔ identity: a different running commit is rejected (1.1525ms)
+✔ identity: an extra unlisted file is rejected unless allowed (0.4394ms)
+✔ state: legacy root is refused (0.9688ms)
+✔ state: legacy file inside a generation root is refused (0.808ms)
+✔ state: overlapping generation and legacy paths are refused (6.0075ms)
+✔ isolation: legacy queue is never read or modified (8.8044ms)
+✔ channel: normal roundtrip correlates the reply to the requestId (9.5986ms)
+✔ channel: duplicate request is not executed twice (6.0217ms)
+✔ channel: a replied request refuses duplicates (5.5675ms)
+✔ channel: send timeout becomes unknown and is not resent (6.4289ms)
+✔ channel: a new attempt needs a new requestId linked to the unknown one (9.6138ms)
+✔ channel: a reply with a different requestId never completes this request (7.638ms)
+✔ channel: a mismatched reply followed by the right one is accepted (9.9922ms)
+✔ channel: duplicate reply delivery is deduplicated (6.5662ms)
+✔ channel: no reply keeps status sent and reports NO_REPLY (7.3181ms)
+✔ channel: status survives a reload of the same generation (10.0542ms)
+✔ channel: invalid request ids are rejected (2.843ms)
+✔ runtime: identity mismatch refuses to start (0.9836ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 899.2087

@@ -1,0 +1,1 @@
+﻿{"ok":true,"out":"docs\\probe\\evidence\\V5.2-G3.6.6-T7.1-R2\\identity.json","sourceCommit":"0be57af04cb5bda4c07ca6f1f1c5accd1e4776d8","digest":"88665b461389ff4e31e3742cb36fb7a96e5b7eb442ae95dab52d4f12348d57e6","files":["channel.js","identity.js","mock-webview.js","runtime.js","state.js"]}
