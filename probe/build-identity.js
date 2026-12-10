@@ -37,6 +37,8 @@ export const TRACKED_FILES = Object.freeze([
   'queue.js',
   'release-auth.js',
   'load-probe.js',
+  // V5.2-G3.6.6 T7.1-R5.2: the requestId registry / result lookup is Host code.
+  'r5-store.js',
   'v6-release.js',
   'v6-instance.js',
   // V5.2-G3.6.6 T7.1-R5.1: the R5 runtime is part of the shipped Host code now;

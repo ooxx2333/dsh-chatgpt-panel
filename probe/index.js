@@ -19,6 +19,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import { loadProbe } from './load-probe.js'
 import { inspectRelease } from './v6-release.js'
 import { inspectBuildIdentity } from './build-identity.js'
+import { createR5Store } from './r5-store.js'
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-bridge-probe')
@@ -113,40 +114,21 @@ function append(file, entry) {
 // so they go through the bounded, sanitising limiter instead of append().
 const audit = createRefusalAudit({ append })
 
-// V5.2-G3.6.6 T7.1-R5.1: the queue keeps only id/kind/conversationId/text/
-// timeoutMs on a command, so a DSH caller that chose its own requestId needs a
-// stable mapping beside the queue. The queue stays the single source of truth
-// for status; this file only answers "which command was that requestId".
-const R5_REGISTRY = join(DIR, 'v5-r5-requests.json')
+// V5.2-G3.6.6 T7.1-R5.1/R5.2: the queue keeps only id/kind/conversationId/
+// text/timeoutMs on a command, so a DSH caller that chose its own requestId
+// needs a stable mapping beside the queue. The queue stays the single source of
+// truth for status; the store only answers "which command was that requestId"
+// and "what did the client report for it". R5.2 moved both lookups onto disk
+// (v5-results.ndjson) so a Host restart no longer loses them.
+const r5Store = createR5Store({ dir: DIR })
 const R5_REQUEST_ID = /^r5-[0-9a-zA-Z-]{8,64}$/
-let r5Requests = readR5Registry()
-
-function readR5Registry() {
-  try {
-    const parsed = JSON.parse(readFileSync(R5_REGISTRY, 'utf8'))
-    return parsed && typeof parsed.requests === 'object' && parsed.requests ? parsed.requests : {}
-  } catch {
-    return {}
-  }
-}
-
-function saveR5Registry() {
-  try {
-    mkdirSync(DIR, { recursive: true })
-    writeFileSync(R5_REGISTRY, JSON.stringify({ requests: r5Requests }, null, 2))
-  } catch {
-    // A registry write failure must not hide the queue result: the caller still
-    // gets the queue outcome, and the mapping is rebuilt from the requestId
-    // audit lines if it is written at all.
-  }
-}
 
 function r5Sha256(value) {
   return createHash('sha256').update(String(value ?? '')).digest('hex')
 }
 
 function r5FindCommand(requestId) {
-  const entry = r5Requests[requestId]
+  const entry = r5Store.get(requestId)
   if (!entry) return null
   return queue.state().commands.find((command) => command.id === entry.commandId) ?? null
 }
@@ -167,13 +149,6 @@ function r5UnknownReason(command) {
   if (!command || command.status !== 'outcome_unknown') return null
   const event = [...(command.history ?? [])].reverse().find((entry) => entry.type === 'outcome-unknown')
   return event?.reason ?? 'unknown'
-}
-
-function r5EntryFor(command) {
-  for (let index = results.length - 1; index >= 0; index -= 1) {
-    if (results[index].commandId === command.id) return results[index]
-  }
-  return null
 }
 
 function r5SendHandler() {
@@ -207,7 +182,7 @@ function r5SendHandler() {
       // A replay of the same requestId returns the original handle instead of
       // queueing a second message; different content under the same id is a
       // caller bug and must not silently replace the original request.
-      const existing = r5Requests[requestId]
+      const existing = r5Store.get(requestId)
       if (existing) {
         const command = r5FindCommand(requestId)
         const sameText = existing.textSha256 === r5Sha256(text)
@@ -247,14 +222,36 @@ function r5SendHandler() {
           activeId: submitted.activeId ?? null,
         })
       }
-      r5Requests[requestId] = {
+      const mapping = {
         commandId: command.id,
         conversationId,
         textSha256: r5Sha256(text),
         createdAt: command.createdAt,
       }
-      saveR5Registry()
-      append('v5-commands.ndjson', { at: command.createdAt, event: 'r5-enqueued', requestId, command })
+      // The audit line is the recovery source if the registry write fails or the
+      // process dies between the two writes, so it goes first.
+      let auditOk = true
+      try {
+        append('v5-commands.ndjson', { at: command.createdAt, event: 'r5-enqueued', requestId, command })
+      } catch {
+        auditOk = false
+      }
+      const saved = r5Store.record(requestId, mapping)
+      if (!saved.ok) {
+        // The command is queued (the queue is authoritative), but the requestId
+        // mapping is not durable. Say exactly that instead of answering "queued"
+        // and losing the handle on restart. Never auto-resend.
+        return sendJson(res, 503, {
+          ok: false,
+          error: 'REGISTRY_UNAVAILABLE',
+          requestId,
+          commandId: command.id,
+          queued: true,
+          recoverable: auditOk,
+          registryError: saved.error,
+          resend: false,
+        })
+      }
       return sendJson(res, 200, { ok: true, requestId, commandId: command.id, status: 'queued', duplicate: false })
     } catch (error) {
       return sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
@@ -269,13 +266,14 @@ function r5ResultHandler() {
     if (!R5_REQUEST_ID.test(requestId)) {
       return sendJson(res, 400, { ok: false, error: 'BAD_REQUEST_ID' })
     }
-    const entry = r5Requests[requestId]
+    const entry = r5Store.get(requestId)
     if (!entry) return sendJson(res, 404, { ok: false, error: 'NOT_FOUND', requestId })
     const command = r5FindCommand(requestId)
     if (!command) {
       return sendJson(res, 410, { ok: false, error: 'COMMAND_MISSING', requestId, commandId: entry.commandId })
     }
-    const result = r5EntryFor(command)
+    const { available, summary } = r5Store.resultSummary(command.id)
+    const terminal = ['replied', 'completed', 'failed', 'outcome_unknown'].includes(command.status)
     return sendJson(res, 200, {
       ok: true,
       requestId,
@@ -284,10 +282,15 @@ function r5ResultHandler() {
       status: r5StatusOf(command),
       queueStatus: command.status,
       resend: false,
-      turnKey: result?.turnKey ?? null,
-      assistantMessageId: result?.assistantMessageId ?? null,
-      correlation: result?.correlation ?? null,
-      basis: result?.basis ?? null,
+      resultAvailable: available,
+      // A finished command whose report is not on disk yet (or was lost) says so
+      // explicitly; it never fabricates a completed reply.
+      resultUnavailableReason: available ? null : terminal ? 'NO_PERSISTED_RESULT' : 'NOT_TERMINAL',
+      turnKey: summary?.turnKey ?? null,
+      assistantMessageId: summary?.assistantMessageId ?? null,
+      correlation: summary?.correlation ?? null,
+      basis: summary?.basis ?? null,
+      resultAt: summary?.at ?? null,
       unknownReason: r5UnknownReason(command),
       createdAt: command.submittedAt ?? null,
       finishedAt: command.finishedAt ?? null,
@@ -303,7 +306,7 @@ function r5UnknownHandler() {
       return sendJson(res, 400, { ok: false, error: 'BAD_CONVERSATION_ID' })
     }
     const items = []
-    for (const [requestId, entry] of Object.entries(r5Requests)) {
+    for (const [requestId, entry] of Object.entries(r5Store.entries())) {
       if (conversationId !== null && entry.conversationId !== conversationId) continue
       const command = r5FindCommand(requestId)
       if (!command || command.status !== 'outcome_unknown') continue

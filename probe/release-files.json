@@ -8,6 +8,7 @@
     "README.md",
     "load-probe.js",
     "build-identity.js",
+    "r5-store.js",
     "queue.js",
     "release-auth.js",
     "v5-audit.js",
