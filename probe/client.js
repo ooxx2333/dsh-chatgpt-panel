@@ -414,14 +414,23 @@ window.__ModuleLoader__.load({
 
     // Same-turn only. There is deliberately no document-order fallback: if the
     // page cannot tell us which turn a reply belongs to, we do not claim it.
-    function pickReplyForRequest({ assistants, baselineIds, userTurnIndex }) {
+    // R5: when the page exposes a turn key, prefer the attribute VALUE; the
+    // turn index stays as a compatibility fallback only.
+    function pickReplyForRequest({ assistants, baselineIds, claimedIds, userTurnIndex, userTurnKey }) {
       const known = new Set(baselineIds ?? [])
-      const fresh = (assistants ?? []).filter((node) => node && node.id && !known.has(node.id))
+      const claimed = new Set(claimedIds ?? [])
+      const fresh = (assistants ?? []).filter((node) => node && node.id && !known.has(node.id) && !claimed.has(node.id))
+      if (typeof userTurnKey === 'string' && userTurnKey.length > 0) {
+        const byKey = fresh.filter((node) => node.turnKey === userTurnKey)
+        if (byKey.length === 0) return { status: 'none' }
+        if (byKey.length > 1) return { status: 'ambiguous', ids: byKey.map((node) => node.id) }
+        return { status: 'ok', node: byKey[0], basis: 'turn-key' }
+      }
       if (userTurnIndex === null || userTurnIndex === undefined) return { status: 'no-turn-key' }
       const sameTurn = fresh.filter((node) => node.turnIndex === userTurnIndex)
       if (sameTurn.length === 0) return { status: 'none' }
       if (sameTurn.length > 1) return { status: 'ambiguous', ids: sameTurn.map((node) => node.id) }
-      return { status: 'ok', node: sameTurn[0] }
+      return { status: 'ok', node: sameTurn[0], basis: 'turn-index' }
     }
 
     function epochAllows({ startedEpoch, currentEpoch }) {
@@ -970,9 +979,16 @@ window.__ModuleLoader__.load({
         const turn = node.closest && node.closest('[data-turn-key]')
         return turn ? turnNodes.indexOf(turn) : null
       }
+      // R5: the stable identity candidate is the attribute VALUE, not the index.
+      const turnKeyOf = (node) => {
+        const turn = node.closest && node.closest('[data-turn-key]')
+        const value = turn ? turn.getAttribute('data-turn-key') : null
+        return typeof value === 'string' && value.length > 0 ? value : null
+      }
       const users = Array.from(document.querySelectorAll('[data-user-message-bubble]')).map((node, index) => ({
         index,
         turnIndex: turnIndexOf(node),
+        turnKey: turnKeyOf(node),
         text: textOf(node).slice(0, 500),
         textLength: textOf(node).length,
         attrs: Array.from(node.attributes || []).map((attr) => [attr.name, String(attr.value || '').slice(0, 120)]),
@@ -983,6 +999,7 @@ window.__ModuleLoader__.load({
         return {
           index,
           turnIndex: turnIndexOf(node),
+          turnKey: turnKeyOf(node),
           id: idNode ? idNode.getAttribute('data-chatgpt-selection-message-id') : null,
           final: node.hasAttribute('data-final-response'),
           streaming: node.getAttribute('data-is-streaming') === 'true',
@@ -1245,6 +1262,10 @@ window.__ModuleLoader__.load({
       await v5Report(command, { step: 'page-state', doneAt: new Date().toISOString(), tabs: rows })
     }
 
+    // R5: a reply id is claimed once, across commands. Re-reading the same
+    // finished reply must never be reported as a new answer.
+    const claimedReplies = new Set()
+
     async function runV5(command) {
       const t0 = Date.now()
       // A reload drops this module and creates a new instance with a higher
@@ -1439,6 +1460,7 @@ window.__ModuleLoader__.load({
 
         let userIndex = null
         let userTurnIndex = null
+        let userTurnKey = null
         let candidateId = null
         let previousLength = -1
         let stablePolls = 0
@@ -1490,6 +1512,7 @@ window.__ModuleLoader__.load({
             if (match.status === 'ok') {
               userIndex = match.message.index
               userTurnIndex = match.message.turnIndex
+              userTurnKey = match.message.turnKey ?? null
               await report({
                 step: 'user-message',
                 elapsed,
@@ -1512,7 +1535,9 @@ window.__ModuleLoader__.load({
           const pick = pickReplyForRequest({
             assistants: snapshot.assistants,
             baselineIds,
+            claimedIds: claimedReplies,
             userTurnIndex,
+            userTurnKey,
           })
           if (pick.status === 'no-turn-key') {
             outcome = { status: 'error', error: 'NO_TURN_KEY', reason: 'page did not expose a turn key for this reply' }
@@ -1540,7 +1565,15 @@ window.__ModuleLoader__.load({
               basis: verdict.basis,
             })
             if (verdict.status === 'completed') {
-              outcome = { status: 'completed', basis: verdict.basis, verdict }
+              if (candidateId) claimedReplies.add(candidateId)
+              outcome = {
+                status: 'completed',
+                basis: verdict.basis,
+                correlation: pick.basis ?? 'none',
+                turnKey: userTurnKey,
+                assistantMessageId: candidateId,
+                verdict,
+              }
               break
             }
             if (verdict.status === 'stabilized-uncertain' && elapsed > 30_000) {
