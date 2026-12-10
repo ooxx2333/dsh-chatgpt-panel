@@ -1,0 +1,15 @@
+✔ domScan reports counts and turn structure without content (3.9478ms)
+✔ domScan output is sanitized: no text, raw keys, ids, titles or hrefs (0.7102ms)
+✔ domScanSource is self-contained and evaluates to the same shape (0.1993ms)
+✔ analyzeScans accepts a healthy single scan (0.2955ms)
+✔ analyzeScans flags duplicate turn keys and missing keys (0.1053ms)
+✔ analyzeScans compares two scans for remount stability (0.1314ms)
+✔ analyzeScans reports absence honestly (0.0706ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67.5912
