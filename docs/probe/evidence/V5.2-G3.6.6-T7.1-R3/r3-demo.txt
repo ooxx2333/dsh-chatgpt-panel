@@ -1,0 +1,6 @@
+{"step":"send","accepted":true,"requestId":"req-demo-r3","status":"sent","reason":null,"attempt":1,"send":{"kind":"accepted","code":null,"at":"2026-12-10T15:59:48.190Z"}}
+{"step":"awaitReply","ok":true,"requestId":"req-demo-r3","reply":{"id":"assistant-2","text":"DSH_LINK_OK","at":"2026-12-10T15:59:48.196Z"},"status":"replied"}
+{"step":"duplicate-send","accepted":false,"code":"DUPLICATE_REPLIED","requestId":"req-demo-r3"}
+{"step":"second-send","accepted":true,"requestId":"req-demo-r3-b","status":"sent","reason":null,"attempt":1,"send":{"kind":"accepted","code":null,"at":"2026-12-10T15:59:48.202Z"}}
+{"step":"after-reload","ok":false,"code":"NO_REPLY","requestId":"req-demo-r3-b","status":"sent"}
+{"step":"diagnostics","lastError":"PAGE_RELOADED_ASSOCIATION_LOST","events":[{"code":"PAGE_RELOADED_ASSOCIATION_LOST","at":1796918388208,"requestId":"req-demo-r3"},{"code":"PAGE_RELOADED_ASSOCIATION_LOST","at":1796918388208,"requestId":"req-demo-r3-b"}]}

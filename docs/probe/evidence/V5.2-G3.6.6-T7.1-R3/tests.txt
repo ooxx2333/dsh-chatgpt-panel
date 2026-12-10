@@ -1,0 +1,69 @@
+✔ compliant adapter (Mock) drives a full roundtrip (16.2527ms)
+✔ adapter that throws is an exception, not a rejection and not "sent" (9.391ms)
+✔ adapter returning an invalid kind is unknown, never accepted (7.3311ms)
+✔ adapter losing requestId can never complete a request (311.5202ms)
+✔ contract validators reject the broken shapes the channel cannot see (0.6144ms)
+warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/b.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/b.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+fatal: path 'probe/r2-prototype/missing.js' does not exist in '89b4528e7a8e6ac7c9cebe9377f436796910f7d6'
+✔ identity: the target commit, not the worktree, decides the file bytes (683.9537ms)
+✔ identity: a commit with a missing file is refused (309.6941ms)
+✔ classify: returned accepted/rejected/timeout, thrown exception, unknown (1.0564ms)
+✔ transport throws: status becomes unknown, never stuck sending (10.6855ms)
+✔ transport rejects: status failed, resend needs a new requestId (24.8376ms)
+✔ persist failure before send: no external effect, no sending left behind (1.7684ms)
+✔ persist failure after accept: downgraded to unknown and recovered on restart (7.3823ms)
+✔ audit failure never changes the send outcome (8.3063ms)
+✔ recovery: persisted sending becomes unknown without any resend (6.4442ms)
+✔ recovery: reply obtained but replied not persisted is re-read, not lost (6.024ms)
+✔ corrupt JSON refuses to start instead of becoming an empty queue (2.1089ms)
+✔ incomplete state (no commands object) refuses to start (6.9937ms)
+✔ replied without reply record is refused as inconsistent (7.6237ms)
+✔ unknown status is never rewritten to anything else by recovery (6.047ms)
+✔ adapter contract: transports and results are validated (0.6918ms)
+✔ identity: deterministic digest for the same files (5.5661ms)
+✔ identity: a changed file is rejected (1.3094ms)
+✔ identity: a different running commit is rejected (1.1091ms)
+✔ identity: an extra unlisted file is rejected unless allowed (0.8816ms)
+✔ state: legacy root is refused (1.2864ms)
+✔ state: legacy file inside a generation root is refused (1.1812ms)
+✔ state: overlapping generation and legacy paths are refused (9.183ms)
+✔ isolation: legacy queue is never read or modified (12.5149ms)
+✔ channel: normal roundtrip correlates the reply to the requestId (10.9518ms)
+✔ channel: duplicate request is not executed twice (12.0506ms)
+✔ channel: a replied request refuses duplicates (15.3329ms)
+✔ channel: send timeout becomes unknown and is not resent (9.2239ms)
+✔ channel: a new attempt needs a new requestId linked to the unknown one (24.2614ms)
+✔ channel: a reply with a different requestId never completes this request (14.8828ms)
+✔ channel: a mismatched reply followed by the right one is accepted (15.2345ms)
+✔ channel: duplicate reply delivery is deduplicated (11.9601ms)
+✔ channel: no reply keeps status sent and reports NO_REPLY (8.7568ms)
+✔ channel: status survives a reload of the same generation (20.7278ms)
+✔ channel: invalid request ids are rejected (2.9624ms)
+✔ runtime: identity mismatch refuses to start (1.4422ms)
+✔ normal send: insert, submit, user turn appears, final reply is correlated (21.4978ms)
+✔ insert succeeds but submit fails: definite failure, not UNKNOWN (7.2812ms)
+✔ submit clicked but no user turn appears: timeout, never "sent" (7.5402ms)
+✔ user turn appears but assistant never answers: NO_REPLY, status stays sent (226.6065ms)
+✔ non-final assistant text is not a reply; finalisation completes it (156.8825ms)
+✔ renderer reload between send and reply: association lost, no guessed reply (233.7993ms)
+✔ guest handle destroyed during submit: UNKNOWN, never a permanent sending (10.1627ms)
+✔ guest handle destroyed before send: rejected, nothing was attempted (7.6707ms)
+✔ page refresh after submit loses association even if a late reply appears (186.935ms)
+✔ duplicate delivery of the same reply id is accepted once (7.953ms)
+✔ reply tagged with a different requestId is a mismatch, not this request (224.5252ms)
+✔ wrong conversationId is rejected before touching the composer (6.653ms)
+✔ login page and cloudflare page are rejected with distinct codes (9.8271ms)
+✔ UNKNOWN result is never auto-resent and the transport is called once (4.6458ms)
+✔ listReplies only serves the requested conversation and returns contract-shaped items (1.2344ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1228.5606
