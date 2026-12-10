@@ -6,15 +6,37 @@
 // $DSH_HOME (a temp dir is used), no second Host.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { buildRelease } from '../tools/t6-release.js'
+
+const probeDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const repo = resolve(probeDir, '..')
+
+function runGit(args) {
+  try {
+    const stdout = execFileSync(args[0], args.slice(1), { cwd: repo, maxBuffer: 32 * 1024 * 1024 })
+    return { code: 0, stdout, stderr: '' }
+  } catch (error) {
+    return { code: error.status ?? 1, stdout: error.stdout ?? Buffer.alloc(0), stderr: String(error.stderr ?? error.message) }
+  }
+}
+
+const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+// The Host fails closed unless its release directory carries release-manifest.json
+// (the deployed shape). Build that exact shape from the commit into a temp dir so
+// the test exercises the real trust path instead of bypassing it.
+const releaseDir = mkdtempSync(join(tmpdir(), 'dsh-r51-release-'))
+buildRelease({ repo, commit: head, outDir: releaseDir, run: runGit })
 
 const home = mkdtempSync(join(tmpdir(), 'dsh-r51-'))
 process.env.DSH_HOME = home
 
-const probe = await import('../index.js')
+const probe = await import(pathToFileURL(join(releaseDir, 'index.js')).href)
 
 function fakeCtx() {
   const routes = new Map()
@@ -41,13 +63,15 @@ function fakeCtx() {
   return { ctx, routes, effects }
 }
 
-const { ctx, routes } = fakeCtx()
+const { ctx, routes, effects } = fakeCtx()
 probe.apply(ctx)
 assert.ok(routes.size >= 10)
 
+const PREFIX = '/plugins/dsh-chatgpt-bridge-probe'
+
 const server = createServer((req, res) => {
   const { pathname } = new URL(req.url, 'http://127.0.0.1')
-  const handler = routes.get(pathname)
+  const handler = routes.get(pathname.startsWith(PREFIX) ? pathname : PREFIX + pathname)
   if (!handler) {
     res.writeHead(404).end('no route')
     return
@@ -60,8 +84,17 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const base = `http://127.0.0.1:${server.address().port}`
 
 test.after(() => {
+  // The plugin starts a lease sweeper (setInterval) via ctx.effect; dispose it
+  // and close the sockets, or the test process never exits.
+  for (const dispose of effects) {
+    try {
+      dispose?.()
+    } catch {}
+  }
+  server.closeAllConnections?.()
   server.close()
   rmSync(home, { recursive: true, force: true })
+  rmSync(releaseDir, { recursive: true, force: true })
 })
 
 async function json(path, options = {}) {
@@ -81,11 +114,13 @@ function post(path, payload) {
 const CONVERSATION = '6b1827dd-fd8c-83e8-9b12-4216998ec631'
 const CLIENT = { clientId: 'c-r51-test-1', epoch: 'e-r51-1' }
 
+const REQUEST_ID = 'r5-r51-replay-0001'
+
 test('R51-1 send: returns requestId + commandId, queued, one command', async () => {
-  const sent = await post('/v5/r5/send', { conversationId: CONVERSATION, text: 'R5.1 测试消息一' })
+  const sent = await post('/v5/r5/send', { requestId: REQUEST_ID, conversationId: CONVERSATION, text: 'R5.1 测试消息一' })
   assert.equal(sent.status, 200)
   assert.equal(sent.body.ok, true)
-  assert.match(sent.body.requestId, /^r5-[0-9a-zA-Z-]{8,64}$/)
+  assert.equal(sent.body.requestId, REQUEST_ID)
   assert.match(sent.body.commandId, /^v5-/)
   assert.equal(sent.body.status, 'queued')
   assert.equal(sent.body.duplicate, false)
@@ -98,7 +133,7 @@ test('R51-1 send: returns requestId + commandId, queued, one command', async () 
 test('R51-2 replay of the same requestId returns the same command, no second queue entry', async () => {
   const queue = JSON.parse(readFileSync(join(home, 'chatgpt-bridge-probe', 'v51-queue.json'), 'utf8'))
   const command = queue.commands[0]
-  const first = await post('/v5/r5/send', { conversationId: CONVERSATION, text: 'R5.1 测试消息一' })
+  const first = await post('/v5/r5/send', { requestId: REQUEST_ID, conversationId: CONVERSATION, text: 'R5.1 测试消息一' })
   assert.equal(first.status, 200)
   assert.equal(first.body.duplicate, true)
   assert.equal(first.body.commandId, command.id)

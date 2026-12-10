@@ -10,9 +10,9 @@
 // of with a timing-based filesystem race.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { REASONS, TRACKED_FILES, VERIFICATION, buildManifest, inspectBuildIdentity, sealIdentity } from '../build-identity.js'
 import { loadProbe } from '../load-probe.js'
@@ -23,7 +23,10 @@ const PROBE_DIR = fileURLToPath(new URL('..', import.meta.url))
 
 function tree() {
   const dir = mkdtempSync(join(tmpdir(), 'g351-race-'))
-  for (const name of TRACKED_FILES) writeFileSync(join(dir, name), `// ${name}\nexport const x = 1\n`)
+  for (const name of TRACKED_FILES) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true })
+    writeFileSync(join(dir, name), `// ${name}\nexport const x = 1\n`)
+  }
   writeFileSync(join(dir, 'build-identity.json'), JSON.stringify(buildManifest({ root: dir, sourceCommit: COMMIT, generatedAt: AT }), null, 2))
   return dir
 }

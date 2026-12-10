@@ -1,0 +1,17 @@
+﻿✔ R51-1 send: returns requestId + commandId, queued, one command (15.1935ms)
+✔ R51-2 replay of the same requestId returns the same command, no second queue entry (2.7904ms)
+✔ R51-3 same requestId with different text is refused, not silently replaced (1.6901ms)
+✔ R51-4 result before any claim: queued, no reply fields (1.3476ms)
+✔ R51-5 second send while a command is active is QUEUE_BUSY, never queued (1.1916ms)
+✔ R51-6 claim → start → finish carries turnKey / assistantMessageId / correlation into /r5/result (7.8445ms)
+✔ R51-7 unknown requestId / bad id / bad conversation are refused with distinct errors (3.3723ms)
+✔ R51-8 unknown list is empty when nothing is unknown, and filtered by conversation (2.2321ms)
+✔ R51-9 routes are registered on the real web server (status + r5 trio) (0.1245ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 695.094

@@ -4,9 +4,9 @@
 // only injected seam is readFile, used for the "manifest unreadable" case.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
   MANIFEST_NAME,
   REASONS,
@@ -22,7 +22,10 @@ const AT = '2026-12-09T12:50:00.000Z'
 
 function tree() {
   const dir = mkdtempSync(join(tmpdir(), 'g35-identity-'))
-  for (const name of TRACKED_FILES) writeFileSync(join(dir, name), `// ${name}\nexport const x = 1\n`)
+  for (const name of TRACKED_FILES) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true })
+    writeFileSync(join(dir, name), `// ${name}\nexport const x = 1\n`)
+  }
   return dir
 }
 
