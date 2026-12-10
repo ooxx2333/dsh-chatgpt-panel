@@ -232,7 +232,7 @@ function r5SendHandler() {
       // process dies between the two writes, so it goes first.
       let auditOk = true
       try {
-        append('v5-commands.ndjson', { at: command.createdAt, event: 'r5-enqueued', requestId, command })
+        append('v5-commands.ndjson', { at: command.createdAt, event: 'r5-enqueued', requestId, textSha256: r5Sha256(text), command })
       } catch {
         auditOk = false
       }

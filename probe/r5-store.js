@@ -18,12 +18,17 @@
 // request that would disappear on restart. The queue itself stays the single
 // source of truth for command status; this store only answers "which command
 // was that requestId" and "what did the client report for it".
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const REGISTRY_FILE = 'v5-r5-requests.json'
 export const COMMANDS_FILE = 'v5-commands.ndjson'
 export const RESULTS_FILE = 'v5-results.ndjson'
+
+function sha256(text) {
+  return createHash('sha256').update(String(text), 'utf8').digest('hex')
+}
 
 function safeParse(text) {
   try {
@@ -86,10 +91,11 @@ export function createR5Store({ dir, io = {} } = {}) {
       const command = line.command ?? {}
       const commandId = command.id ?? line.commandId
       if (!requestId || !commandId || entries[requestId]) continue
+      const textSha256 = command.textSha256 ?? (typeof command.text === 'string' ? sha256(command.text) : null)
       entries[requestId] = {
         commandId,
         conversationId: command.conversationId ?? line.conversationId ?? null,
-        textSha256: command.textSha256 ?? null,
+        textSha256,
         createdAt: command.createdAt ?? line.at ?? null,
         recoveredFrom: COMMANDS_FILE,
         recoveredAt: line.at ?? null,
