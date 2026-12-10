@@ -1,0 +1,10 @@
+ probe/r2-prototype/ARCHITECTURE.md |  11 ++
+ probe/r2-prototype/RUN.md          |   6 ++
+ probe/r2-prototype/channel.js      | 208 +++++++++++++++++++++++++++++++------
+ probe/r2-prototype/mock-webview.js |   2 +
+ 4 files changed, 193 insertions(+), 34 deletions(-)
+ probe/r2-prototype/ARCHITECTURE.md |  11 ++
+ probe/r2-prototype/RUN.md          |   6 ++
+ probe/r2-prototype/channel.js      | 208 +++++++++++++++++++++++++++++++------
+ probe/r2-prototype/mock-webview.js |   2 +
+ 4 files changed, 193 insertions(+), 34 deletions(-)

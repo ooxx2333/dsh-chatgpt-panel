@@ -1,0 +1,54 @@
+✔ compliant adapter (Mock) drives a full roundtrip (14.3709ms)
+✔ adapter that throws is an exception, not a rejection and not "sent" (5.368ms)
+✔ adapter returning an invalid kind is unknown, never accepted (7.4881ms)
+✔ adapter losing requestId can never complete a request (308.6486ms)
+✔ contract validators reject the broken shapes the channel cannot see (0.5253ms)
+warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/b.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/b.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'probe/r2-prototype/a.js', LF will be replaced by CRLF the next time Git touches it
+fatal: path 'probe/r2-prototype/missing.js' does not exist in 'a66cab8eef335f4c4a0d7b8f755b943c17d270d3'
+✔ identity: the target commit, not the worktree, decides the file bytes (623.0301ms)
+✔ identity: a commit with a missing file is refused (272.8526ms)
+✔ classify: returned accepted/rejected/timeout, thrown exception, unknown (0.7702ms)
+✔ transport throws: status becomes unknown, never stuck sending (7.007ms)
+✔ transport rejects: status failed, resend needs a new requestId (22.6239ms)
+✔ persist failure before send: no external effect, no sending left behind (1.667ms)
+✔ persist failure after accept: downgraded to unknown and recovered on restart (6.1593ms)
+✔ audit failure never changes the send outcome (4.6798ms)
+✔ recovery: persisted sending becomes unknown without any resend (4.9966ms)
+✔ recovery: reply obtained but replied not persisted is re-read, not lost (3.5501ms)
+✔ corrupt JSON refuses to start instead of becoming an empty queue (1.7159ms)
+✔ incomplete state (no commands object) refuses to start (1.5983ms)
+✔ replied without reply record is refused as inconsistent (1.7473ms)
+✔ unknown status is never rewritten to anything else by recovery (1.5309ms)
+✔ adapter contract: transports and results are validated (0.402ms)
+✔ identity: deterministic digest for the same files (3.4311ms)
+✔ identity: a changed file is rejected (1.3636ms)
+✔ identity: a different running commit is rejected (3.742ms)
+✔ identity: an extra unlisted file is rejected unless allowed (1.1289ms)
+✔ state: legacy root is refused (2.0216ms)
+✔ state: legacy file inside a generation root is refused (1.0002ms)
+✔ state: overlapping generation and legacy paths are refused (6.3085ms)
+✔ isolation: legacy queue is never read or modified (11.211ms)
+✔ channel: normal roundtrip correlates the reply to the requestId (16.6077ms)
+✔ channel: duplicate request is not executed twice (6.8262ms)
+✔ channel: a replied request refuses duplicates (12.1156ms)
+✔ channel: send timeout becomes unknown and is not resent (7.3136ms)
+✔ channel: a new attempt needs a new requestId linked to the unknown one (20.3843ms)
+✔ channel: a reply with a different requestId never completes this request (10.2482ms)
+✔ channel: a mismatched reply followed by the right one is accepted (13.7723ms)
+✔ channel: duplicate reply delivery is deduplicated (12.4442ms)
+✔ channel: no reply keeps status sent and reports NO_REPLY (6.6601ms)
+✔ channel: status survives a reload of the same generation (18.8205ms)
+✔ channel: invalid request ids are rejected (2.2409ms)
+✔ runtime: identity mismatch refuses to start (1.0549ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 978.1926

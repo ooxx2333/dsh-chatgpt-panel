@@ -102,3 +102,14 @@ R2 原型（本目录，隔离）                     真实 V5 链路（本轮�
 ```
 
 原型先固定“语义与边界”，真实接入阶段再替换 transport 并接入 Host 路由、锁与审计。
+
+
+## 7. R2.1：通道加固（transport 异常与中断恢复）
+
+- transport 结果分类：`accepted` / `rejected` / `timeout` / `exception` / `unknown`（`classifyTransportResult`）。
+- 发送前持久化失败 → `STATE_PERSIST_FAILED`，不产生任何外部效果。
+- 接受后持久化失败 → status `unknown`（reason `PERSIST_AFTER_ACCEPT`），磁盘上的 `sending` 保留为证据。
+- 重启恢复：`sending` → `unknown`（`RECOVERED_SENDING_ON_RESTART`），永不自动重发；`replied` 缺 reply → `STATE_INCONSISTENT`；JSON 损坏或缺字段 → `STATE_CORRUPT`，拒绝启动而不是当空队列。
+- 审计写入失败单独计数（`auditFailures`），不影响发送结果。
+- transport 明确拒绝 → status `failed`（`TRANSPORT_REJECTED`）；新尝试需要新 requestId + `attemptOf`。
+- adapter 契约见 `adapters/contract.js`，WebView 适配准备见 `adapters/WEBVIEW-ADAPTER.md`。

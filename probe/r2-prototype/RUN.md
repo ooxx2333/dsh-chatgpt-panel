@@ -51,3 +51,9 @@ runtime.channel.status('req-0001-aaaa')
 | 隔离 | legacy 根拒绝、legacy 文件拒绝、路径重叠拒绝、旧队列不被读取/修改、新代不继承 |
 | 双向消息 | 正常往返、重复请求、回复关联错误、错后正确的回复、重复回复去重、无回复 NO_REPLY、重载后状态保留、非法 requestId |
 | UNKNOWN | 发送超时→unknown、同 id 拒绝重发、新 requestId + attemptOf 的一次性新尝试、unknown 等待返回 OUTCOME_UNKNOWN |
+
+
+## R2.1 补充
+
+- 全套测试现在是 40 条（R2 的 22 条 + 加固 13 条 + adapter 契约 5 条）。
+- adapter 契约与真实 WebView 接入前未解决项见 `adapters/WEBVIEW-ADAPTER.md`；本轮仍未连接真实 WebView、未调用 Host HTTP。
