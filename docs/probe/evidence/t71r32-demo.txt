@@ -1,0 +1,4 @@
+﻿{"step":"send","status":"sent","userTurn":{"status":"confirmed","userMessageId":"user-1","turnIndex":0,"count":1}}
+{"step":"awaitReply","ok":true,"text":"DSH_LINK_OK"}
+{"step":"manual-race","replies":0,"lastError":"MULTIPLE_USER_TURNS"}
+{"step":"missing-turn","status":"unknown","code":"USER_MESSAGE_NOT_VISIBLE","replies":0}
