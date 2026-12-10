@@ -1,0 +1,4 @@
+﻿{"step":"same-turn","claimed":1,"text":"DSH_LINK_OK"}
+{"step":"other-turn","claimed":0,"lastError":"TURN_INDEX_MISMATCH"}
+{"step":"no-turn-key","claimed":0,"lastError":"NO_TURN_KEY"}
+{"step":"same-text-manual","claimed":0,"replyTurnIndex":1,"lastError":"MULTIPLE_USER_TURNS"}
