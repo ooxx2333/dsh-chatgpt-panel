@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "sourceCommit": "ba2a8756490608f8f71a12e34c87e8fc08c88055",
-  "generatedAt": "2026-12-10T16:34:32.690Z",
+  "sourceCommit": "df51b23a90a8ba938ea63c0a27b77e2f0b2c378d",
+  "generatedAt": "2026-12-10T16:49:56.826Z",
   "files": {
-    "index.js": "da0d49aa4a3dc06b1b284d847c0e2a5c910d709dc1e0a0011db6e378c090fc1d",
-    "build-identity.js": "bf7e490f855049c65ecdbc382a15c8a9117cf6a4891bee042af2f4cb54575b9d",
+    "index.js": "94ecd9fde2ff83855cd357a4144ead20ec70735241768a9c284791909360d552",
+    "build-identity.js": "d64f42f8960595fcd57914dd38a38738acd5f1d59c4a736225cd842e56ea5268",
     "v5-status.js": "3621ca8cf50926dec30d08ef783d6ecd6101382f1b5a64191a075f1f998c059b",
     "v5-http.js": "2c3befd6d21b4d1adc03ea46f6bed54df8989997a791cf2a0342ba2aa51cc717",
     "v5-release.js": "2fca080295034ebe52ba35da0b44e8b134cbf881bed66ca7d7ad36abd9dae01c",
@@ -13,13 +13,14 @@
     "queue.js": "fbff632b40ec935848dc109d9a17027a3dcb4082e0081b57f5292d05f70b0722",
     "release-auth.js": "a3a33e3af46d57a9bf0c414f7a29d35a20f00c6ef3bd4de3c17da5c90e86e8a5",
     "load-probe.js": "a843bb8683af48be984e8dd3a9c9476fcaf24f267ec3ab0c3214eb909c6482e1",
+    "r5-store.js": "aad704d30da40334d66338da3a4169fc94da3f492121db766011cb22d168dad6",
     "v6-release.js": "8059b0e70a7aeff014da1714ccdce52cee03946aa04b716138e9f3fa4c81f53a",
     "v6-instance.js": "aa0cb17cd055cc455b3294d47cc28072fd0550af8a87292b41a0f12abbcc3231",
     "r5-runtime/turn-key.js": "f5c0a1aa563371fa5e345de93b7e445ce3d6aa5444f4b76c27f4a2b86b670228",
     "r5-runtime/webview-session.js": "420ff46bfd2c1c7ef156a27c1001d00852e566791b2e44f706e7aa6a5a2003cb",
     "r5-runtime/bridge.js": "d3aa4699de3754da928b5f890b0066e957f3289fb114893031c92285f32bb43e",
     "r5-runtime/real-guest-adapter.js": "1685ab65631fa0d0d2b0b8084d8cb94c0f762634d8a71eee408b25b87dc0bdd3",
-    "client.js": "bcd7d1f7a621990f8092a0fef6c256953be00aafe00f405278705ee9099c9743",
-    "package.json": "5ead1d6be0cd90ed45e706938d2af62b7310d8587bc4d414c719a70d24652bf6"
+    "client.js": "8479c94e95431fe7cb87545092cf3b4778c1b4792799568209cc9d51503ceccc",
+    "package.json": "3075d8aa7237b386d05c2f369fcd63ff1de62c81375d970ec43e08c6e67e36a1"
   }
 }
