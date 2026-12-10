@@ -1,0 +1,127 @@
+{
+  "round": "T7.1-R6.1",
+  "generatedAt": "2026-12-10T17:00:31.809Z",
+  "branch": "audit/v5.2g366-t71r6.1-real-webview-dom",
+  "baseline": "d3b02ff75c348bd8e37e11dc7812b5b2f3a439c8",
+  "verdict": "BLOCKED",
+  "realWebViewDomRead": false,
+  "realDomSamples": 0,
+  "app": {
+    "version": "0.2.2-rc.5",
+    "exe": "D:\\DeepseekHarness\\DeepSeek Harness.exe",
+    "restartedAt": "2026-12-10T21:26:28+08:00"
+  },
+  "processes": [
+    {
+      "role": "main",
+      "pid": 17380,
+      "startedAt": "2026-12-10T21:26:28.066+08:00"
+    },
+    {
+      "role": "dsh-desktop-host",
+      "pid": 17768,
+      "startedAt": "2026-12-10T21:26:28.915+08:00",
+      "listenPorts": [
+        59996,
+        17891
+      ],
+      "argsHead": "--expose-internals D:\\DeepseekHarness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-desktop-host\\lib\\index.js"
+    },
+    {
+      "role": "renderer-ui",
+      "pid": 17516,
+      "startedAt": "2026-12-10T21:26:28.684+08:00"
+    },
+    {
+      "role": "renderer-webview",
+      "pid": 19572,
+      "startedAt": "2026-12-10T21:28:00.263+08:00"
+    },
+    {
+      "role": "renderer-webview",
+      "pid": 14332,
+      "startedAt": "2026-12-10T21:28:25.087+08:00"
+    }
+  ],
+  "remoteDebuggingPortInAnyCommandLine": false,
+  "deployedPlugin": {
+    "path": "C:\\Users\\123\\.dsh\\profiles\\desktop\\node_modules\\@local\\dsh-chatgpt-bridge-probe",
+    "target": "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel\\probe",
+    "version": "0.6.7",
+    "registeredRoutes": [
+      "/v5/status",
+      "/v5/next",
+      "/v5/start",
+      "/v5/renew",
+      "/v5/result",
+      "/v5/release-channel",
+      "/v5/run",
+      "/v5/state",
+      "/v5/report"
+    ],
+    "readOnlyDomRoute": null
+  },
+  "clientSelfReports": [
+    {
+      "at": "2026-12-10T13:26:37Z",
+      "event": "client-loaded",
+      "webviewCount": 0
+    },
+    {
+      "at": "2026-12-10T13:26:41Z",
+      "event": "page-state",
+      "tabCount": 0,
+      "resolver": "none",
+      "tabs": []
+    },
+    {
+      "at": "2026-12-10T13:26:44Z",
+      "event": "V1-test",
+      "webviewCount": 1,
+      "targetKind": "WEBVIEW",
+      "targetSrcKind": "about:blank",
+      "partition": "persist:dsh-sidebar-browser-df282126"
+    },
+    {
+      "at": "2026-12-10T13:26:50Z",
+      "event": "V2-test",
+      "value": 2
+    }
+  ],
+  "historicalEvidence": [
+    {
+      "source": "docs/probe/V5-RESULT.md:29",
+      "note": "V5 real run (2026-12-09) recorded a turnKey and an assistantMessageId from the real page; raw values are already in repo history and are not duplicated here"
+    },
+    {
+      "source": "docs/probe/V5.2-G3.6.6-T7.1-R5-WEBVIEW-RUNTIME-CHAIN.md:40-45",
+      "note": "R5 report already declares real data-turn-key presence/stability unverified"
+    }
+  ],
+  "blockedReasons": [
+    "No CDP endpoint: no process has --remote-debugging-port; the only DOM access is the probe client running inside the webview guest.",
+    "The only existing client command path (POST /v5/run -> queued command -> /v5/next) writes command/queue state, which this round forbids; /v5/status and all state endpoints were off-limits.",
+    "The last client self-report (2026-12-10T13:26Z, after the 21:26 restart) shows zero open ChatGPT tabs: only an about:blank webview and tabs=[] from the page-state probe.",
+    "This round forbids scroll/input/send/restart/deploy, so a DOM scan could not be produced safely even with an adapter patch."
+  ],
+  "operations": {
+    "httpRequestsToProbeOrHost": 0,
+    "pageOperations": 0,
+    "stateWrites": 0,
+    "processQueries": 5,
+    "portQueries": 1,
+    "fileReads": [
+      "~/.dsh/chatgpt-bridge-probe/events.ndjson",
+      "~/.dsh/chatgpt-bridge-probe/result.json",
+      "probe/client.js",
+      "probe/index.js",
+      "probe/r5-runtime/real-guest-adapter.js",
+      "docs/probe/V5-RESULT.md"
+    ],
+    "gitOperations": [
+      "checkout -b from baseline",
+      "status",
+      "rev-parse"
+    ]
+  }
+}
