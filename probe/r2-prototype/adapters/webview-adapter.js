@@ -272,11 +272,30 @@ export class WebViewAdapter {
       for (const item of mine) byId.set(item.id, item)
       const finals = [...byId.values()].filter((item) => item.final)
       if (finals.length === 0) continue
-      if (finals.length > 1) {
-        this.note('AMBIGUOUS_REPLIES', { requestId: entry.requestId, count: finals.length })
+
+      // V5 client.js:417-425 rule: a reply is attributable only when its
+      // turnIndex equals the confirmed user turn. Missing/foreign turn keys
+      // and same-turn multiples are refused, never guessed by order.
+      if (finals.some((item) => item.turnIndex === null || item.turnIndex === undefined)) {
+        if (!entry.turnKeyNote) {
+          entry.turnKeyNote = true
+          this.note('NO_TURN_KEY', { requestId: entry.requestId })
+        }
         continue
       }
-      const reply = finals[0]
+      const sameTurn = finals.filter((item) => item.turnIndex === entry.userTurn.turnIndex)
+      if (sameTurn.length === 0) {
+        if (!entry.turnIndexNote) {
+          entry.turnIndexNote = true
+          this.note('TURN_INDEX_MISMATCH', { requestId: entry.requestId })
+        }
+        continue
+      }
+      if (sameTurn.length > 1) {
+        this.note('AMBIGUOUS_REPLIES', { requestId: entry.requestId, count: sameTurn.length })
+        continue
+      }
+      const reply = sameTurn[0]
       const owner = this.claims.get(reply.id)
       if (owner && owner !== entry.requestId) {
         this.note('AMBIGUOUS_REPLY_ALREADY_CLAIMED', { requestId: entry.requestId, replyId: reply.id, owner })

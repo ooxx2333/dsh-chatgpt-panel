@@ -70,9 +70,10 @@ export class FakePage {
     return user
   }
 
-  reply({ requestId, text = 'DSH_LINK_OK', final = true, id = null } = {}) {
+  reply({ requestId, text = 'DSH_LINK_OK', final = true, id = null, turnIndex = undefined } = {}) {
     this.seq += 1
-    this.assistants.push({ id: id ?? `assistant-${this.seq}`, text, final, requestId: requestId ?? null })
+    const turn = turnIndex === undefined ? (this.users.length ? this.users.length - 1 : null) : turnIndex
+    this.assistants.push({ id: id ?? `assistant-${this.seq}`, text, final, requestId: requestId ?? null, turnIndex: turn })
     return this.assistants[this.assistants.length - 1]
   }
 
