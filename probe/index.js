@@ -15,7 +15,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import { loadProbe } from './load-probe.js'
 import { inspectRelease } from './v6-release.js'
 import { inspectBuildIdentity } from './build-identity.js'
@@ -31,6 +31,11 @@ const RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
 const STATE = '/plugins/dsh-chatgpt-bridge-probe/v5/state'
 const STATUS = '/plugins/dsh-chatgpt-bridge-probe/v5/status'
 const RELEASE = '/plugins/dsh-chatgpt-bridge-probe/v5/release-channel'
+// V5.2-G3.6.6 T7.1-R5.1: the DSH-facing entry points for the R5 chain. They sit
+// on top of the same queue/lifecycle as V5 — no second Host, no second channel.
+const R5_SEND = '/plugins/dsh-chatgpt-bridge-probe/v5/r5/send'
+const R5_RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/r5/result'
+const R5_UNKNOWN = '/plugins/dsh-chatgpt-bridge-probe/v5/r5/unknown'
 
 export const name = 'chatgpt-bridge-probe'
 
@@ -107,6 +112,212 @@ function append(file, entry) {
 // V5.2-C: refusal logs are the only thing an unauthenticated caller can write,
 // so they go through the bounded, sanitising limiter instead of append().
 const audit = createRefusalAudit({ append })
+
+// V5.2-G3.6.6 T7.1-R5.1: the queue keeps only id/kind/conversationId/text/
+// timeoutMs on a command, so a DSH caller that chose its own requestId needs a
+// stable mapping beside the queue. The queue stays the single source of truth
+// for status; this file only answers "which command was that requestId".
+const R5_REGISTRY = join(DIR, 'v5-r5-requests.json')
+const R5_REQUEST_ID = /^r5-[0-9a-zA-Z-]{8,64}$/
+let r5Requests = readR5Registry()
+
+function readR5Registry() {
+  try {
+    const parsed = JSON.parse(readFileSync(R5_REGISTRY, 'utf8'))
+    return parsed && typeof parsed.requests === 'object' && parsed.requests ? parsed.requests : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveR5Registry() {
+  try {
+    mkdirSync(DIR, { recursive: true })
+    writeFileSync(R5_REGISTRY, JSON.stringify({ requests: r5Requests }, null, 2))
+  } catch {
+    // A registry write failure must not hide the queue result: the caller still
+    // gets the queue outcome, and the mapping is rebuilt from the requestId
+    // audit lines if it is written at all.
+  }
+}
+
+function r5Sha256(value) {
+  return createHash('sha256').update(String(value ?? '')).digest('hex')
+}
+
+function r5FindCommand(requestId) {
+  const entry = r5Requests[requestId]
+  if (!entry) return null
+  return queue.state().commands.find((command) => command.id === entry.commandId) ?? null
+}
+
+function r5StatusOf(command) {
+  switch (command.status) {
+    case 'pending':
+      return 'queued'
+    case 'claimed':
+    case 'sending':
+      return 'running'
+    default:
+      return command.status
+  }
+}
+
+function r5UnknownReason(command) {
+  if (!command || command.status !== 'outcome_unknown') return null
+  const event = [...(command.history ?? [])].reverse().find((entry) => entry.type === 'outcome-unknown')
+  return event?.reason ?? 'unknown'
+}
+
+function r5EntryFor(command) {
+  for (let index = results.length - 1; index >= 0; index -= 1) {
+    if (results[index].commandId === command.id) return results[index]
+  }
+  return null
+}
+
+function r5SendHandler() {
+  return async (req, res) => {
+    try {
+      const raw = await readBody(req)
+      let body
+      try {
+        body = JSON.parse(raw || '{}')
+      } catch {
+        return sendJson(res, 400, { ok: false, error: 'BAD_JSON' })
+      }
+      const conversationId = String(body.conversationId ?? '')
+      const text = String(body.text ?? '')
+      const timeoutMs = Number(body.timeoutMs ?? 180_000)
+      const requested = body.requestId === undefined || body.requestId === null ? null : String(body.requestId)
+      if (requested !== null && !R5_REQUEST_ID.test(requested)) {
+        return sendJson(res, 400, { ok: false, error: 'BAD_REQUEST_ID' })
+      }
+      if (!/^[0-9a-zA-Z-]{8,64}$/.test(conversationId)) {
+        return sendJson(res, 400, { ok: false, error: 'BAD_CONVERSATION_ID' })
+      }
+      if (text.length < 1 || text.length > 4000) {
+        return sendJson(res, 400, { ok: false, error: 'BAD_TEXT_LENGTH', length: text.length })
+      }
+      if (!Number.isFinite(timeoutMs) || timeoutMs < 5_000 || timeoutMs > 600_000) {
+        return sendJson(res, 400, { ok: false, error: 'BAD_TIMEOUT' })
+      }
+      const requestId = requested ?? 'r5-' + randomUUID()
+
+      // A replay of the same requestId returns the original handle instead of
+      // queueing a second message; different content under the same id is a
+      // caller bug and must not silently replace the original request.
+      const existing = r5Requests[requestId]
+      if (existing) {
+        const command = r5FindCommand(requestId)
+        const sameText = existing.textSha256 === r5Sha256(text)
+        const sameConversation = existing.conversationId === conversationId
+        if (!command || !sameText || !sameConversation) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: 'REQUEST_ID_REUSED',
+            requestId,
+            commandId: existing.commandId,
+          })
+        }
+        return sendJson(res, 200, {
+          ok: true,
+          requestId,
+          commandId: command.id,
+          status: r5StatusOf(command),
+          queueStatus: command.status,
+          duplicate: true,
+        })
+      }
+
+      const command = {
+        id: 'v5-' + randomUUID(),
+        kind: 'send',
+        conversationId,
+        text,
+        timeoutMs,
+        createdAt: new Date().toISOString(),
+      }
+      const submitted = queue.submit(command)
+      if (!submitted.ok) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: 'QUEUE_BUSY',
+          code: submitted.code,
+          activeId: submitted.activeId ?? null,
+        })
+      }
+      r5Requests[requestId] = {
+        commandId: command.id,
+        conversationId,
+        textSha256: r5Sha256(text),
+        createdAt: command.createdAt,
+      }
+      saveR5Registry()
+      append('v5-commands.ndjson', { at: command.createdAt, event: 'r5-enqueued', requestId, command })
+      return sendJson(res, 200, { ok: true, requestId, commandId: command.id, status: 'queued', duplicate: false })
+    } catch (error) {
+      return sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+    }
+  }
+}
+
+function r5ResultHandler() {
+  return async (req, res) => {
+    const params = new URL(req.url, 'http://127.0.0.1').searchParams
+    const requestId = String(params.get('requestId') ?? '')
+    if (!R5_REQUEST_ID.test(requestId)) {
+      return sendJson(res, 400, { ok: false, error: 'BAD_REQUEST_ID' })
+    }
+    const entry = r5Requests[requestId]
+    if (!entry) return sendJson(res, 404, { ok: false, error: 'NOT_FOUND', requestId })
+    const command = r5FindCommand(requestId)
+    if (!command) {
+      return sendJson(res, 410, { ok: false, error: 'COMMAND_MISSING', requestId, commandId: entry.commandId })
+    }
+    const result = r5EntryFor(command)
+    return sendJson(res, 200, {
+      ok: true,
+      requestId,
+      commandId: command.id,
+      conversationId: command.conversationId,
+      status: r5StatusOf(command),
+      queueStatus: command.status,
+      resend: false,
+      turnKey: result?.turnKey ?? null,
+      assistantMessageId: result?.assistantMessageId ?? null,
+      correlation: result?.correlation ?? null,
+      basis: result?.basis ?? null,
+      unknownReason: r5UnknownReason(command),
+      createdAt: command.submittedAt ?? null,
+      finishedAt: command.finishedAt ?? null,
+    })
+  }
+}
+
+function r5UnknownHandler() {
+  return async (req, res) => {
+    const params = new URL(req.url, 'http://127.0.0.1').searchParams
+    const conversationId = params.get('conversationId')
+    if (conversationId !== null && !/^[0-9a-zA-Z-]{8,64}$/.test(conversationId)) {
+      return sendJson(res, 400, { ok: false, error: 'BAD_CONVERSATION_ID' })
+    }
+    const items = []
+    for (const [requestId, entry] of Object.entries(r5Requests)) {
+      if (conversationId !== null && entry.conversationId !== conversationId) continue
+      const command = r5FindCommand(requestId)
+      if (!command || command.status !== 'outcome_unknown') continue
+      items.push({
+        requestId,
+        commandId: command.id,
+        conversationId: command.conversationId,
+        unknownReason: r5UnknownReason(command),
+        finishedAt: command.finishedAt ?? null,
+      })
+    }
+    return sendJson(res, 200, { ok: true, count: items.length, items })
+  }
+}
 
 function reportHandler() {
   return async (req, res) => {
@@ -318,6 +529,11 @@ export function apply(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: STATE, handler: stateHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: STATUS, handler: statusHandler() }),
         webCtx.webServer.register({ kind: 'exact', path: RELEASE, handler: protectedHandler(createReleaseHandler({ endpoints, audit, append })) }),
+        // V5.2-G3.6.6 T7.1-R5.1: DSH-facing R5 entry points (send / result /
+        // unknown). Same protected gate and same queue as V5.
+        webCtx.webServer.register({ kind: 'exact', path: R5_SEND, handler: protectedHandler(r5SendHandler()) }),
+        webCtx.webServer.register({ kind: 'exact', path: R5_RESULT, handler: protectedHandler(r5ResultHandler()) }),
+        webCtx.webServer.register({ kind: 'exact', path: R5_UNKNOWN, handler: protectedHandler(r5UnknownHandler()) }),
       ]
       return () => {
         for (const dispose of disposes) dispose()

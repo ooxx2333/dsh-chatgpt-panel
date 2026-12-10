@@ -1,4 +1,4 @@
-﻿// V5.1 simulated-fault tests.
+// V5.1 simulated-fault tests.
 //
 // These do not touch a real ChatGPT session: they drive the queue and the pure
 // decision helpers through the failure orders that matter (timeout with a late
@@ -115,9 +115,9 @@ test('fault: identity change between baseline and insert blocks the send', () =>
 
 test('fault: user message with no same-turn reply never becomes completed', () => {
   const pick = core.pickReplyForRequest({
-    assistants: [{ id: 'a1', turnIndex: 9, index: 4, final: true }],
+    assistants: [{ id: 'a1', turnIndex: 9, turnKey: 't9', index: 4, final: true }],
     baselineIds: [],
-    userTurnIndex: 2,
+    userTurnKey: 't2',
   })
   assert.equal(pick.status, 'none')
 })

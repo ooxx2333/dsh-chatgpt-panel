@@ -39,6 +39,12 @@ export const TRACKED_FILES = Object.freeze([
   'load-probe.js',
   'v6-release.js',
   'v6-instance.js',
+  // V5.2-G3.6.6 T7.1-R5.1: the R5 runtime is part of the shipped Host code now;
+  // a release that changes it must change the build identity.
+  'r5-runtime/turn-key.js',
+  'r5-runtime/webview-session.js',
+  'r5-runtime/bridge.js',
+  'r5-runtime/real-guest-adapter.js',
   'client.js',
   'package.json',
 ])

@@ -416,21 +416,19 @@ window.__ModuleLoader__.load({
     // page cannot tell us which turn a reply belongs to, we do not claim it.
     // R5: when the page exposes a turn key, prefer the attribute VALUE; the
     // turn index stays as a compatibility fallback only.
-    function pickReplyForRequest({ assistants, baselineIds, claimedIds, userTurnIndex, userTurnKey }) {
+    function pickReplyForRequest({ assistants, baselineIds, claimedIds, userTurnKey }) {
       const known = new Set(baselineIds ?? [])
       const claimed = new Set(claimedIds ?? [])
       const fresh = (assistants ?? []).filter((node) => node && node.id && !known.has(node.id) && !claimed.has(node.id))
-      if (typeof userTurnKey === 'string' && userTurnKey.length > 0) {
-        const byKey = fresh.filter((node) => node.turnKey === userTurnKey)
-        if (byKey.length === 0) return { status: 'none' }
-        if (byKey.length > 1) return { status: 'ambiguous', ids: byKey.map((node) => node.id) }
-        return { status: 'ok', node: byKey[0], basis: 'turn-key' }
-      }
-      if (userTurnIndex === null || userTurnIndex === undefined) return { status: 'no-turn-key' }
-      const sameTurn = fresh.filter((node) => node.turnIndex === userTurnIndex)
-      if (sameTurn.length === 0) return { status: 'none' }
-      if (sameTurn.length > 1) return { status: 'ambiguous', ids: sameTurn.map((node) => node.id) }
-      return { status: 'ok', node: sameTurn[0], basis: 'turn-index' }
+      // V5.2-G3.6.6 T7.1-R5.1: only a turn key attributes a reply. Document
+      // order and the array index are not identity — the old `turnIndex`
+      // fallback was the exact P1 that V5.1 fixed — so a request without a
+      // key stops here instead of guessing.
+      if (typeof userTurnKey !== 'string' || userTurnKey.length === 0) return { status: 'no-turn-key' }
+      const byKey = fresh.filter((node) => node.turnKey === userTurnKey)
+      if (byKey.length === 0) return { status: 'none' }
+      if (byKey.length > 1) return { status: 'ambiguous', ids: byKey.map((node) => node.id) }
+      return { status: 'ok', node: byKey[0], basis: 'turn-key' }
     }
 
     function epochAllows({ startedEpoch, currentEpoch }) {
@@ -785,7 +783,7 @@ window.__ModuleLoader__.load({
     // first-loaded Host in memory until the app restarts).
     // Every build tag is explicit: the host refuses V5 commands from a stale
     // client module (old instances keep polling after a reinstall).
-    const BUILD = '0.6.7'
+    const BUILD = '0.7.0'
     const V5_RESULT = '/plugins/dsh-chatgpt-bridge-probe/v5/result'
     const V5_START = '/plugins/dsh-chatgpt-bridge-probe/v5/start'
     const V5_RENEW = '/plugins/dsh-chatgpt-bridge-probe/v5/renew'
@@ -1536,7 +1534,6 @@ window.__ModuleLoader__.load({
             assistants: snapshot.assistants,
             baselineIds,
             claimedIds: claimedReplies,
-            userTurnIndex,
             userTurnKey,
           })
           if (pick.status === 'no-turn-key') {

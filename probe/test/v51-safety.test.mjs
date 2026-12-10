@@ -177,11 +177,11 @@ test('matchUserMessage: single exact match -> ok', () => {
 test('pickReplyForRequest: turn key present but no same-turn reply -> none', () => {
   const result = core.pickReplyForRequest({
     assistants: [
-      { id: 'a-old', turnIndex: 1, index: 0, final: true },
-      { id: 'a-other-turn', turnIndex: 3, index: 1, final: true },
+      { id: 'a-old', turnIndex: 1, turnKey: 't1', index: 0, final: true },
+      { id: 'a-other-turn', turnIndex: 3, turnKey: 't3', index: 1, final: true },
     ],
     baselineIds: ['a-old'],
-    userTurnIndex: 2,
+    userTurnKey: 't2',
     userIndex: 1,
   })
   assert.equal(result.status, 'none')
@@ -191,7 +191,7 @@ test('pickReplyForRequest: missing turn key -> no-turn-key, never document order
   const result = core.pickReplyForRequest({
     assistants: [{ id: 'a-new', turnIndex: null, index: 5, final: true }],
     baselineIds: [],
-    userTurnIndex: null,
+    userTurnKey: null,
     userIndex: 1,
   })
   assert.equal(result.status, 'no-turn-key')
@@ -199,9 +199,9 @@ test('pickReplyForRequest: missing turn key -> no-turn-key, never document order
 
 test('pickReplyForRequest: exactly one same-turn reply -> ok', () => {
   const result = core.pickReplyForRequest({
-    assistants: [{ id: 'a-new', turnIndex: 2, index: 3, final: true }],
+    assistants: [{ id: 'a-new', turnIndex: 2, turnKey: 't2', index: 3, final: true }],
     baselineIds: [],
-    userTurnIndex: 2,
+    userTurnKey: 't2',
     userIndex: 1,
   })
   assert.equal(result.status, 'ok')

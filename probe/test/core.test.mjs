@@ -353,36 +353,36 @@ const reply = (id, turnIndex, index, extra = {}) => ({
 test('pickReplyForRequest: only a fresh reply in the same turn is attributed', () => {
   const baselineIds = ['old-1', 'old-2']
   const assistants = [
-    reply('old-1', 0, 0, { final: true }),
-    reply('old-2', 1, 1, { final: true }),
-    reply('new-1', 2, 2),
+    reply('old-1', 0, 0, { final: true, turnKey: 't0' }),
+    reply('old-2', 1, 1, { final: true, turnKey: 't1' }),
+    reply('new-1', 2, 2, { turnKey: 't2' }),
   ]
-  const picked = core.pickReplyForRequest({ assistants, baselineIds, userTurnIndex: 2, userIndex: 2 })
+  const picked = core.pickReplyForRequest({ assistants, baselineIds, userTurnKey: 't2' })
   assert.equal(picked.status, 'ok')
   assert.equal(picked.node.id, 'new-1')
+  assert.equal(picked.basis, 'turn-key')
 })
 
 test('pickReplyForRequest: history is never reused, even if it is the only reply', () => {
   const baselineIds = ['old-1']
-  const assistants = [reply('old-1', 1, 0, { final: true })]
-  const picked = core.pickReplyForRequest({ assistants, baselineIds, userTurnIndex: 1, userIndex: 1 })
+  const assistants = [reply('old-1', 1, 0, { final: true, turnKey: 't1' })]
+  const picked = core.pickReplyForRequest({ assistants, baselineIds, userTurnKey: 't1' })
   assert.equal(picked.status, 'none')
 })
 
 test('pickReplyForRequest: a reply that sits before the new user message is ignored', () => {
   const baselineIds = []
-  const assistants = [reply('early', 1, 0), reply('late', 2, 1)]
-  const picked = core.pickReplyForRequest({ assistants, baselineIds, userTurnIndex: 2, userIndex: 2 })
+  const assistants = [reply('early', 1, 0, { turnKey: 't1' }), reply('late', 2, 1, { turnKey: 't2' })]
+  const picked = core.pickReplyForRequest({ assistants, baselineIds, userTurnKey: 't2' })
   assert.equal(picked.status, 'ok')
   assert.equal(picked.node.id, 'late')
 })
 
 test('pickReplyForRequest: two fresh candidates -> ambiguous, never first-wins', () => {
   const picked = core.pickReplyForRequest({
-    assistants: [reply('a', 2, 0), reply('b', 2, 1)],
+    assistants: [reply('a', 2, 0, { turnKey: 't2' }), reply('b', 2, 1, { turnKey: 't2' })],
     baselineIds: [],
-    userTurnIndex: 2,
-    userIndex: 2,
+    userTurnKey: 't2',
   })
   assert.equal(picked.status, 'ambiguous')
   assert.deepEqual(picked.ids, ['a', 'b'])
@@ -390,20 +390,21 @@ test('pickReplyForRequest: two fresh candidates -> ambiguous, never first-wins',
 
 test('pickReplyForRequest: nodes without ids cannot be attributed', () => {
   const picked = core.pickReplyForRequest({
-    assistants: [{ id: null, turnIndex: 2, index: 0, textLength: 5 }],
+    assistants: [{ id: null, turnKey: 't2', index: 0, textLength: 5 }],
     baselineIds: [],
-    userTurnIndex: 2,
-    userIndex: 2,
+    userTurnKey: 't2',
   })
   assert.equal(picked.status, 'none')
 })
 
-test('pickReplyForRequest: without turn keys -> no-turn-key', () => {
-  // V5.1: document order is not evidence of ownership. The old expectation
-  // (first reply after the user index wins) was exactly the P1 being fixed.
+test('pickReplyForRequest: without a turn key -> no-turn-key, no index fallback', () => {
+  // V5.2-G3.6.6 T7.1-R5.1: document order and array index are not identity.
+  // The old `turnIndex` fallback is deleted, so an unkeyed request stops.
   const assistants = [reply('before', null, 0), reply('after', null, 3)]
-  const picked = core.pickReplyForRequest({ assistants, baselineIds: [], userTurnIndex: null, userIndex: 1 })
+  const picked = core.pickReplyForRequest({ assistants, baselineIds: [], userTurnKey: null })
   assert.equal(picked.status, 'no-turn-key')
+  const indexed = core.pickReplyForRequest({ assistants, baselineIds: [], userTurnIndex: 2 })
+  assert.equal(indexed.status, 'no-turn-key')
 })
 
 // ---------- V5: completion verdicts ----------

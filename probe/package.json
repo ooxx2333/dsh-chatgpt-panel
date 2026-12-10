@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-chatgpt-bridge-probe",
-  "version": "0.6.7",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Probe for the ChatGPT Bridge. V1-V4/R are read-only (locate webview, executeJavaScript, page state, last completed reply as Markdown, tab resolver). V5 adds a controlled command queue: send one message into one explicitly named conversation, attribute the reply by turn, detect completion by data-final-response, and read it back.",
@@ -14,6 +14,7 @@
     "build-identity.js",
     "build-identity.json",
     "v5-status.js",
+    "r5-runtime",
     "cordis.patch.yml",
     "README.md",
     "test"

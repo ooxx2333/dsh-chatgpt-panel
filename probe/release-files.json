@@ -16,6 +16,10 @@
     "v5-release.js",
     "v5-status.js",
     "v6-release.js",
-    "v6-instance.js"
+    "v6-instance.js",
+    "r5-runtime/turn-key.js",
+    "r5-runtime/webview-session.js",
+    "r5-runtime/bridge.js",
+    "r5-runtime/real-guest-adapter.js"
   ]
 }
