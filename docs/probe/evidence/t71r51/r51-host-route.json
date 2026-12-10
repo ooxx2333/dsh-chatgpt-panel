@@ -1,26 +1,66 @@
-﻿node.exe : node:internal/test_runner/harness:124
-所在位置 行:8 字符: 1
-+ & $node --test --test-reporter=json test/r51-host-route.test.mjs 2>&1 ...
-+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (node:internal/test_runner/harness:124:String) [], RemoteException
-    + FullyQualifiedErrorId : NativeCommandError
- 
-      throw err;
-      ^
-
-Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'json' imported from C:\Users\123\Documents\deepseek-harness\default-
-workspace\plugins-src\dsh-chatgpt-panel-t71r5\probe\
-    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
-    at packageResolve (node:internal/modules/esm/resolve:784:25)
-    at moduleResolve (node:internal/modules/esm/resolve:873:18)
-    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
-    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
-    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
-    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
-    at #resolve (node:internal/modules/esm/loader:687:17)
-    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
-    at node:internal/modules/esm/loader:636:32 {
-  code: 'ERR_MODULE_NOT_FOUND'
+{
+  "format": "dsh-chatgpt-panel/node-test-json@1",
+  "generatedAt": "2026-12-10T16:54:17.080Z",
+  "node": "v24.21.0",
+  "summary": {
+    "tests": 9,
+    "pass": 9,
+    "fail": 0
+  },
+  "tests": [
+    {
+      "name": "R51-1 send: returns requestId + commandId, queued, one command",
+      "ok": true,
+      "durationMs": 15.721,
+      "failure": null
+    },
+    {
+      "name": "R51-2 replay of the same requestId returns the same command, no second queue entry",
+      "ok": true,
+      "durationMs": 2.8329,
+      "failure": null
+    },
+    {
+      "name": "R51-3 same requestId with different text is refused, not silently replaced",
+      "ok": true,
+      "durationMs": 1.6612,
+      "failure": null
+    },
+    {
+      "name": "R51-4 result before any claim: queued, no reply fields",
+      "ok": true,
+      "durationMs": 1.4323,
+      "failure": null
+    },
+    {
+      "name": "R51-5 second send while a command is active is QUEUE_BUSY, never queued",
+      "ok": true,
+      "durationMs": 1.2122,
+      "failure": null
+    },
+    {
+      "name": "R51-6 claim → start → finish carries turnKey / assistantMessageId / correlation into /r5/result",
+      "ok": true,
+      "durationMs": 12.9492,
+      "failure": null
+    },
+    {
+      "name": "R51-7 unknown requestId / bad id / bad conversation are refused with distinct errors",
+      "ok": true,
+      "durationMs": 3.3665,
+      "failure": null
+    },
+    {
+      "name": "R51-8 unknown list is empty when nothing is unknown, and filtered by conversation",
+      "ok": true,
+      "durationMs": 2.2524,
+      "failure": null
+    },
+    {
+      "name": "R51-9 routes are registered on the real web server (status + r5 trio)",
+      "ok": true,
+      "durationMs": 0.1582,
+      "failure": null
+    }
+  ]
 }
-
-Node.js v24.21.0

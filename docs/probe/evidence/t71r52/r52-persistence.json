@@ -1,0 +1,48 @@
+{
+  "format": "dsh-chatgpt-panel/node-test-json@1",
+  "generatedAt": "2026-12-10T16:54:16.263Z",
+  "node": "v24.21.0",
+  "summary": {
+    "tests": 6,
+    "pass": 6,
+    "fail": 0
+  },
+  "tests": [
+    {
+      "name": "R52-1 finish persists the result fields under the exact commandId",
+      "ok": true,
+      "durationMs": 57.6674,
+      "failure": null
+    },
+    {
+      "name": "R52-2 a new Host generation returns identical fields for the same finished command",
+      "ok": true,
+      "durationMs": 37.4068,
+      "failure": null
+    },
+    {
+      "name": "R52-3 a queued command without a persisted result reports unavailable, not a fake reply",
+      "ok": true,
+      "durationMs": 12.666,
+      "failure": null
+    },
+    {
+      "name": "R52-4 registry write failure is surfaced (503, queued:true, no silent success)",
+      "ok": true,
+      "durationMs": 16.2008,
+      "failure": null
+    },
+    {
+      "name": "R52-5 after recovery the same requestId replays as duplicate (no second queue entry)",
+      "ok": true,
+      "durationMs": 24.9028,
+      "failure": null
+    },
+    {
+      "name": "R52-6 the registry on disk is valid JSON after a successful send",
+      "ok": true,
+      "durationMs": 15.7354,
+      "failure": null
+    }
+  ]
+}

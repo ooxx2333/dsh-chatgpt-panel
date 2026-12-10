@@ -1,0 +1,23 @@
+﻿✔ R51-1 send: returns requestId + commandId, queued, one command (16.3984ms)
+✔ R51-2 replay of the same requestId returns the same command, no second queue entry (4.7751ms)
+✔ R51-3 same requestId with different text is refused, not silently replaced (2.9249ms)
+✔ R51-4 result before any claim: queued, no reply fields (2.4583ms)
+✔ R51-5 second send while a command is active is QUEUE_BUSY, never queued (1.9193ms)
+✔ R51-6 claim → start → finish carries turnKey / assistantMessageId / correlation into /r5/result (13.43ms)
+✔ R51-7 unknown requestId / bad id / bad conversation are refused with distinct errors (3.8054ms)
+✔ R51-8 unknown list is empty when nothing is unknown, and filtered by conversation (2.3619ms)
+✔ R51-9 routes are registered on the real web server (status + r5 trio) (0.1237ms)
+✔ R52-1 finish persists the result fields under the exact commandId (63.0649ms)
+✔ R52-2 a new Host generation returns identical fields for the same finished command (43.8597ms)
+✔ R52-3 a queued command without a persisted result reports unavailable, not a fake reply (13.9802ms)
+✔ R52-4 registry write failure is surfaced (503, queued:true, no silent success) (15.5902ms)
+✔ R52-5 after recovery the same requestId replays as duplicate (no second queue entry) (28.7182ms)
+✔ R52-6 the registry on disk is valid JSON after a successful send (13.5814ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 895.9623
