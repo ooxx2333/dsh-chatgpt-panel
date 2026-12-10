@@ -58,8 +58,16 @@ export class FakePage {
     const text = this.composer
     this.composer = ''
     this.seq += 1
-    this.users.push({ id: `user-${this.seq}`, text, index: this.users.length })
+    this.users.push({ id: `user-${this.seq}`, text, index: this.users.length, turnIndex: this.users.length })
     return { ok: true, userVisible: true }
+  }
+
+  // A message typed by the human in the same conversation, outside the adapter.
+  manualSend(text) {
+    this.seq += 1
+    const user = { id: `user-${this.seq}`, text: String(text ?? ''), index: this.users.length, turnIndex: this.users.length, manual: true }
+    this.users.push(user)
+    return user
   }
 
   reply({ requestId, text = 'DSH_LINK_OK', final = true, id = null } = {}) {

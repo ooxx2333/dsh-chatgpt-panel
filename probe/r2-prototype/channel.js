@@ -51,7 +51,7 @@ export function classifyTransportResult(input) {
   if (kind === 'accepted') return Object.freeze({ kind: 'accepted', code: null })
   if (kind === 'rejected') return Object.freeze({ kind: 'rejected', code: value.code ?? 'TRANSPORT_REJECTED' })
   if (kind === 'timeout') return Object.freeze({ kind: 'timeout', code: value.code ?? 'TIMEOUT' })
-  return Object.freeze({ kind: 'unknown', code: typeof kind === 'string' ? kind : 'UNKNOWN' })
+  return Object.freeze({ kind: 'unknown', code: value?.code ?? (typeof kind === 'string' ? kind : 'UNKNOWN') })
 }
 
 function assertCommandShape(command, requestId) {

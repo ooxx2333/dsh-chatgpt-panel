@@ -14,12 +14,34 @@ export const ADAPTER_CODES = Object.freeze({
   USER_MESSAGE_NOT_VISIBLE: 'USER_MESSAGE_NOT_VISIBLE',
   GUEST_INVALIDATED: 'GUEST_INVALIDATED',
   GUEST_INVALIDATED_DURING_SUBMIT: 'GUEST_INVALIDATED_DURING_SUBMIT',
+  USER_TURN_NOT_CONFIRMED: 'USER_TURN_NOT_CONFIRMED',
+  MULTIPLE_USER_TURNS: 'MULTIPLE_USER_TURNS',
 })
 
 // Pending states. Every one of them blocks a second request for the same
 // conversation, including the states that only exist because the outcome is
 // unproven. There is deliberately no "release" API in this prototype.
-const PENDING = new Set(['inserting', 'sent', 'ambiguous', 'lost', 'guest-unavailable'])
+const PENDING = new Set(['inserting', 'awaiting-user-turn', 'sent', 'ambiguous', 'lost', 'guest-unavailable'])
+
+// Same attribution rule as V5 client.js matchUserMessage(): exact normalised
+// equality after NFKC; zero-width characters are ignored; no prefix matching.
+function normalizeUserText(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function matchUserTurn({ text, candidates }) {
+  const needle = normalizeUserText(text)
+  const exact = candidates.filter((node) => normalizeUserText(node && node.text) === needle)
+  if (exact.length === 0) return { status: 'none' }
+  if (exact.length > 1) return { status: 'ambiguous', count: exact.length }
+  return { status: 'ok', message: exact[0] }
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export class GuestUnavailableError extends Error {
   constructor(message = 'the guest handle is unavailable; the page state cannot be read') {
@@ -30,10 +52,12 @@ export class GuestUnavailableError extends Error {
 }
 
 export class WebViewAdapter {
-  constructor({ guest, maxJournal = 200 } = {}) {
+  constructor({ guest, maxJournal = 200, userTurnTimeoutMs = 1500, pollMs = 25 } = {}) {
     if (!guest || typeof guest.call !== 'function') throw new TypeError('WebViewAdapter needs a guest with call()')
     this.guest = guest
     this.maxJournal = maxJournal
+    this.userTurnTimeoutMs = userTurnTimeoutMs
+    this.pollMs = pollMs
     this.journal = new Map()
     this.conversations = new Map() // conversationId -> requestId occupying it
     this.claims = new Map() // assistant message id -> requestId that owns it
@@ -142,17 +166,56 @@ export class WebViewAdapter {
       return { kind: 'timeout', code: ADAPTER_CODES.USER_MESSAGE_NOT_VISIBLE }
     }
 
-    const after = await this.snapshot()
-    if (!after) {
+    entry.status = 'awaiting-user-turn'
+    const turn = await this.confirmUserTurn(entry)
+    entry.userTurn = turn
+    if (turn.status === 'confirmed') {
+      entry.status = 'sent'
+      return { kind: 'accepted' }
+    }
+    if (turn.status === 'guest-unavailable') {
       entry.status = 'guest-unavailable'
       return { kind: 'unknown', code: ADAPTER_CODES.GUEST_INVALIDATED }
     }
-    if (after.users.length <= entry.userCount) {
-      entry.status = 'ambiguous'
-      return { kind: 'timeout', code: ADAPTER_CODES.USER_MESSAGE_NOT_VISIBLE }
+    if (turn.status === 'lost') {
+      entry.status = 'lost'
+      this.note('PAGE_RELOADED_ASSOCIATION_LOST', { requestId, conversationId })
+      return { kind: 'unknown', code: 'PAGE_RELOADED_ASSOCIATION_LOST' }
     }
-    entry.status = 'sent'
-    return { kind: 'accepted' }
+    entry.status = 'ambiguous'
+    this.note(turn.code, { requestId, conversationId })
+    return { kind: 'unknown', code: turn.code }
+  }
+
+  // Reuses V5 client.js's user-turn gate (runV5: users.length > baseline.userCount,
+  // then matchUserMessage exact match). Without that proof we never let an
+  // untagged assistant message be attributed to this request.
+  async confirmUserTurn(entry) {
+    const deadline = Date.now() + this.userTurnTimeoutMs
+    let lastDelta = 0
+    while (Date.now() < deadline) {
+      let page
+      try {
+        page = await this.guest.call('snapshot')
+      } catch (error) {
+        if (error instanceof GuestError && error.code === 'GUEST_INVALIDATED') return { status: 'guest-unavailable' }
+        throw error
+      }
+      if (page.epoch !== entry.epoch) return { status: 'lost' }
+      const delta = page.users.length - entry.userCount
+      if (delta > 0) {
+        const candidates = page.users.slice(entry.userCount)
+        const verdict = matchUserTurn({ text: entry.text, candidates })
+        if (verdict.status === 'ambiguous') return { status: 'ambiguous', code: 'MULTIPLE_USER_TURNS', count: delta }
+        if (verdict.status === 'ok') {
+          if (delta > 1) return { status: 'ambiguous', code: 'MULTIPLE_USER_TURNS', count: delta }
+          return { status: 'confirmed', userMessageId: verdict.message.id, turnIndex: verdict.message.turnIndex, count: delta }
+        }
+        lastDelta = delta
+      }
+      await sleep(this.pollMs)
+    }
+    return { status: 'ambiguous', code: 'USER_TURN_NOT_CONFIRMED', lastDelta }
   }
 
   async listReplies({ conversationId }) {
@@ -173,6 +236,15 @@ export class WebViewAdapter {
         this.note('PAGE_RELOADED_ASSOCIATION_LOST', { requestId: entry.requestId })
         continue
       }
+      // V5 gate reuse: no reply is attributable until this request's own user
+      // turn is proven. No turn proof -> keep UNKNOWN/AMBIGUOUS, never guess.
+      if (!entry.userTurn || entry.userTurn.status !== 'confirmed') {
+        if (!entry.turnNote) {
+          entry.turnNote = true
+          this.note(entry.userTurn?.code ?? 'USER_TURN_NOT_CONFIRMED', { requestId: entry.requestId })
+        }
+        continue
+      }
       const fresh = page.assistants.slice(entry.assistantBaseline)
       if (fresh.length === 0) continue
 
@@ -181,6 +253,11 @@ export class WebViewAdapter {
         this.note('REPLY_REQUEST_ID_MISMATCH', { requestId: entry.requestId })
         continue
       }
+      const untaggedAllowed = page.users.length === entry.userCount + 1
+      if (!untaggedAllowed && !entry.untaggedNote && fresh.some((item) => !item.requestId)) {
+        entry.untaggedNote = true
+        this.note('MULTIPLE_USER_TURNS', { requestId: entry.requestId, count: page.users.length - entry.userCount })
+      }
       const mine = fresh.filter((item) => {
         if (item.requestId) return item.requestId === entry.requestId
         // Untagged replies can only be attributed when this request is the
@@ -188,7 +265,7 @@ export class WebViewAdapter {
         // new user turn exists, and no other request could own it.
         return (
           this.occupant(conversationId) === entry.requestId &&
-          page.users.length === entry.userCount + 1
+          untaggedAllowed
         )
       })
       const byId = new Map()
