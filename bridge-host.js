@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Host half of the ChatGPT bridge, folded into the ChatGPT panel bundle.
  *
  * The sidebar ChatGPT tab is an Electron <webview> inside the DSH renderer. Only
@@ -54,6 +54,10 @@ let lastClientId = null
 let lastClientWebviews = null
 /** The conversation the page is currently on (reported by the client heartbeat). */
 let lastConversationId = ''
+/** Code tag the renderer reports, so a stale bundle is visible from /state. */
+let lastClientCode = ''
+/** clientId -> { code, webviews, seenAt } for the last few pollers (stale bundles are visible here). */
+const seenClients = new Map()
 let lastRollover = null
 
 function log(entry) {
@@ -214,6 +218,12 @@ function jobHandler(req, res) {
   const webviews = Number(params.get('webviews'))
   if (Number.isFinite(webviews)) lastClientWebviews = webviews
   const conv = String(params.get('conv') ?? '').trim()
+  const code = String(params.get('code') ?? '').trim()
+  if (code) lastClientCode = code.slice(0, 24)
+  if (lastClientId) {
+    seenClients.set(lastClientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt })
+    while (seenClients.size > 6) seenClients.delete(seenClients.keys().next().value)
+  }
   if (conv !== '') {
     if (conv !== lastConversationId) log({ event: 'page-conversation', conversationId: conv })
     lastConversationId = conv
@@ -326,6 +336,8 @@ function stateHandler(req, res) {
       clientId: lastClientId,
       webviews: lastClientWebviews,
       conversationId: lastConversationId,
+      code: lastClientCode,
+      clients: [...seenClients.entries()].map(([id, item]) => ({ id, ...item })),
     },
     conversations: [...conversations.values()].slice(-10),
     rollover: lastRollover,

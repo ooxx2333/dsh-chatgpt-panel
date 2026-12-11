@@ -861,7 +861,9 @@
     const SEL = 'webview[data-sidebar-browser-frame]'
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
-    const GUEST_TIMEOUT_MS = 20000
+    /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
+    const BUILD = 'b152'
+    const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
     let paused = false
@@ -1005,7 +1007,8 @@
         title: (document.title || '').slice(0, 160),
         readyState: document.readyState,
         composerPresent: !!composer,
-        composerTextLength: composer ? String(composer.innerText || composer.value || '').replace(/\s+/g, '').length : 0,
+        // Zero-width characters (ProseMirror leaves them behind) must not count as a draft.
+        composerTextLength: composer ? String(composer.innerText || composer.value || '').replace(/[\\s\\u200b-\\u200f\\u2060\\ufeff]+/g, '').length : 0,
         composerText: composer ? ((composer.innerText || composer.value || '')).slice(0, 600) : '',
         sendButton: !!document.querySelector('[data-testid="send-button"]'),
         stopPresent: !!document.querySelector('[data-testid="stop-button"], button[aria-label*="Stop"], button[aria-label*="停止"]'),
@@ -1222,10 +1225,40 @@
       }
     }
 
+    // executeJavaScript does not settle while the guest is navigating, so a page
+    // that is mid-load must not look like a hung guest: race the event instead.
+    function waitGuestEvent(element, names, budgetMs) {
+      return new Promise((resolve) => {
+        let settled = false
+        const finish = () => {
+          if (settled) return
+          settled = true
+          for (const name of names) element.removeEventListener(name, finish)
+          clearTimeout(timer)
+          resolve(true)
+        }
+        const timer = setTimeout(() => {
+          if (settled) return
+          settled = true
+          for (const name of names) element.removeEventListener(name, finish)
+          resolve(false)
+        }, budgetMs)
+        for (const name of names) element.addEventListener(name, finish)
+      })
+    }
+
+    async function safeGuest(element, code, budgetMs) {
+      try {
+        return await guest(element, code, budgetMs)
+      } catch {
+        return null
+      }
+    }
+
     async function waitForComposer(element, budgetMs) {
       const until = now() + budgetMs
       while (now() < until) {
-        const snap = await guest(element, SNAPSHOT)
+        const snap = await safeGuest(element, SNAPSHOT)
         if (snap && snap.challenge) return { error: 'CHALLENGE', snap }
         if (snap && snap.loginButton && !snap.composerPresent) return { error: 'NOT_LOGGED_IN', snap }
         if (snap && snap.composerPresent) return { snap }
@@ -1248,7 +1281,7 @@
       let snapshot = initial
       const until = now() + budgetMs
       while (now() < until) {
-        snapshot = (await guest(element, SNAPSHOT)) || snapshot
+        snapshot = (await safeGuest(element, SNAPSHOT)) || snapshot
         const key = [snapshot.turns, snapshot.userCount, snapshot.assistantCount, snapshot.finalCount, snapshot.composerTextLength].join('|')
         stableFor = key === previousKey ? stableFor + 1 : 1
         previousKey = key
@@ -1279,9 +1312,10 @@
           try {
             target.element.loadURL(wanted)
           } catch {
-            await guest(target.element, `location.href = ${JSON.stringify(wanted)}, true`)
+            await safeGuest(target.element, `location.href = ${JSON.stringify(wanted)}, true`)
           }
-          await sleep(1200)
+          await waitGuestEvent(target.element, ['dom-ready', 'did-finish-load', 'did-fail-load'], 45000)
+          await sleep(400)
         }
 
         const ready = await waitForComposer(target.element, 45000)
@@ -1301,15 +1335,22 @@
         // record what was replaced.
         const forced = /^\[\[force\]\]\s*/i.test(job.text)
         const outgoing = forced ? job.text.replace(/^\[\[force\]\]\s*/i, '') : job.text
+        // First characters of what we send: the page echoes them in the user bubble,
+        // so they are how the driver tells "our" answer from a freshly painted old one.
+        const probe = normalizeText(outgoing).slice(0, 24)
 
         let baseline = await settle(target.element, ready.snap)
+        // A draft that is just our own text left over from a crashed attempt is not a
+        // conflict: SEND sees it as "already typed" and only submits.
+        const sameAsOutgoing = baseline.composerTextLength > 0 &&
+          normalizeText(baseline.composerText).replace(/\s+/g, '') === normalizeText(outgoing).replace(/\s+/g, '')
         let draftReplaced = null
-        if (baseline.composerTextLength > 0) {
+        if (baseline.composerTextLength > 0 && !sameAsOutgoing) {
           if (!forced) {
             return fail('DRAFT_PRESENT', {
               composerTextLength: baseline.composerTextLength,
               draftText: baseline.composerText,
-              hint: '正文前加 [[force]] 可覆盖输入框里的草稿',
+              hint: '正文前加 [[force]] 可覆盖输入框里的草稿 (b150)',
             })
           }
           draftReplaced = { beforeLength: baseline.composerTextLength, beforeText: baseline.composerText }
@@ -1509,7 +1550,7 @@
         const count = all.length
         const currentConv = all.length > 0 ? conversationIdOf(all[0].url) : ''
         const response = await fetch(
-          `${BASE}/job?client=${encodeURIComponent(CLIENT_ID)}&webviews=${count}&conv=${encodeURIComponent(currentConv)}&v=3`,
+          `${BASE}/job?client=${encodeURIComponent(CLIENT_ID)}&webviews=${count}&conv=${encodeURIComponent(currentConv)}&v=3&code=${BUILD}`,
         )
         if (!response.ok) return
         const data = await response.json()

@@ -1,4 +1,4 @@
-# dsh-chatgpt-panel
+﻿# dsh-chatgpt-panel
 
 在 DSH 左侧栏加一个 **ChatGPT** 入口：点一下就在 DSH 内置 Browser tab 里打开 <https://chatgpt.com/>，并且只把需要外网的站点交给本地智能代理（默认 `127.0.0.1:7891`），其余照常直连。
 
@@ -16,7 +16,7 @@
 4. **出网范围开关（内核级）。** 面板「出网范围」在 `按域名分流` / `全部走节点` 之间切：前者国内站点直连、只有国外域名走节点，国内网站看到的仍是你的真实 IP；后者所有流量（含 B站、网盘、银行）都从节点出去，对外只剩一个 IP，代价是这些站点可能变慢或被限，随时可切回。实现是从 `~/.dsh/proxy-router/config.yaml` 与 `state.json` 读出 mihomo 控制口与 secret，`PATCH /configs { mode: 'rule' | 'global' }`，切完立刻回读状态；内核没起来时该区块显示「读不到」而不是假装成功。注意 mihomo 的 `global` 模式走的是内核自己的 **GLOBAL 选择器**，而它出厂指着 `DIRECT`（直接出去 = 还是真实 IP），所以切到「全部走节点」时面板会顺手把 GLOBAL 选择器拨到 `PROXY`（即「智能代理」里当前选中的节点/自动选速），并在说明里显示「当前经由 xxx」；拨不动时给出警告而不是静默。
 5. **代理节点选择。** 面板「代理节点」把订阅里的节点全列出来（`名称 · 实测延迟`，没测过的单独标「未测速」）：选「自动选速」由内核按延迟挑最快的，选某个节点则固定用它；固定状态刷新订阅、重启 DSH 都不会丢。「刷新订阅」现场重拉订阅并热重载内核，节点变了不用重启 DSH。
 6. **打开站点可选 ChatGPT / Grok / X.com。** 面板「打开站点」三个 chip 决定这张卡点「打开」时进哪个网站（`state.json` 里的 `target`）；同时「仅该站点」这一档代理范围会跟着换名单 —— ChatGPT 用内置的 OpenAI + Google 登录域名，Grok 用 `grok.com / x.ai / x.com` 一套，X 用 `x.com / twitter.com / t.co / twimg.com` 一套，都带上 Google 登录域名。换站点会顺带 bump PAC 的 `?v=` 修订号，浏览器立刻重新拉脚本，不用重启。
-8. **对话桥接：Agent 直接跟侧栏 ChatGPT 说话。** 装好面板后，DSH 里的 Agent 可以不经你手工复制粘贴，直接把问题丢进侧栏那个 ChatGPT 会话：宿主半暴露 POST /plugins/dsh-chatgpt-panel/bridge/ask 等五个路由，面板半（同一个 client.js）负责自动开/切会话、写输入框、发出去、盯回复、把回答转成 Markdown 取回。单一任务槽 + equestId/同文合并/发送前检查三重幂等，避免重发；追问默认落在上一次的会话里；**ChatGPT 提示「对话过长」时自动点续接按钮、在新会话里重发原问题**，并把记忆里的会话切到新的那个。详见 [docs/BRIDGE.md](docs/BRIDGE.md)。
+8. **对话桥接：Agent 直接跟侧栏 ChatGPT 说话。** 装好面板后，DSH 里的 Agent 可以不经你手工复制粘贴，直接把问题丢进侧栏那个 ChatGPT 会话：宿主半暴露 POST /plugins/dsh-chatgpt-panel/bridge/ask 等五个路由，面板半（同一个 client.js）负责自动开/切会话、写输入框、发出去、盯回复、把回答转成 Markdown 取回。单一任务槽 + requestId/同文合并/发送前检查三重幂等，避免重发；追问默认落在上一次的会话里；**ChatGPT 提示「对话过长」时自动点续接按钮、在新会话里重发原问题**，并把记忆里的会话切到新的那个。详见 [docs/BRIDGE.md](docs/BRIDGE.md)。
 7. **修补 DSH 内置浏览器的两个硬限制**（改的是安装目录里的 `resources/app.asar`，见下文「关于 app.asar 补丁」）：第三方登录弹窗（`window.open`）可以打开；内置浏览器的 Cookie/登录态改成**全机共用一个 `persist:` 分区**，换对话、换工作区、重启都保留。
 
 ## 目录
@@ -74,7 +74,7 @@ DSH 内置浏览器的两处行为写死在主进程 `resources/app.asar/lib/mai
 
 ## 更新记录
 
-- **1.5.0**：新增**对话桥接** —— Agent 直接驱动侧栏 ChatGPT（不必复制粘贴）。单任务槽、equestId 幂等、同文合并、发送前查重；追问自动沿用上一会话；**上下文到顶自动续接新窗口并重发**（最多 2 次，续接后追问仍落在新会话）。面板卡片多一块「对话桥接」状态（空闲/在跑、心跳秒数、最近一次结果、刚才是否续接过），新增 ridge-host.js、	ools/ask.ps1、docs/BRIDGE.md。
+- **1.5.1**：修三个真机 bug —— ① 注入页面的正则反斜杠被模板字符串吃掉（`\s` 变字面 `s`，只剩一个换行也被当成草稿）② 并入面板时丢了 `const probe`（`probe is not defined`）③ 上一轮崩溃残留的同一段文字被当成用户草稿而拒发（改为「草稿 == 本次正文」时不算冲突）。另加 `BUILD` 标记：`/bridge/state` 的 `client.code` 能证明渲染进程加载的是哪份代码（**刷新页面不重载插件代码，必须重启 DSH**）。交接见 [docs/HANDOFF.md](docs/HANDOFF.md)。- **1.5.0**：新增**对话桥接** —— Agent 直接驱动侧栏 ChatGPT（不必复制粘贴）。单任务槽、requestId 幂等、同文合并、发送前查重；追问自动沿用上一会话；**上下文到顶自动续接新窗口并重发**（最多 2 次，续接后追问仍落在新会话）。面板卡片多一块「对话桥接」状态（空闲/在跑、心跳秒数、最近一次结果、刚才是否续接过），新增 bridge-host.js、  tools/ask.ps1、docs/BRIDGE.md。
 - **1.4.1**：打开站点增 **Gemini**，复用 Google 登录态（同一套 Google 域名已在代理名单里）。
 - **1.4.0**：打开站点可选 **ChatGPT / Grok / X.com**，代理名单跟着站点切。
 - **1.3.1**：切到「全部走节点」时把 mihomo 的 GLOBAL 选择器拨到 PROXY（出厂指着 DIRECT，等于白切）。
