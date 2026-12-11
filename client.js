@@ -1,4 +1,4 @@
-﻿window.__ModuleLoader__.load({
+window.__ModuleLoader__.load({
   id: '@local/dsh-chatgpt-panel',
   factory(require) {
     const React = require('react');
@@ -26,7 +26,7 @@
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b166';
+    const BUILD = 'b168';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -1201,7 +1201,7 @@
         const candidates = clickable.map((node) => {
           const label = ((node.getAttribute('aria-label') || '') + ' ' + (node.innerText || '')).replace(/\\s+/g, ' ').trim();
           return { node, label };
-        }).filter((item) => /继续|接续|新对话|新会话|continue|new chat/i.test(item.label)).slice(0, 8)
+        }).filter((item) => /继续|接续|新对话|新会话|新聊天|开启新聊天|continue|new chat/i.test(item.label)).slice(0, 8)
           .map((item) => ({
             label: item.label.slice(0, 120),
             tag: item.node.tagName,
@@ -1376,7 +1376,7 @@
      * then re-sends the pending question in the new thread.
      */
     const CONTINUE = `(() => {
-      const patterns = /继续|接续|新对话|新会话|continue|new chat/i;
+      const patterns = /继续|接续|新对话|新会话|新聊天|开启新聊天|continue|new chat/i;
       const nodes = Array.from(document.querySelectorAll('button, a, [role="button"]'));
       const candidates = nodes.map((node) => {
         const label = ((node.getAttribute('aria-label') || '') + ' ' + (node.innerText || '')).replace(/\\s+/g, ' ').trim();
@@ -1863,6 +1863,48 @@
             }
           }
           if (!observed) {
+            // 满窗口的旧对话会让输入框吞掉回车：先点「开启新聊天」，在新会话里重发。
+            const stuck = (snapshot && snapshot.contextLimit) || (baseline && baseline.contextLimit) || null
+            if (stuck && rollovers < 2) {
+              const oldConversationId = conversationIdOf(target.element.getURL ? target.element.getURL() : target.url)
+              const continued = await guest(target.element, CONTINUE)
+              if (!continued || continued.clicked !== true) {
+                return fail('CONTEXT_LIMIT', {
+                  stage: 'submit-rollover',
+                  banner: stuck,
+                  continueAttempt: continued ?? null,
+                  oldConversationId,
+                  baseline,
+                  snapshot,
+                })
+              }
+              const untilNew = now() + 90000
+              let newUrl = ''
+              while (now() < untilNew) {
+                await sleep(1000)
+                const fresh = await guest(target.element, SNAPSHOT)
+                if (fresh && fresh.url && conversationIdOf(fresh.url) !== oldConversationId) {
+                  newUrl = fresh.url
+                  break
+                }
+              }
+              if (newUrl === '') {
+                return fail('CONTEXT_LIMIT', {
+                  stage: 'submit-rollover-nav',
+                  banner: stuck,
+                  continueAttempt: continued,
+                  oldConversationId,
+                })
+              }
+              rollovers += 1
+              contextInfo = { ...stuck, oldConversationId, newConversationId: conversationIdOf(newUrl), newUrl }
+              const freshSnap = await guest(target.element, SNAPSHOT)
+              baseline = await settle(target.element, freshSnap, 20000)
+              if (!baseline || baseline.composerPresent !== true) {
+                return fail('COMPOSER_TIMEOUT', { stage: 'rollover-ready', newUrl, snapshot: baseline })
+              }
+              continue
+            }
             return fail('SEND_NOT_OBSERVED', { stage: 'submit', submitAttempts: attempts, sent, baseline, snapshot })
           }
           // 真正发出去后输入框会被清空；还剩一大段就说明"看起来发了"其实是假信号。

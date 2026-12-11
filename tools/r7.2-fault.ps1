@@ -6,7 +6,7 @@
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File tools\r7.2-fault.ps1 -Base http://127.0.0.1:59830
 param(
   [string]$Base = 'http://127.0.0.1:59830',
-  [string]$Required = 'b166'
+  [string]$Required = 'b168'
 )
 
 $ErrorActionPreference = 'Stop'

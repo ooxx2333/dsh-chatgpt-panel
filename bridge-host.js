@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Host half of the ChatGPT bridge, folded into the ChatGPT panel bundle.
  *
  * The sidebar ChatGPT tab is an Electron <webview> inside the DSH renderer. Only
@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b166'
+const REQUIRED_CLIENT_CODE = 'b168'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
