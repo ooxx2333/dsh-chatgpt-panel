@@ -109,7 +109,7 @@ if (Test-Path $recPath) {
   Check 'record-sections' (($text -match '# 协作交接记录') -and ($text -match '## 交接包') -and ($text -match '## GPT 指导')) 'headers present'
   Check 'record-brief-kept' ($text.Contains('分支：')) 'brief body kept'
   $tail = $text.Substring([Math]::Max(0, $text.Length - $reply.Length))
-  Check 'record-reply-whole' ($tail.Trim() -eq $reply.Trim()) ("file tail matches reply (" + $reply.Length + " chars)"))
+  Check 'record-reply-whole' ($tail.Trim() -eq $reply.Trim()) ('file tail matches reply: ' + $reply.Length + ' chars')
 }
 
 # ---- 5. 强制关闭（cancel） -------------------------------------------------
