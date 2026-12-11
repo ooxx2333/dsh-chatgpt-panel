@@ -121,3 +121,9 @@
 - `bridge-host.js` 加 `finishStaleClaims()` 与 `withSweep()`：任何 bridge 请求先结算过期认领，丢认领判 `CLAIM_LOST` 并释放桥。
 - 说明见 `docs/r7.2/fault-injection.md`，原始结果 `docs/r7.2/fault-results.json`。
 - 版本 1.5.17（仅 host 侧改动，client 仍 b166）。
+## 2026-12-12 01:05 R7.2.3 最小状态机
+
+- `bridge-host.js` 引入 `TRANSITIONS` + `setState()`：queued/claimed 才能流转，done/failed/canceled 为终态；非法迁移记 `state-refused`。
+- `/done` 对未认领任务返回 400 `INVALID_TRANSITION`，不再静默改状态、不再写 reply。
+- `tools/r7.2-transitions.ps1`：7/7（未认领 /done 被拒、终态幂等、终态不可再认领、取消后不复活）。
+- 回归：`r7.2-fault` 11/11、`b156-accept` 28/28（干净树）。

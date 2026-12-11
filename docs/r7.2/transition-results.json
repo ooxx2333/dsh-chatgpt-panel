@@ -1,0 +1,37 @@
+﻿[
+    {
+        "check":  "t1-done-without-claim-refused",
+        "ok":  true,
+        "detail":  "code=400 error=INVALID_TRANSITION"
+    },
+    {
+        "check":  "t1-state-still-queued",
+        "ok":  true,
+        "detail":  "state=queued"
+    },
+    {
+        "check":  "t2-claimed",
+        "ok":  true,
+        "detail":  "job=ask-e5b88e91-8f5b-49ad-97ca-44bdf28360e8"
+    },
+    {
+        "check":  "t2-done-ok",
+        "ok":  true,
+        "detail":  "code=200"
+    },
+    {
+        "check":  "t3-terminal-idempotent",
+        "ok":  true,
+        "detail":  "dup=True reply=R7.2.3 唯一回复"
+    },
+    {
+        "check":  "t4-terminal-not-claimable",
+        "ok":  true,
+        "detail":  "job="
+    },
+    {
+        "check":  "t5-canceled-stays-canceled",
+        "ok":  true,
+        "detail":  "state=canceled reply="
+    }
+]

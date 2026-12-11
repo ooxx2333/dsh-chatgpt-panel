@@ -70,3 +70,14 @@ any non-terminal ──cancel──▶ canceled
 4. 恢复：kill 窗口 → 45s 后 `STALLED`；重启宿主 → 旧 job `STALE_AFTER_RESTART`。
 5. 幂等：同 `requestId` 重放 `N` 次只有 1 个 job、1 次外部副作用。
 6. 审计：每个 job 的 `reason/stage/elapsedMs/meta` 落 `jobs.ndjson`，可离线复算。
+## 实现状态（2026-12-12）
+
+R7.2.2 已入库：`bridge-host.js` 的 `finishStaleClaims()` + `withSweep()`，11/11 故障注入（见 `fault-injection.md`）。
+
+R7.2.3 已实现最小状态机：
+
+- `TRANSITIONS` 表：`queued -> claimed|canceled|failed`；`claimed -> claimed(接管)|done|failed|canceled`；终态不可再变。
+- 所有状态变更只走 `setState(job, next, patch)`；非法迁移记 `state-refused` 日志并返回 `false`。
+- `POST /done` 从未认领的任务（`queued`）返回 **400 INVALID_TRANSITION**，不写 reply、不落账本。
+- 终态再 `/done` 仍按幂等处理（`duplicate:true`），取消后的任务保持 `canceled`、reply 为空。
+- 验收：`tools/r7.2-transitions.ps1` 7/7；`tools/r7.2-fault.ps1` 11/11；`tools/b156-accept.ps1` 28/28（干净工作区）。

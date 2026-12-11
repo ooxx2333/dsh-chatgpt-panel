@@ -111,6 +111,35 @@ function fingerprint(text) {
   return createHash('sha1').update(text).digest('hex').slice(0, 16)
 }
 
+/**
+ * R7.2.3: the task lifecycle is a small state machine. Every state change goes
+ * through setState(), so an illegal jump (done -> claimed, canceled -> done)
+ * fails loudly instead of silently resurrecting a finished task.
+ *   queued  -> claimed | canceled | failed
+ *   claimed -> done | failed | canceled | claimed (second window takes over)
+ *   done / failed / canceled are terminal.
+ */
+const TRANSITIONS = {
+  queued: ['claimed', 'canceled', 'failed'],
+  claimed: ['claimed', 'done', 'failed', 'canceled'],
+  done: [],
+  failed: [],
+  canceled: [],
+}
+
+function setState(job, next, patch = {}) {
+  const allowed = TRANSITIONS[job.state] ?? []
+  if (!allowed.includes(next)) {
+    log({ event: 'state-refused', id: job.id, from: job.state, to: next })
+    return false
+  }
+  const from = job.state
+  job.state = next
+  Object.assign(job, patch)
+  log({ event: 'state', id: job.id, from, to: next })
+  return true
+}
+
 function activeJob() {
   return [...jobs.values()].find((job) => job.state === 'queued' || job.state === 'claimed') ?? null
 }
@@ -127,7 +156,7 @@ function finishStaleClaims() {
     const limit = Math.max(Number(job.timeoutMs) || 0, CLAIM_GRACE_MS)
     const age = now - Date.parse(job.claimedAt)
     if (age <= limit) continue
-    job.state = 'failed'
+    if (!setState(job, 'failed')) continue
     job.finishedAt = new Date().toISOString()
     job.error = 'CLAIM_LOST'
     job.meta = { ...(job.meta ?? {}), claimLost: { clientId: job.clientId, claimedAt: job.claimedAt, ageMs: age } }
@@ -454,7 +483,7 @@ function jobHandler(req, res) {
   if (!job) return sendJson(res, 200, { ok: true, job: null, seen: lastClientSeenAt, conversationId: lastConversationId })
   // 接管 = 不是发起窗口自己来领（发起窗口已失联超过 15s）。记下来，便于事后审计。
   const takeover = Boolean(job.owner) && job.owner !== lastClientId
-  job.state = 'claimed'
+  if (!setState(job, 'claimed')) return sendJson(res, 400, { ok: false, error: 'INVALID_TRANSITION', state: job.state })
   job.claimedAt = new Date().toISOString()
   job.clientId = lastClientId
   if (!job.conversationId && lastConversationId) {
@@ -542,7 +571,7 @@ function sweepStalls() {
   const last = lastClientSeenAt ? Date.parse(lastClientSeenAt) : claimed
   const idleMs = Date.now() - Math.max(claimed, last)
   if (idleMs < STALL_MS) return
-  job.state = 'failed'
+  if (!setState(job, 'failed')) return
   job.finishedAt = new Date().toISOString()
   job.error = 'CLIENT_STALLED'
   job.meta = {
@@ -568,7 +597,7 @@ function cancelHandler(req, res) {
     if (job.state === 'done' || job.state === 'failed' || job.state === 'canceled') {
       return sendJson(res, 200, { ok: true, id: job.id, state: job.state, already: true })
     }
-    job.state = 'canceled'
+    if (!setState(job, 'canceled')) return sendJson(res, 200, { ok: true, id: job.id, state: job.state, already: true })
     job.finishedAt = new Date().toISOString()
     job.reply = null
     job.error = 'CANCELED_BY_USER'
@@ -587,7 +616,10 @@ async function doneHandler(req, res) {
     const job = jobs.get(String(body.id ?? ''))
     if (!job) return sendJson(res, 404, { ok: false, error: 'UNKNOWN_JOB' })
     if (job.state === 'done' || job.state === 'failed' || job.state === 'canceled') return sendJson(res, 200, { ok: true, duplicate: true })
-    job.state = body.ok === true ? 'done' : 'failed'
+    // R7.2.3: /done is only legal from queued/claimed; a terminal task never moves.
+    if (!setState(job, body.ok === true ? 'done' : 'failed')) {
+      return sendJson(res, 400, { ok: false, error: 'INVALID_TRANSITION', state: job.state })
+    }
     job.finishedAt = new Date().toISOString()
     job.reply = body.ok === true ? String(body.reply ?? '') : null
     job.error = body.ok === true ? null : String(body.error ?? 'UNKNOWN')
