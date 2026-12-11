@@ -1,4 +1,4 @@
-﻿window.__ModuleLoader__.load({
+window.__ModuleLoader__.load({
   id: '@local/dsh-chatgpt-panel',
   factory(require) {
     const React = require('react');
@@ -23,6 +23,10 @@
     const TARGET_KEY = 'dsh-chatgpt-panel:collab-target';
     /** How long 启动 waits for GPT's guidance before giving up. */
     const COLLAB_TIMEOUT_MS = 8 * 60 * 1000;
+    /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
+    const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
+    /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
+    const BUILD = 'b165';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -464,7 +468,9 @@
             const pasted = String(collabTarget || '').trim();
             const chatMatch = /chatgpt\.com\/c\/([0-9a-zA-Z_-]{8,})/.exec(pasted);
             const requestId = 'collab-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-            const payload = { requestId, text: brief.text, timeoutMs: 300000, clientId: CLIENT_ID };
+            // "[[force]]" lets 启动 overwrite whatever draft a previous failed attempt
+            // left in the composer instead of dying with DRAFT_PRESENT.
+            const payload = { requestId, text: '[[force]]\n' + brief.text, timeoutMs: 300000, clientId: CLIENT_ID };
             if (chatMatch) payload.conversationId = chatMatch[1];
             else if (/^https:\/\/chatgpt\.com\//.test(pasted)) payload.url = pasted;
             else if (brief.conversationId) payload.conversationId = brief.conversationId;
@@ -1057,10 +1063,7 @@
     function installBridge(ctx) {
     const BASE = '/plugins/dsh-chatgpt-panel/bridge'
     const SEL = 'webview[data-sidebar-browser-frame]'
-    const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
-    /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b160'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
@@ -1110,13 +1113,31 @@
     function pickWebview(job) {
       const list = webviews()
         .filter((element) => element.isConnected !== false)
-        .map((element) => ({ element, url: tabUrl(element) }))
+        .map((element) => {
+          let width = 0;
+          try {
+            width = element.getBoundingClientRect().width;
+          } catch {
+            width = 0;
+          }
+          return { element, url: tabUrl(element), width };
+        })
       const chatgpt = list.filter((tab) => isChatGPT(tab.url))
+      // Prefer the tab that is actually on screen: a hidden or detached tab may
+      // accept executeJavaScript and then never answer, which reads as a hung guest.
+      const visible = chatgpt.filter((tab) => tab.width > 0)
+      const pool = visible.length > 0 ? visible : chatgpt
+      const wanted = String(job && job.url ? job.url : '').trim()
+      if (wanted) {
+        const base = wanted.split('?')[0]
+        const same = pool.find((tab) => tab.url === base || tab.url.startsWith(base))
+        if (same) return { element: same.element, url: same.url, matched: 'requested-url' }
+      }
       if (job && job.conversationId) {
-        const exact = chatgpt.find((tab) => conversationIdOf(tab.url) === job.conversationId)
+        const exact = pool.find((tab) => conversationIdOf(tab.url) === job.conversationId)
         if (exact) return { element: exact.element, url: exact.url, matched: 'conversation' }
       }
-      if (chatgpt.length > 0) return { element: chatgpt[0].element, url: chatgpt[0].url, matched: 'first-chatgpt' }
+      if (pool.length > 0) return { element: pool[0].element, url: pool[0].url, matched: visible.length > 0 ? 'first-chatgpt' : 'first-chatgpt-hidden' }
       return null
     }
 
@@ -1551,24 +1572,31 @@
       })
     }
 
+    let lastGuestError = null
+
     async function safeGuest(element, code, budgetMs) {
       try {
-        return await guest(element, code, budgetMs)
-      } catch {
+        const value = await guest(element, code, budgetMs)
+        if (value === null || value === undefined) lastGuestError = 'EMPTY_RESULT'
+        return value
+      } catch (error) {
+        lastGuestError = String(error?.message ?? error)
         return null
       }
     }
 
     async function waitForComposer(element, budgetMs) {
       const until = now() + budgetMs
+      let last = null
       while (now() < until) {
         const snap = await safeGuest(element, SNAPSHOT)
+        if (snap) last = snap
         if (snap && snap.challenge) return { error: 'CHALLENGE', snap }
         if (snap && snap.loginButton && !snap.composerPresent) return { error: 'NOT_LOGGED_IN', snap }
         if (snap && snap.composerPresent) return { snap }
         await sleep(800)
       }
-      return { error: 'COMPOSER_TIMEOUT' }
+      return { error: 'COMPOSER_TIMEOUT', snap: last, guestError: lastGuestError }
     }
 
     function normalizeText(value) {
@@ -1612,7 +1640,9 @@
         }
 
         const wanted = job.url || (job.conversationId ? 'https://chatgpt.com/c/' + job.conversationId : '')
-        if (wanted && conversationIdOf(target.url) !== job.conversationId) {
+        const wantedBase = wanted ? wanted.split('?')[0] : ''
+        const alreadyThere = wantedBase !== '' && (target.url === wantedBase || target.url.startsWith(wantedBase))
+        if (wanted && !alreadyThere && conversationIdOf(target.url) !== job.conversationId) {
           try {
             target.element.loadURL(wanted)
           } catch {
@@ -1622,8 +1652,80 @@
           await sleep(400)
         }
 
-        const ready = await waitForComposer(target.element, 45000)
-        if (ready.error) return fail(ready.error, { snapshot: ready.snap ?? null })
+        const isDeadPage = (snap) => {
+          const url = String((snap && snap.url) || '')
+          return url.startsWith('chrome-error://') || url.startsWith('about:blank') || url === ''
+        }
+        let lastFail = null
+        const watchFail = (element) => {
+          try {
+            element.addEventListener('did-fail-load', (event) => {
+              lastFail = { code: event.errorCode, desc: event.errorDescription, url: event.validatedURL }
+            }, { once: true })
+          } catch {
+            lastFail = null
+          }
+        }
+        let ready = await waitForComposer(target.element, 45000)
+        if (ready.error && isDeadPage(ready.snap)) {
+          // The live page died (crash, aborted navigation, failed load). First reload in
+          // place; if the guest stays on chrome-error, open a brand-new sidebar tab, which
+          // is the only way back to a working page when the old webview is wedged.
+          const reloadUrl = wanted || 'https://chatgpt.com/'
+          watchFail(target.element)
+          try {
+            target.element.reload()
+          } catch {
+            try {
+              target.element.loadURL(reloadUrl)
+            } catch {
+              await safeGuest(target.element, `location.href = ${JSON.stringify(reloadUrl)}, true`)
+            }
+          }
+          await waitGuestEvent(target.element, ['dom-ready', 'did-finish-load', 'did-fail-load'], 45000)
+          await sleep(1000)
+          ready = await waitForComposer(target.element, 25000)
+          if (ready.error && isDeadPage(ready.snap)) {
+            const before = new Set(webviews())
+            let opened = null
+            try {
+              opened = openConsole(reloadUrl)
+            } catch (error) {
+              opened = String(error)
+            }
+            const until = now() + 40000
+            while (now() < until) {
+              await sleep(700)
+              const fresh = webviews().filter((element) => !before.has(element) && isChatGPT(tabUrl(element)))
+              if (fresh.length > 0) {
+                target = { element: fresh[0], url: tabUrl(fresh[0]), matched: 'opened-new-tab' }
+                break
+              }
+            }
+            if (target.matched === 'opened-new-tab') {
+              watchFail(target.element)
+              await waitGuestEvent(target.element, ['dom-ready', 'did-finish-load', 'did-fail-load'], 45000)
+              await sleep(1200)
+              ready = await waitForComposer(target.element, 30000)
+            } else {
+              lastFail = { code: null, desc: 'no new chatgpt tab after openConsole ' + String(opened), url: reloadUrl }
+            }
+          }
+        }
+        if (ready.error) {
+          const dead = isDeadPage(ready.snap)
+          return fail(dead ? 'PAGE_LOAD_FAILED' : ready.error, {
+            snapshot: ready.snap ?? null,
+            guestError: ready.guestError ?? null,
+            lastFail,
+            url: target.url,
+            matched: target.matched,
+            webviews: webviews().map((element) => tabUrl(element)).slice(0, 8),
+            hint: dead
+              ? '侧边栏的 ChatGPT 标签停在 Chromium 错误页（chrome-error://）：点该标签的刷新，或检查代理/网络后再启动'
+              : undefined,
+          })
+        }
 
         if (/\[\[scan-turns\]\]/i.test(job.text)) {
           const snapshot = await guest(target.element, TURN_SCAN)

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Host half of the ChatGPT bridge, folded into the ChatGPT panel bundle.
  *
  * The sidebar ChatGPT tab is an Electron <webview> inside the DSH renderer. Only
@@ -25,6 +25,7 @@
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
+import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -34,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b160'
+const REQUIRED_CLIENT_CODE = 'b165'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -191,6 +192,62 @@ function targetOf(body) {
   return { conversationId: lastConversationId, url: '' }
 }
 
+const PROXY_PORT = Number(process.env.DSH_PROXY_PORT || 7891)
+let proxyState = { checkedAt: 0, applied: false, server: '', note: '' }
+
+function runPwsh(script) {
+  return new Promise((resolve, reject) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      { windowsHide: true, timeout: 25000 },
+      (error, stdout, stderr) => {
+        if (error) reject(new Error(String(stderr || error.message).replace(/\s+/g, ' ').trim().slice(0, 300)))
+        else resolve(String(stdout).trim())
+      },
+    )
+  })
+}
+
+/**
+ * The sidebar ChatGPT tab is an Electron <webview>, and Chromium takes the proxy
+ * from the Windows system settings — not from the DSH process environment. On a
+ * network where chatgpt.com is only reachable through the local proxy the guest
+ * otherwise lands on `chrome-error://` with -118 ERR_CONNECTION_TIMED_OUT.
+ * "启动" therefore points the system proxy at the DSH proxy port first.
+ */
+async function ensureSystemProxy() {
+  if (process.platform !== 'win32') return { skipped: 'not-win32' }
+  if (Date.now() - proxyState.checkedAt < 60000) return proxyState
+  const quote = "'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'"
+  const script = [
+    '$key = ' + quote,
+    '$p = Get-ItemProperty -Path $key',
+    "$want = '127.0.0.1:" + PROXY_PORT + "'",
+    'if ($p.ProxyEnable -eq 1 -and $p.ProxyServer -eq $want) { "already"; exit 0 }',
+    "$prev = 'enable=' + $p.ProxyEnable + ';server=' + $p.ProxyServer",
+    'Set-ItemProperty -Path $key -Name ProxyEnable -Value 1',
+    'Set-ItemProperty -Path $key -Name ProxyServer -Value $want',
+    "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class DshWIR { [DllImport(\"wininet.dll\")] public static extern bool InternetSetOption(IntPtr h, int o, IntPtr b, int l); }'",
+    '[DshWIR]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) | Out-Null',
+    '[DshWIR]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0) | Out-Null',
+    '"changed " + $prev',
+  ].join('; ')
+  try {
+    const out = await runPwsh(script)
+    proxyState = {
+      checkedAt: Date.now(),
+      applied: out.startsWith('changed'),
+      server: '127.0.0.1:' + PROXY_PORT,
+      note: out.slice(0, 200),
+    }
+  } catch (error) {
+    proxyState = { checkedAt: Date.now(), applied: false, server: '127.0.0.1:' + PROXY_PORT, note: '', error: String(error.message).slice(0, 200) }
+  }
+  log({ event: 'ensure-proxy', ...proxyState })
+  return proxyState
+}
+
 async function askHandler(req, res) {
   try {
     const body = JSON.parse((await readBody(req)) || '{}')
@@ -199,6 +256,10 @@ async function askHandler(req, res) {
       return sendJson(res, 400, { ok: false, error: 'BAD_TEXT_LENGTH', length: text.length })
     }
     const requestId = String(body.requestId ?? '').trim().slice(0, 120)
+
+    // Every round, including a hand-typed one, waits for the system proxy to be
+    // pointed at the local proxy port. Cached for 60s so back-to-back sends are free.
+    const proxy = await ensureSystemProxy()
 
     // Idempotency: the same requestId always answers with the same job.
     if (requestId !== '') {
@@ -284,7 +345,7 @@ async function askHandler(req, res) {
       url: job.url || null,
       urlRequested: String(body.url ?? '').trim() || null,
     })
-    sendJson(res, 200, { ok: true, id: job.id })
+    sendJson(res, 200, { ok: true, id: job.id, proxy })
   } catch (error) {
     sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
   }
