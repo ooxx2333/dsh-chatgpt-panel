@@ -1,4 +1,4 @@
-﻿window.__ModuleLoader__.load({
+window.__ModuleLoader__.load({
   id: '@local/dsh-chatgpt-panel',
   factory(require) {
     const React = require('react');
@@ -862,7 +862,7 @@
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b152'
+    const BUILD = 'b153'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
@@ -1557,9 +1557,21 @@
         consecutiveFailures = 0
         if (!data || !data.job) return
         busy = true
+        // A run that never settles must not freeze the poller forever: the host
+        // marks a silent job CLIENT_STALLED, and this is the local belt-and-braces.
+        const budgetMs = Math.max(60_000, Math.min(Number(data.job.timeoutMs || 180_000), 600_000)) + 45_000
+        let guardTimer = null
+        const guard = new Promise((resolve) => {
+          guardTimer = setTimeout(() => resolve('budget'), budgetMs)
+        })
         try {
-          await runJob(data.job)
+          const outcome = await Promise.race([runJob(data.job).then(() => 'finished'), guard])
+          if (outcome === 'budget') {
+            console.warn('[gpt-bridge] job budget exceeded', data.job.id, budgetMs)
+            await report(data.job.id, false, { error: 'CLIENT_TIMEOUT', meta: { budgetMs } })
+          }
         } finally {
+          clearTimeout(guardTimer)
           busy = false
         }
       } catch (error) {
@@ -1569,16 +1581,36 @@
     }
 
     let timer = null
+    let pingTimer = null
 
+    /** Independent heartbeat: keeps /state honest even while a slow job owns `busy`. */
+    function ping() {
+      try {
+        const all = webviews()
+        void post('/ping', {
+          clientId: CLIENT_ID,
+          webviews: all.length,
+          conv: all.length > 0 ? conversationIdOf(all[0].url) : '',
+          code: BUILD,
+        }).catch(() => {})
+      } catch {
+        // heartbeat must never throw
+      }
+    }
 
       ctxRef = ctx
       paused = false
+      if (pingTimer !== null) clearInterval(pingTimer)
+      pingTimer = setInterval(ping, 3000)
+      void ping()
       if (timer !== null) clearInterval(timer)
       timer = setInterval(tick, POLL_MS)
       void tick()
       window.addEventListener('beforeunload', () => {
         if (timer) clearInterval(timer)
+        if (pingTimer) clearInterval(pingTimer)
         timer = null
+        pingTimer = null
         paused = true
       })
       console.info('[chatgpt-panel] bridge poller started', CLIENT_ID)

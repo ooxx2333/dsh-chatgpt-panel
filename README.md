@@ -1,4 +1,4 @@
-﻿# dsh-chatgpt-panel
+# dsh-chatgpt-panel
 
 在 DSH 左侧栏加一个 **ChatGPT** 入口：点一下就在 DSH 内置 Browser tab 里打开 <https://chatgpt.com/>，并且只把需要外网的站点交给本地智能代理（默认 `127.0.0.1:7891`），其余照常直连。
 
@@ -74,6 +74,7 @@ DSH 内置浏览器的两处行为写死在主进程 `resources/app.asar/lib/mai
 
 ## 更新记录
 
+- **1.5.2**：真机跑通后的健壮性修复 —— ① 驱动半永久卡死（SEND 成功、SUBMIT 卡住后心跳冻结、任务永远 `claimed`）：驱动半每 3s 打 `POST /bridge/ping`，宿主每 5s 巡检，`claimed` 超 45s 无心跳直接判 `CLIENT_STALLED`；驱动半另加 `timeoutMs + 45s` 总预算兜底报 `CLIENT_TIMEOUT`。② `/ask` 日志补 `urlRequested`（传了 `url` 但走 `conversationId` 分支时不再记录成 null）。③ `package.json` 等文本文件的 UTF-8 BOM 全部剥掉（BOM 会让 DSH 静默跳过整个 bundle，干净环境装不上面板）。`BUILD` 标记升到 `b153`。
 - **1.5.1**：修三个真机 bug —— ① 注入页面的正则反斜杠被模板字符串吃掉（`\s` 变字面 `s`，只剩一个换行也被当成草稿）② 并入面板时丢了 `const probe`（`probe is not defined`）③ 上一轮崩溃残留的同一段文字被当成用户草稿而拒发（改为「草稿 == 本次正文」时不算冲突）。另加 `BUILD` 标记：`/bridge/state` 的 `client.code` 能证明渲染进程加载的是哪份代码（**刷新页面不重载插件代码，必须重启 DSH**）。交接见 [docs/HANDOFF.md](docs/HANDOFF.md)。- **1.5.0**：新增**对话桥接** —— Agent 直接驱动侧栏 ChatGPT（不必复制粘贴）。单任务槽、requestId 幂等、同文合并、发送前查重；追问自动沿用上一会话；**上下文到顶自动续接新窗口并重发**（最多 2 次，续接后追问仍落在新会话）。面板卡片多一块「对话桥接」状态（空闲/在跑、心跳秒数、最近一次结果、刚才是否续接过），新增 bridge-host.js、  tools/ask.ps1、docs/BRIDGE.md。
 - **1.4.1**：打开站点增 **Gemini**，复用 Google 登录态（同一套 Google 域名已在代理名单里）。
 - **1.4.0**：打开站点可选 **ChatGPT / Grok / X.com**，代理名单跟着站点切。

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Host half of the ChatGPT panel bundle.
  *
  * DSH's built-in Browser tab is a leased Electron <webview>: it renders the real

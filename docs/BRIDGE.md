@@ -35,8 +35,11 @@ Invoke-RestMethod "$base/wait?id=<上一步返回的 id>&timeoutMs=30000"
 | `POST /done` | 驱动半回填结果：`{ id, ok, reply, error, meta }` |
 | `GET /wait` | 等结果：`?id=&timeoutMs=`，未完成返回 `{ pending: true }` |
 | `GET /state` | 看队列/心跳/会话记忆/最近一次任务；`?full=1` 给完整列表 |
+| `POST /ping` | 驱动半心跳：`{ clientId, webviews, conv, code }`，不占任务槽（b153 起） |
 
 日志按行追加在 `$DSH_HOME/chatgpt-panel/bridge/jobs.ndjson`。
+
+**卡死自愈（b153 起）**：驱动半每 3 秒打一次 `/ping`，跟任务槽无关。宿主每 5 秒巡检：某个 `claimed` 任务超过 45 秒没有任何心跳 → 直接标 `failed`、`error: CLIENT_STALLED`（`meta.idleMs` 给出静默时长）。驱动半自己也有兜底：一个任务超过 `timeoutMs + 45s` 还没结束，会报 `CLIENT_TIMEOUT` 并释放槽位，不用再重启 DSH。
 
 ## 幂等（重要）
 
@@ -71,6 +74,8 @@ ChatGPT 会话超过上下文会提示「对话过长 / 继续新对话」，页
 | `REPLY_TIMEOUT` | 等回复超时（长思考就调大 `timeoutMs`） |
 | `CONTEXT_LIMIT` | 上下文到顶且续接失败（`meta.stage` = `rollover` / `rollover-nav` / `rollover-limit`） |
 | `EXCEPTION` | 驱动半自己出错，详见 `meta` |
+| `CLIENT_STALLED` | 宿主判定驱动半静默超 45 秒（渲染端崩了/面板被 reload）；重启 DSH 或重开面板后重发 |
+| `CLIENT_TIMEOUT` | 驱动半自己的总预算兜底（`timeoutMs + 45s`），任务已被释放 |
 
 ## 文本协议
 

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Host half of the ChatGPT bridge, folded into the ChatGPT panel bundle.
  *
  * The sidebar ChatGPT tab is an Electron <webview> inside the DSH renderer. Only
@@ -35,6 +35,7 @@ const ROUTES = {
   done: BASE + '/done',
   wait: BASE + '/wait',
   state: BASE + '/state',
+  ping: BASE + '/ping',
 }
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
@@ -204,6 +205,7 @@ async function askHandler(req, res) {
       requestId: job.requestId,
       conversationId: job.conversationId || null,
       url: job.url || null,
+      urlRequested: String(body.url ?? '').trim() || null,
     })
     sendJson(res, 200, { ok: true, id: job.id })
   } catch (error) {
@@ -246,6 +248,52 @@ function jobHandler(req, res) {
     },
     seen: lastClientSeenAt,
   })
+}
+
+async function pingHandler(req, res) {
+  try {
+    const body = JSON.parse((await readBody(req)) || '{}')
+    const clientId = String(body.clientId ?? '').trim().slice(0, 64) || '(unnamed)'
+    lastClientSeenAt = new Date().toISOString()
+    lastClientId = clientId
+    if (body.webviews !== undefined) lastClientWebviews = Number(body.webviews) || 0
+    if (body.code !== undefined) lastClientCode = String(body.code ?? '').slice(0, 16)
+    if (body.conv !== undefined) {
+      const conv = String(body.conv ?? '')
+      if (conv !== lastConversationId) {
+        if (conv) log({ event: 'page-conversation', conversationId: conv })
+        lastConversationId = conv
+      }
+    }
+    seenClients.set(clientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt })
+    while (seenClients.size > 6) seenClients.delete(seenClients.keys().next().value)
+    const active = activeJob()
+    sendJson(res, 200, { ok: true, activeId: active?.id ?? null, activeState: active?.state ?? null })
+  } catch (error) {
+    sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+  }
+}
+
+/** A claimed job whose renderer stopped pinging is dead: fail it instead of waiting forever. */
+const STALL_MS = 45_000
+
+function sweepStalls() {
+  const job = activeJob()
+  if (!job || job.state !== 'claimed') return
+  const claimed = job.claimedAt ? Date.parse(job.claimedAt) : Date.now()
+  const last = lastClientSeenAt ? Date.parse(lastClientSeenAt) : claimed
+  const idleMs = Date.now() - Math.max(claimed, last)
+  if (idleMs < STALL_MS) return
+  job.state = 'failed'
+  job.finishedAt = new Date().toISOString()
+  job.error = 'CLIENT_STALLED'
+  job.meta = {
+    idleMs,
+    lastSeenAt: lastClientSeenAt,
+    claimedAt: job.claimedAt,
+    hint: '渲染端不再心跳：重开面板或重启 DSH；这一单不会自己恢复',
+  }
+  log({ event: 'stalled', id: job.id, idleMs })
 }
 
 async function doneHandler(req, res) {
@@ -364,11 +412,16 @@ export function installBridge(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.done, handler: doneHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.wait, handler: waitHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: stateHandler }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.ping, handler: pingHandler }),
       ]
       return () => {
         for (const dispose of disposers) dispose()
       }
     }, 'chatgpt-panel: bridge routes')
+    ctx.effect(() => {
+      const timer = setInterval(sweepStalls, 5_000)
+      return () => clearInterval(timer)
+    }, 'chatgpt-panel: bridge stall sweep')
   })
 }
 
