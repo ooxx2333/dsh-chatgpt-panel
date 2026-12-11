@@ -376,7 +376,9 @@ function jobHandler(req, res) {
     .map((item) => item.trim())
     .filter(Boolean)
   const canServe = (item) => {
-    if (pages.length === 0) return true
+    // 没报页面的窗口（旧 bundle，或一个 ChatGPT 标签都没开的面板）不能领有目标的任务：
+    // 它会把任务抢走，导航到自己不认识的地方，然后等 composer 超时。
+    if (pages.length === 0) return !item.url && !item.conversationId
     const url = String(item.url ?? '')
     const cid = String(item.conversationId ?? '')
     return pages.some((page) => {
@@ -387,7 +389,8 @@ function jobHandler(req, res) {
   }
   // A stale bundle (old window left open) must not claim: it would type with
   // the old logic and then hang waiting for a page it cannot drive.
-  if (REQUIRED_CLIENT_CODE && lastClientCode && lastClientCode !== REQUIRED_CLIENT_CODE) {
+  // 用本次请求的 code 判，不用全局最后值：全局值会让旧窗口借着别人的新 code 混进来。
+  if (REQUIRED_CLIENT_CODE && code !== REQUIRED_CLIENT_CODE) {
     return sendJson(res, 200, { ok: true, job: null, stale: true, required: REQUIRED_CLIENT_CODE, seen: lastClientSeenAt, conversationId: lastConversationId })
   }
   // 发起窗口优先；它 15 秒没心跳了就放开，免得任务永远没人认领。
