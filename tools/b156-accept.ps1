@@ -54,7 +54,7 @@ $state = Get-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/state')
 # 多窗口：top-level 只记最后一个投票的客户端，按 clients 列表挑最新的那一个。
 $newest = $state.client.clients | Sort-Object { [int](([string]$_.code) -replace '^b', '0') } | Select-Object -Last 1
 $code = if ($newest) { [string]$newest.code } else { [string]$state.client.code }
-Check 'client-code-b159' ($code -match '^b1(59|6[0-9])$') ("newest client.code=$code")
+Check 'client-code-b160' ($code -match '^b1(6[0-9]|7[0-9])$') ("newest client.code=$code")
 Check 'webviews-open' ([int]$state.client.webviews -ge 1) ("webviews=" + $state.client.webviews)
 Check 'bridge-idle-before' ([int]$state.active -eq 0) ("active=" + $state.active + " activeId=" + $state.activeId)
 

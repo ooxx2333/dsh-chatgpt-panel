@@ -34,7 +34,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b159'
+const REQUIRED_CLIENT_CODE = 'b160'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -256,6 +256,8 @@ async function askHandler(req, res) {
       text,
       fingerprint: fingerprint(text),
       requestId: requestId === '' ? null : requestId,
+      /** 哪个窗口发起的：只有它自己来认领，别的窗口不能抢。 */
+      owner: String(body.clientId ?? '').trim().slice(0, 64) || null,
       conversationId: target.conversationId,
       /** What the caller explicitly asked for; used to flag a page-side mismatch at /done. */
       requestedConversationId: target.conversationId || '',
@@ -327,7 +329,15 @@ function jobHandler(req, res) {
   if (REQUIRED_CLIENT_CODE && lastClientCode && lastClientCode !== REQUIRED_CLIENT_CODE) {
     return sendJson(res, 200, { ok: true, job: null, stale: true, required: REQUIRED_CLIENT_CODE, seen: lastClientSeenAt, conversationId: lastConversationId })
   }
-  const job = [...jobs.values()].find((item) => item.state === 'queued' && canServe(item))
+  // 发起窗口优先；它 15 秒没心跳了就放开，免得任务永远没人认领。
+  const ownerFree = (item) => {
+    if (!item.owner) return true
+    if (item.owner === lastClientId) return true
+    const rec = seenClients.get(item.owner)
+    if (!rec) return true
+    return Date.now() - Date.parse(rec.seenAt) > 15000
+  }
+  const job = [...jobs.values()].find((item) => item.state === 'queued' && ownerFree(item) && canServe(item))
   if (!job) return sendJson(res, 200, { ok: true, job: null, seen: lastClientSeenAt, conversationId: lastConversationId })
   job.state = 'claimed'
   job.claimedAt = new Date().toISOString()

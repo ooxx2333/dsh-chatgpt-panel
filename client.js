@@ -464,7 +464,7 @@
             const pasted = String(collabTarget || '').trim();
             const chatMatch = /chatgpt\.com\/c\/([0-9a-zA-Z_-]{8,})/.exec(pasted);
             const requestId = 'collab-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-            const payload = { requestId, text: brief.text, timeoutMs: 300000 };
+            const payload = { requestId, text: brief.text, timeoutMs: 300000, clientId: CLIENT_ID };
             if (chatMatch) payload.conversationId = chatMatch[1];
             else if (/^https:\/\/chatgpt\.com\//.test(pasted)) payload.url = pasted;
             else if (brief.conversationId) payload.conversationId = brief.conversationId;
@@ -1060,7 +1060,7 @@
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b159'
+    const BUILD = 'b160'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
