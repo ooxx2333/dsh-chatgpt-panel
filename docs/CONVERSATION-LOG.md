@@ -8,6 +8,13 @@
 
 > 约定：新增一次交流就追加一节，提交信息写 `docs(dialogue): ...`。回复原文太长时可截断，但必须留“结论句”和 `turnKey`/`elapsedMs` 这类可复核的字段。
 
+## 怎么补记一次交流
+
+1. `POST /plugins/dsh-chatgpt-panel/bridge/ask` 发出去，记下返回的 `id`；
+2. `GET /plugins/dsh-chatgpt-panel/bridge/wait?id=<id>&timeoutMs=1000` 取 `reply` / `meta`（`turnKey`、`elapsedMs`、`submitAttempts` 都在 `meta` 里）；
+3. 在本文件顶部日期段追加一节：发出原文、回复结论句、证据字段；
+4. `git add docs/CONVERSATION-LOG.md && git commit -m "docs(dialogue): <一句话>"` —— 这样 `git log -- docs/CONVERSATION-LOG.md` 就是完整的对话史。
+
 ## 会话身份
 
 | 项 | 值 |
