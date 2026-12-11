@@ -17,6 +17,10 @@ window.__ModuleLoader__.load({
     const COLLAB = '/plugins/dsh-chatgpt-panel/collab';
     const BRIDGE_ASK = '/plugins/dsh-chatgpt-panel/bridge/ask';
     const BRIDGE_JOBS = '/plugins/dsh-chatgpt-panel/bridge/jobs';
+    /** Force-close route: one click drops the waiting round instead of hanging 8 minutes. */
+    const BRIDGE_CANCEL = '/plugins/dsh-chatgpt-panel/bridge/cancel';
+    /** Where the panel remembers the GPT project/chat the user pasted. */
+    const TARGET_KEY = 'dsh-chatgpt-panel:collab-target';
     /** How long 启动 waits for GPT's guidance before giving up. */
     const COLLAB_TIMEOUT_MS = 8 * 60 * 1000;
     /** How long the Browser tab may take to attach after the conversation returns. */
@@ -119,6 +123,10 @@ window.__ModuleLoader__.load({
       collabDone: 'GPT 已回指导',
       collabFail: '启动失败',
       collabHint: '点「启动」把当前工作（分支、提交、未提交改动、待办）打包发给项目会话里的 GPT，它的指导意见显示在这里，并记到 docs/collab/ 里。',
+      collabTarget: 'GPT 目标：粘贴项目或会话链接',
+      collabTargetHint: '粘贴项目链接（/g/g-p-…/project）就发给该项目里的默认对话；粘贴 /c/… 链接就发给那个会话；留空则用插件配置里的会话。每个项目不一样就换一次。',
+      collabStop: '强制关闭',
+      collabCanceled: '已强制关闭：面板不再等这一轮（GPT 那边可能仍会把答案写完）。',
     };
 
     const en = {
@@ -217,6 +225,10 @@ window.__ModuleLoader__.load({
       collabDone: 'Guidance received',
       collabFail: 'Start failed',
       collabHint: 'Start packages the current work (branch, commits, uncommitted changes, next task) and sends it to GPT in the project chat. Its guidance appears here and is saved under docs/collab/.',
+      collabTarget: 'GPT target: paste a project or chat link',
+      collabTargetHint: 'A project link (/g/g-p-…/project) goes to that project\'s default chat; a /c/… link goes to that chat; empty uses the chat from the plugin config.',
+      collabStop: 'Force close',
+      collabCanceled: 'Force-closed: this round is no longer waited on (GPT may still finish the answer).',
     };
 
     const ink = 'var(--dsw-alias-text-primary, #1f2328)';
@@ -378,6 +390,25 @@ window.__ModuleLoader__.load({
         const [bridge, setBridge] = React.useState(null);
         /** 启动 button: idle | running | done | error, plus GPT's guidance. */
         const [collab, setCollab] = React.useState({ state: 'idle', reply: '', error: '', at: '' });
+        /** 启动 handoff UI state: target/token/job are separate from the bridge driver's own variables. */
+        const [collabTarget, setCollabTarget] = React.useState(() => {
+          try {
+            return window.localStorage.getItem(TARGET_KEY) || '';
+          } catch (cause) {
+            return '';
+          }
+        });
+        /** Bumped by 强制关闭 so an in-flight round stops talking to the page. */
+        const collabToken = React.useRef(0);
+        const collabJobId = React.useRef('');
+        const saveTarget = React.useCallback((value) => {
+          setCollabTarget(value);
+          try {
+            window.localStorage.setItem(TARGET_KEY, value);
+          } catch (cause) {
+            /* a locked-down renderer just loses the memory */
+          }
+        }, []);
 
         const load = React.useCallback(async () => {
           try {
@@ -423,28 +454,36 @@ window.__ModuleLoader__.load({
          */
         const startCollab = React.useCallback(async () => {
           if (collab.state === 'running') return;
+          const token = collabToken.current + 1;
+          collabToken.current = token;
+          collabJobId.current = '';
           setCollab({ state: 'running', reply: '', error: '', at: '' });
           try {
             const brief = await readJson(COLLAB + '?action=brief', 20000);
             if (!brief || brief.ok !== true) throw new Error((brief && brief.error) || '交接包生成失败');
-            const requestId = 'collab-' + new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+            const pasted = String(collabTarget || '').trim();
+            const chatMatch = /chatgpt\.com\/c\/([0-9a-zA-Z_-]{8,})/.exec(pasted);
+            const requestId = 'collab-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+            const payload = { requestId, text: brief.text, timeoutMs: 300000 };
+            if (chatMatch) payload.conversationId = chatMatch[1];
+            else if (/^https:\/\/chatgpt\.com\//.test(pasted)) payload.url = pasted;
+            else if (brief.conversationId) payload.conversationId = brief.conversationId;
             const asked = await fetch(BRIDGE_ASK, {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                conversationId: brief.conversationId || undefined,
-                requestId,
-                text: brief.text,
-                timeoutMs: 300000,
-              }),
+              body: JSON.stringify(payload),
             }).then((response) => response.json());
             if (!asked || asked.ok !== true) throw new Error((asked && asked.error) || '桥接没有受理这次请求');
             const jobId = String(asked.id || asked.jobId || '');
+            collabJobId.current = jobId;
             const deadline = Date.now() + COLLAB_TIMEOUT_MS;
             while (Date.now() < deadline) {
               await new Promise((resolve) => setTimeout(resolve, 2000));
+              if (collabToken.current !== token) return;
               const record = await readJson(BRIDGE_JOBS + '?id=' + encodeURIComponent(jobId), 8000);
+              if (collabToken.current !== token) return;
               if (!record || record.ok !== true) continue;
+              if (record.state === 'canceled') throw new Error(t('collabCanceled'));
               if (record.state === 'failed') throw new Error(String(record.error || 'GPT 任务失败'));
               if (record.state !== 'done') continue;
               const reply = String(record.reply || '').trim();
@@ -454,7 +493,12 @@ window.__ModuleLoader__.load({
                 await fetch(COLLAB, {
                   method: 'POST',
                   headers: { 'content-type': 'application/json' },
-                  body: JSON.stringify({ requestId, conversationId: brief.conversationId || '', brief: brief.text, reply }),
+                  body: JSON.stringify({
+                    requestId,
+                    conversationId: record.conversationId || brief.conversationId || '',
+                    brief: brief.text,
+                    reply,
+                  }),
                 });
               } catch (cause) {
                 /* the guidance is already on screen; recording is best-effort */
@@ -463,9 +507,26 @@ window.__ModuleLoader__.load({
             }
             throw new Error('等待 GPT 指导超时（8 分钟）');
           } catch (cause) {
+            if (collabToken.current !== token) return;
             setCollab({ state: 'error', reply: '', error: String((cause && cause.message) || cause), at: '' });
+          } finally {
+            if (collabToken.current === token) collabJobId.current = '';
           }
-        }, [collab.state]);
+        }, [collab.state, collabTarget, t]);
+
+        /**
+         * 强制关闭: stop waiting for this round immediately, and tell the bridge to
+         * drop the job so a queued one is never typed into the page afterwards.
+         */
+        const stopCollab = React.useCallback(() => {
+          collabToken.current += 1;
+          const jobId = collabJobId.current;
+          collabJobId.current = '';
+          setCollab({ state: 'idle', reply: '', error: '', at: '' });
+          if (jobId !== '') {
+            fetch(BRIDGE_CANCEL + '?id=' + encodeURIComponent(jobId), { method: 'GET' }).catch(() => {});
+          }
+        }, []);
 
         const openBrowserTab = React.useCallback((site) => {
           const layout = service(ctx, 'layout');
@@ -923,11 +984,30 @@ window.__ModuleLoader__.load({
                 collab.state === 'done' ? pill(t('collabDone'), good) : null,
                 collab.state === 'error' ? pill(t('collabFail'), bad) : null,
                 h('span', { style: { flex: '1 1 0' } }),
+                collab.state === 'running' ? button(t('collabStop'), stopCollab, {}) : null,
                 button(collab.state === 'running' ? t('collabRunning') : t('collabStart'), startCollab, {
                   primary: true,
                   disabled: collab.state === 'running' || busy !== '',
                 })),
-              h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } }, t('collabHint')),
+              h('div', { style: { display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' } },
+                h('input', {
+                  value: collabTarget,
+                  onChange: (event) => saveTarget(event.target.value),
+                  placeholder: t('collabTarget'),
+                  spellCheck: false,
+                  style: {
+                    flex: '1 1 0',
+                    minWidth: 0,
+                    padding: '6px 9px',
+                    fontSize: 12,
+                    borderRadius: 8,
+                    border: '1px solid ' + line,
+                    background: raised,
+                    color: ink,
+                  },
+                })),
+              h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } }, t('collabTargetHint')),
+              h('p', { style: { margin: '4px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } }, t('collabHint')),
               collab.state === 'error'
                 ? h('p', { style: { margin: '8px 0 0', fontSize: 12, lineHeight: '18px', color: bad } }, collab.error)
                 : null,
@@ -980,7 +1060,7 @@ window.__ModuleLoader__.load({
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b156'
+    const BUILD = 'b157'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false

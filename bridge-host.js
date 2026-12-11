@@ -37,6 +37,7 @@ const ROUTES = {
   state: BASE + '/state',
   ping: BASE + '/ping',
   jobs: BASE + '/jobs',
+  cancel: BASE + '/cancel',
 }
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
@@ -393,12 +394,39 @@ function sweepStalls() {
   log({ event: 'stalled', id: job.id, idleMs })
 }
 
+/**
+ * GET /cancel?id= -> 强制关闭. A job that has not finished yet is marked canceled:
+ * it stops being the active job (so the next 启动 is not blocked) and the page
+ * will never pick it up if it was still queued.
+ */
+function cancelHandler(req, res) {
+  try {
+    const params = new URL(req.url, 'http://127.0.0.1').searchParams
+    const id = String(params.get('id') ?? '')
+    const job = id !== '' ? jobs.get(id) : activeJob()
+    if (!job) return sendJson(res, 404, { ok: false, error: 'UNKNOWN_JOB' })
+    if (job.state === 'done' || job.state === 'failed' || job.state === 'canceled') {
+      return sendJson(res, 200, { ok: true, id: job.id, state: job.state, already: true })
+    }
+    job.state = 'canceled'
+    job.finishedAt = new Date().toISOString()
+    job.reply = null
+    job.error = 'CANCELED_BY_USER'
+    job.meta = { canceledAt: job.finishedAt, canceledBy: 'panel' }
+    if (job.conversationId) remember(job.conversationId, job)
+    log({ event: 'canceled', id: job.id, requestId: job.requestId, conversationId: job.conversationId || null })
+    sendJson(res, 200, { ok: true, id: job.id, state: 'canceled' })
+  } catch (error) {
+    sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+  }
+}
+
 async function doneHandler(req, res) {
   try {
     const body = JSON.parse((await readBody(req)) || '{}')
     const job = jobs.get(String(body.id ?? ''))
     if (!job) return sendJson(res, 404, { ok: false, error: 'UNKNOWN_JOB' })
-    if (job.state === 'done' || job.state === 'failed') return sendJson(res, 200, { ok: true, duplicate: true })
+    if (job.state === 'done' || job.state === 'failed' || job.state === 'canceled') return sendJson(res, 200, { ok: true, duplicate: true })
     job.state = body.ok === true ? 'done' : 'failed'
     job.finishedAt = new Date().toISOString()
     job.reply = body.ok === true ? String(body.reply ?? '') : null
@@ -448,7 +476,7 @@ function waitHandler(req, res) {
   const job = jobs.get(id)
   if (!job) return sendJson(res, 404, { ok: false, error: 'UNKNOWN_JOB' })
   const answer = () => {
-    if (job.state === 'done' || job.state === 'failed') {
+    if (job.state === 'done' || job.state === 'failed' || job.state === 'canceled') {
       return sendJson(res, 200, {
         ok: job.state === 'done',
         state: job.state,
@@ -514,6 +542,7 @@ export function installBridge(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.done, handler: doneHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.wait, handler: waitHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.jobs, handler: jobsHandler }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.cancel, handler: cancelHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: stateHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.ping, handler: pingHandler }),
       ]
