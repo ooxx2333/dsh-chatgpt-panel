@@ -1,4 +1,4 @@
-# R6.3 多轮关联验证 —— 一键脚本（b154 起）
+﻿# R6.3 多轮关联验证 —— 一键脚本（b154 起）
 #
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File tools\r6.3-test.ps1
 # 产出：docs\r6.3\scan-before.json / round2-ask.json / scan-after.json /
@@ -7,7 +7,8 @@
 
 param(
   [string]$ConvId = '6b1ad9b7-e570-83ec-8229-082f53debb03',
-  [string]$OutDir = 'docs\r6.3'
+  [string]$OutDir = 'docs\r6.3',
+  [switch]$Resume
 )
 
 $ErrorActionPreference = 'Stop'
@@ -57,12 +58,12 @@ function Wait-BridgeJob([string]$id, [int]$budgetSeconds) {
 }
 
 function Get-TextHash([string]$text) {
-  # djb2，与页面里 TURN_SCAN 的 hash() 同算法
-  $h = [uint32]5381
+  # djb2，与页面里 TURN_SCAN 的 hash() 同算法（BigInteger 防 64 位溢出/浮点提升）
+  $h = [System.Numerics.BigInteger]5381
   foreach ($ch in $text.ToCharArray()) {
-    $h = [uint32](((([uint64]$h -shl 5) + [uint64]$h + [uint64][int]$ch) -band 0xFFFFFFFF))
+    $h = ($h * 33 + [int]$ch) % [System.Numerics.BigInteger]4294967296
   }
-  return $h.ToString('x8')
+  return ('{0:x8}' -f [int]$h)
 }
 
 function Add-Hash($row) {
@@ -87,6 +88,20 @@ if ($code -ne 'b154') {
   Log "WARN: client code=$code (expected b154) - 继续，报告里注明"
 }
 
+if ($Resume) {
+  foreach ($name in @('scan-before.json', 'round2-ask.json', 'scan-after.json', 'scan-stable.json')) {
+    if (-not (Test-Path (Join-Path $OutDir $name))) { throw "resume: missing $name" }
+  }
+  $before = Get-Content (Join-Path $OutDir 'scan-before.json') -Raw | ConvertFrom-Json
+  $round2 = Get-Content (Join-Path $OutDir 'round2-ask.json') -Raw | ConvertFrom-Json
+  $after = Get-Content (Join-Path $OutDir 'scan-after.json') -Raw | ConvertFrom-Json
+  $stable = Get-Content (Join-Path $OutDir 'scan-stable.json') -Raw | ConvertFrom-Json
+  Log "resume: loaded evidence before.turns=$($before.counts.turns) after.turns=$($after.counts.turns) round2.state=$($round2.state)"
+}
+
+$marker = '关联测试 B'
+
+if (-not $Resume) {
 # ---- 1) 发送前扫描 ----
 Log 'scan 1 (before)...'
 $job = Invoke-BridgePost '/ask' @{ text = '[[scan-turns]]'; conversationId = $ConvId; requestId = ('r63-scan1-' + (Get-Date -Format 'HHmmss')); timeoutMs = 90000 }
@@ -98,7 +113,6 @@ $before | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $OutDir 'scan-before
 Log "scan1 turns=$($before.counts.turns) users=$($before.counts.users) assistants=$($before.counts.assistants)"
 
 # ---- 2) 第二轮真实消息 ----
-$marker = '关联测试 B'
 $text = "第二轮关联测试：只回复「$marker」这几个字，不要别的话。"
 Log 'send round 2...'
 $job = Invoke-BridgePost '/ask' @{ text = $text; conversationId = $ConvId; requestId = ('r63-b-' + (Get-Date -Format 'HHmmss')); timeoutMs = 180000 }
@@ -134,6 +148,8 @@ $stable = $null
 if ($scan3.state -eq 'done') {
   $stable = $scan3.reply | ConvertFrom-Json
   $stable | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $OutDir 'scan-stable.json') -Encoding UTF8
+}
+
 }
 
 # ---- 5) 判定 ----
@@ -182,6 +198,8 @@ $summary = [ordered]@{
 }
 $summary | ConvertTo-Json -Depth 12 | Set-Content (Join-Path $OutDir 'summary.json') -Encoding UTF8
 
+$replyLen = if ($round2.reply) { $round2.reply.Length } else { 0 }
+$replyHash = if ($round2.reply) { Get-TextHash (($round2.reply -replace '\s+', ' ').Trim()) } else { '-' }
 $markdown = @(
   '# R6.3 多轮关联验证报告',
   '',
@@ -193,7 +211,7 @@ $markdown = @(
   '',
   "- 状态：$($round2.state)；耗时：$($round2.meta.elapsedMs) ms；turnKey：$($round2.meta.turnKey)",
   "- 回复里出现标记「$marker」：$($checks['round2_marker_present'])",
-  "- 回复长度 $(if ($round2.reply) { $round2.reply.Length } else { 0 }) 字，hash=$(if ($round2.reply) { Get-TextHash (($round2.reply -replace '\s+', ' ').Trim()) } else { '-' })（正文不落盘）",
+  "- 回复长度 $replyLen 字，hash=$replyHash（正文不落盘）",
   '',
   '## 2. 扫描前后对比',
   '',
@@ -204,6 +222,8 @@ $markdown = @(
   "| assistants | $($before.counts.assistants) | $($after.counts.assistants) |",
   "| finals | $($before.counts.finals) | $($after.counts.finals) |",
   '',
+  '> 注：ChatGPT 页面会对长对话做虚拟化渲染，扫描只覆盖当前挂载的轮次（本次发送前 4 轮、发送后 2 轮）。因此「复扫稳定」只证明可见样本不漂移，不证明全部历史轮次稳定。',
+  '',
   '## 3. 最近两轮关联（脱敏）',
   '',
   '| index | turnKey | user.len | user.hash | assistant.len | assistant.hash | messageId | sameTurn |',
@@ -213,6 +233,7 @@ foreach ($row in @($prev, $last)) {
   if ($null -eq $row) { continue }
   $markdown += "| $($row.index) | $($row.turnKey) | $($row.user.len) | $($row.user.hash) | $($row.assistant.len) | $($row.assistant.hash) | $($row.assistant.messageId) | $($row.sameTurn) |"
 }
+$verdictText = if ($verdict) { 'PASS' } else { 'FAIL' }
 $markdown += @(
   '',
   '## 4. 验收项',
@@ -227,7 +248,7 @@ $markdown += @(
   '',
   "## 5. 结论",
   '',
-  "判定：**$(if ($verdict) { 'PASS' } else { 'FAIL' })**（rescan_stable 用于证明重复扫描不漂移）",
+  "判定：**$verdictText**（rescan_stable 用于证明重复扫描不漂移）",
   '',
   '## 6. 复现',
   '',
@@ -240,30 +261,39 @@ $markdown -join "`n" | Set-Content (Join-Path $OutDir 'report.md') -Encoding UTF
 Log "report written: $OutDir\report.md"
 
 # ---- 7) 汇报给 GPT ----
-$report = Get-Content (Join-Path $OutDir 'report.md') -Raw
-$prompt = @"
+$review = $null
+if (Test-Path (Join-Path $OutDir 'gpt-review.txt')) {
+  Log 'gpt-review.txt exists - skip resend'
+} else {
+  $report = Get-Content (Join-Path $OutDir 'report.md') -Raw
+  $prompt = @"
 R6.3 执行结果（DSH 侧已跑完，以下为脱敏报告全文）：
 
 $report
 
 请审查：1) 五项验收是否全部通过；2) 有无重复发送/串轮/错误认领；3) 若通过，给出 R6 收口结论与下一阶段（R7）工作项；若不通过，指出缺口与最小修正。
 "@
-Log 'send report to GPT...'
-$job = Invoke-BridgePost '/ask' @{ text = $prompt; conversationId = $ConvId; requestId = ('r63-gpt-' + (Get-Date -Format 'HHmmss')); timeoutMs = 240000 }
-$review = Wait-BridgeJob $job.id 300
-Log "gpt review state=$($review.state)"
-if ($review.reply) {
-  $review.reply | Set-Content (Join-Path $OutDir 'gpt-review.txt') -Encoding UTF8
-  Log '--- GPT REVIEW ---'
-  Log $review.reply
+  Log 'send report to GPT...'
+  $job = Invoke-BridgePost '/ask' @{ text = $prompt; conversationId = $ConvId; requestId = ('r63-gpt-' + (Get-Date -Format 'HHmmss')); timeoutMs = 240000 }
+  $review = Wait-BridgeJob $job.id 300
+  Log "gpt review state=$($review.state)"
+  if ($review.reply) {
+    $review.reply | Set-Content (Join-Path $OutDir 'gpt-review.txt') -Encoding UTF8
+    Log '--- GPT REVIEW ---'
+    Log $review.reply
+  }
 }
 
 # ---- 8) 提交推送 ----
-$stamp = Get-Date -Format 'HHmmss'
-git add docs\r6.3 tools\r6.3-test.ps1 client.js package.json 2>&1 | Out-Null
-$commitMsg = "test(r6.3): 多轮关联验收 $($verdict.ToString().ToUpper()) ($stamp)"
-git -c user.name='ooxx2333' -c user.email='ooxx2333@users.noreply.github.com' commit -q -m $commitMsg
-Log "commit: $(git rev-parse --short HEAD)"
-$push = git push origin HEAD:main 2>&1
-Log "push: $push"
-Log "done"
+try {
+  $ErrorActionPreference = 'Continue'
+  git add -A 2>$null | Out-Null
+  $commitMsg = "test(r6.3): 多轮关联验收 $verdictText 报告与脱敏证据"
+  git -c user.name='ooxx2333' -c user.email='ooxx2333@users.noreply.github.com' commit -q -m $commitMsg 2>$null
+  Log "commit: $(git rev-parse --short HEAD)"
+  $push = git push origin HEAD:main 2>&1
+  Log "push: $push"
+} catch {
+  Log "git step failed: $($_.Exception.Message)"
+}
+Log 'done'

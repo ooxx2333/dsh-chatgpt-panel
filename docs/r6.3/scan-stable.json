@@ -1,0 +1,64 @@
+﻿{
+    "url":  "https://chatgpt.com/g/g-p-6b195c3a003c81919d1930101a377982-dshdui-hua-cha-jian/c/6b1ad9b7-e570-83ec-8229-082f53debb03",
+    "conversationId":  "6b1ad9b7-e570-83ec-8229-082f53debb03",
+    "scannedAt":  "2026-12-11T13:13:16.053Z",
+    "counts":  {
+                   "turns":  2,
+                   "users":  2,
+                   "assistants":  2,
+                   "finals":  2
+               },
+    "rows":  [
+                 {
+                     "index":  0,
+                     "turnKey":  "b1c458c1-8426-47a7-b919-3e47cdad195e",
+                     "user":  {
+                                  "len":  505,
+                                  "hash":  "a0f9e85d"
+                              },
+                     "assistant":  {
+                                       "len":  1521,
+                                       "hash":  "32245f4d",
+                                       "messageId":  "f4ca9f3b-84e0-4c25-852f-cd45f739007d",
+                                       "final":  true,
+                                       "streaming":  null
+                                   },
+                     "assistantCount":  1,
+                     "sameTurn":  true,
+                     "basis":  [
+                                   "user.owner===turn",
+                                   "assistant.owner===turn=true",
+                                   "messageId\u003c-data-chatgpt-selection-message-id"
+                               ]
+                 },
+                 {
+                     "index":  1,
+                     "turnKey":  "7bc1382b-7bcc-4ab2-ad81-bfcfb3c73b02",
+                     "user":  {
+                                  "len":  30,
+                                  "hash":  "22a9b7e5"
+                              },
+                     "assistant":  {
+                                       "len":  6,
+                                       "hash":  "566d074e",
+                                       "messageId":  "f38aa4bb-6ba9-4b42-8532-c0e163c6a935",
+                                       "final":  true,
+                                       "streaming":  null
+                                   },
+                     "assistantCount":  1,
+                     "sameTurn":  true,
+                     "basis":  [
+                                   "user.owner===turn",
+                                   "assistant.owner===turn=true",
+                                   "messageId\u003c-data-chatgpt-selection-message-id"
+                               ]
+                 }
+             ],
+    "issues":  {
+                   "duplicateTurnKeys":  0,
+                   "duplicateMessageIds":  0,
+                   "orphanAssistants":  0,
+                   "assistantMissing":  0,
+                   "turnMismatch":  0
+               }
+}

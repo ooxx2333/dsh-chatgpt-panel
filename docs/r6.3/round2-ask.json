@@ -1,0 +1,27 @@
+﻿{
+    "ok":  true,
+    "state":  "done",
+    "id":  "ask-a0ee8cd4-eca4-4bfb-8a83-97a0c29cc2c0",
+    "reply":  "关联测试 B",
+    "error":  null,
+    "meta":  {
+                 "elapsedMs":  5731,
+                 "turnKey":  "7bc1382b-7bcc-4ab2-ad81-bfcfb3c73b02",
+                 "messageId":  "f38aa4bb-6ba9-4b42-8532-c0e163c6a935",
+                 "url":  "https://chatgpt.com/g/g-p-6b195c3a003c81919d1930101a377982-dshdui-hua-cha-jian/c/6b1ad9b7-e570-83ec-8229-082f53debb03",
+                 "submitAttempts":  [
+                                        {
+                                            "clicked":  true,
+                                            "method":  "button",
+                                            "label":  "发送"
+                                        }
+                                    ],
+                 "draftReplaced":  null,
+                 "alreadyTyped":  false,
+                 "contextLimit":  null,
+                 "rollovers":  0,
+                 "conversationId":  "6b1ad9b7-e570-83ec-8229-082f53debb03",
+                 "sentTextEcho":  "第二轮关联测试：只回复「关联测试 B」这几个字，不要别的话。"
+             },
+    "elapsedMs":  7777
+}
