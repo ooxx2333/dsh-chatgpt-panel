@@ -1,8 +1,8 @@
 {
     "ok":  true,
-    "id":  "ask-5afbd96c-30fb-4785-bd87-d16d1d91da0e",
+    "id":  "ask-1775605e-b970-4aa8-ae79-6cf8f0d9185c",
     "state":  "failed",
-    "requestId":  "accept-20261211-223146-a",
+    "requestId":  "accept-20261211-223340-a",
     "conversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
     "requestedConversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
     "reply":  null,
@@ -10,7 +10,7 @@
     "meta":  {
                  "snapshot":  null
              },
-    "createdAt":  "2026-12-11T14:31:47.353Z",
-    "finishedAt":  "2026-12-11T14:32:32.995Z",
-    "elapsedMs":  45642
+    "createdAt":  "2026-12-11T14:33:40.953Z",
+    "finishedAt":  "2026-12-11T14:34:27.462Z",
+    "elapsedMs":  46509
 }

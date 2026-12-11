@@ -1,52 +1,52 @@
 {
     "ok":  true,
     "pid":  21724,
-    "at":  "2026-12-11T14:31:46.968Z",
+    "at":  "2026-12-11T14:33:40.599Z",
     "asks":  0,
     "active":  0,
     "activeId":  null,
     "client":  {
-                   "lastSeenAt":  "2026-12-11T14:31:46.891Z",
-                   "clientId":  "c-42mkg9vo",
+                   "lastSeenAt":  "2026-12-11T14:33:40.550Z",
+                   "clientId":  "c-5s5xcdma",
                    "webviews":  2,
                    "conversationId":  "",
                    "code":  "b157",
                    "clients":  [
                                    {
-                                       "id":  "c-c0q5eou8",
+                                       "id":  "c-hrbpb5fh",
                                        "code":  "b157",
                                        "webviews":  2,
-                                       "seenAt":  "2026-12-11T14:31:46.708Z"
+                                       "seenAt":  "2026-12-11T14:33:40.135Z"
                                    },
                                    {
-                                       "id":  "c-obo30u7u",
+                                       "id":  "c-vnsun0qi",
                                        "code":  "b156",
                                        "webviews":  2,
-                                       "seenAt":  "2026-12-11T14:31:46.741Z"
+                                       "seenAt":  "2026-12-11T14:33:40.137Z"
                                    },
                                    {
-                                       "id":  "c-lf1qvhfq",
-                                       "code":  "b157",
+                                       "id":  "c-p73mrdrv",
+                                       "code":  "b159",
                                        "webviews":  2,
-                                       "seenAt":  "2026-12-11T14:31:46.741Z"
+                                       "seenAt":  "2026-12-11T14:33:40.137Z"
                                    },
                                    {
-                                       "id":  "c-9q6jjtfq",
+                                       "id":  "c-y11m3hcp",
                                        "code":  "b156",
                                        "webviews":  2,
-                                       "seenAt":  "2026-12-11T14:31:46.818Z"
+                                       "seenAt":  "2026-12-11T14:33:40.269Z"
                                    },
                                    {
-                                       "id":  "c-hspmivok",
-                                       "code":  "b157",
+                                       "id":  "c-3ikylbcs",
+                                       "code":  "b158",
                                        "webviews":  2,
-                                       "seenAt":  "2026-12-11T14:31:46.849Z"
+                                       "seenAt":  "2026-12-11T14:33:40.344Z"
                                    },
                                    {
-                                       "id":  "c-42mkg9vo",
+                                       "id":  "c-5s5xcdma",
                                        "code":  "b157",
                                        "webviews":  2,
-                                       "seenAt":  "2026-12-11T14:31:46.891Z"
+                                       "seenAt":  "2026-12-11T14:33:40.550Z"
                                    }
                                ]
                },
@@ -87,13 +87,13 @@
                           {
                               "id":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
                               "firstSeenAt":  "2026-12-11T13:39:07.935Z",
-                              "lastJobAt":  "2026-12-11T14:27:00.550Z",
-                              "jobs":  9,
+                              "lastJobAt":  "2026-12-11T14:32:32.995Z",
+                              "jobs":  10,
                               "lastTurnKey":  "2eb85953-81a3-4c98-87e2-5f6d8c785bd4",
                               "lastMessageId":  "bb7911f0-86a2-44da-aa5e-0fe32c1eca28",
                               "lastAssistantCount":  2,
                               "lastDoneAt":  "2026-12-11T14:09:15.196Z",
-                              "lastError":  "REPLY_TIMEOUT"
+                              "lastError":  "COMPOSER_TIMEOUT"
                           }
                       ],
     "rollover":  null,

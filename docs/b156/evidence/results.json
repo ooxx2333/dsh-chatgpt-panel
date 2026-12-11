@@ -5,9 +5,9 @@
         "detail":  "clean"
     },
     {
-        "check":  "client-code-b157",
+        "check":  "client-code-b159",
         "ok":  true,
-        "detail":  "client.code=b157"
+        "detail":  "newest client.code=b159"
     },
     {
         "check":  "webviews-open",
@@ -37,7 +37,7 @@
     {
         "check":  "brief-head",
         "ok":  true,
-        "detail":  "head=3706cdc fix(bridge): 只把任务交给 b158 渲染器，旧窗口不再抢任务空等（1.5.7）"
+        "detail":  "head=61d2e80 test(b156): 恢复脚本 BOM（PS 5.1 按 ANSI 读会乱码）"
     },
     {
         "check":  "brief-recent",
@@ -52,7 +52,7 @@
     {
         "check":  "brief-text",
         "ok":  true,
-        "detail":  "chars=721"
+        "detail":  "chars=697"
     },
     {
         "check":  "brief-no-secret",
@@ -62,12 +62,12 @@
     {
         "check":  "ask-accepted",
         "ok":  true,
-        "detail":  "job=ask-5afbd96c-30fb-4785-bd87-d16d1d91da0e"
+        "detail":  "job=ask-1775605e-b970-4aa8-ae79-6cf8f0d9185c"
     },
     {
         "check":  "round-done",
         "ok":  false,
-        "detail":  "state=failed error=COMPOSER_TIMEOUT elapsedMs=45642"
+        "detail":  "state=failed error=COMPOSER_TIMEOUT elapsedMs=46509"
     },
     {
         "check":  "round-reply",
@@ -82,12 +82,12 @@
     {
         "check":  "record-ok",
         "ok":  true,
-        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-223235.md"
+        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-223429.md"
     },
     {
         "check":  "record-file-exists",
         "ok":  true,
-        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-223235.md"
+        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-223429.md"
     },
     {
         "check":  "record-sections",
@@ -107,7 +107,7 @@
     {
         "check":  "cancel-ask-accepted",
         "ok":  true,
-        "detail":  "job=ask-e3726af9-faff-42a6-a0d0-b9feea4f77a3"
+        "detail":  "job=ask-48bd5072-4133-4fff-9883-8b5cd5b6ae1a"
     },
     {
         "check":  "cancel-applied",
@@ -127,7 +127,7 @@
     {
         "check":  "replay-duplicate",
         "ok":  true,
-        "detail":  "id=ask-5afbd96c-30fb-4785-bd87-d16d1d91da0e duplicate=True"
+        "detail":  "id=ask-1775605e-b970-4aa8-ae79-6cf8f0d9185c duplicate=True"
     },
     {
         "check":  "replay-no-new-job",
