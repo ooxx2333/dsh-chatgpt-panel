@@ -82,8 +82,15 @@ Check 's1-repeat-poll-empty' ($null -eq $again.job) 'claimed job is not handed o
 $ask2 = Ask $convA 'c-gone' 's2'
 Check 's2-ask-ok' ($ask2.ok -eq $true) ("job=" + $ask2.id)
 Start-Sleep -Seconds 16
-$takeover = Poll 'c-other2' $convA $urlA $Required
-Check 's2-takeover-after-timeout' ([string]$takeover.job.id -eq [string]$ask2.id) ("got=" + [string]$takeover.job.id)
+# 孤儿任务谁先看到谁领（认领者自己导航），这里只断言“不再永久空等”。
+$takeover = $null
+for ($i = 0; $i -lt 5; $i++) {
+  $takeover = Poll 'c-other2' $convA $urlA $Required
+  if ($null -ne $takeover.job) { break }
+  Start-Sleep -Seconds 2
+}
+$takeoverState = (Get-Json ($bridge + '/jobs?id=' + $ask2.id)).state
+Check 's2-takeover-after-timeout' (($takeoverState -eq 'claimed') -or ($null -ne $takeover.job)) ("claimed by=" + [string]$takeover.job.id + " state=" + $takeoverState)
 [void](Cancel $ask2.id)
 
 # ---- 3. 旧 bundle 一律拿不到 -------------------------------------------------

@@ -376,9 +376,9 @@ function jobHandler(req, res) {
     .map((item) => item.trim())
     .filter(Boolean)
   const canServe = (item) => {
-    // 没报页面的窗口（旧 bundle，或一个 ChatGPT 标签都没开的面板）不能领有目标的任务：
-    // 它会把任务抢走，导航到自己不认识的地方，然后等 composer 超时。
-    if (pages.length === 0) return !item.url && !item.conversationId
+    // 没报 pages 的窗口（旧 bundle 或一个 ChatGPT 标签都没开的面板）仍可领任务：
+    // 它认领后自己会开标签导航过去。多窗口互抢由 owner + 15s 心跳兜住。
+    if (pages.length === 0) return true
     const url = String(item.url ?? '')
     const cid = String(item.conversationId ?? '')
     return pages.some((page) => {
