@@ -55,6 +55,14 @@ $state = Get-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/state')
 # 多窗口：top-level 只记最后一个投票的客户端，按 clients 列表挑最新的那一个。
 $newest = $state.client.clients | Sort-Object { [int](([string]$_.code) -replace '^b', '0') } | Select-Object -Last 1
 $code = if ($newest) { [string]$newest.code } else { [string]$state.client.code }
+# 预检：面板页必须是在线的新 bundle，否则后面的 28 项只会得到一堆假失败。
+$ageSec = 99999
+if ($state.client.lastSeenAt) { $ageSec = [int](([datetime]::UtcNow - ([datetime]$state.client.lastSeenAt).ToUniversalTime()).TotalSeconds) }
+if ($code -notmatch '^b1(69|7[0-9])$' -or $ageSec -gt 150) {
+  Write-Host ("BLOCKED panel-offline :: newest code={0} lastSeen={1} ageSec={2} hidden={3}" -f $code, $state.client.lastSeenAt, $ageSec, $state.client.hidden)
+  Write-Host "重开 DSH 的 ChatGPT 面板标签（或把窗口拉到前台让它重载），再重跑本脚本。"
+  exit 2
+}
 Check 'client-code-b160' ($code -match '^b1(6[0-9]|7[0-9])$') ("newest client.code=$code")
 Check 'webviews-open' ([int]$state.client.webviews -ge 1) ("webviews=" + $state.client.webviews)
 Check 'bridge-idle-before' ([int]$state.active -eq 0) ("active=" + $state.active + " activeId=" + $state.activeId)

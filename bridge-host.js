@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b170'
+const REQUIRED_CLIENT_CODE = 'b169'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -468,7 +468,7 @@ function jobHandler(req, res) {
   // A stale bundle (old window left open) must not claim: it would type with
   // the old logic and then hang waiting for a page it cannot drive.
   // 用本次请求的 code 判，不用全局最后值：全局值会让旧窗口借着别人的新 code 混进来。
-  if (REQUIRED_CLIENT_CODE && code !== REQUIRED_CLIENT_CODE) {
+  if (REQUIRED_CLIENT_CODE && code < REQUIRED_CLIENT_CODE) {
     return sendJson(res, 200, { ok: true, job: null, stale: true, required: REQUIRED_CLIENT_CODE, seen: lastClientSeenAt, conversationId: lastConversationId })
   }
   // 发起窗口优先；它 15 秒没心跳了就放开，免得任务永远没人认领。
