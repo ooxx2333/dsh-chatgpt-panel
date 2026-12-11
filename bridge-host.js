@@ -23,7 +23,7 @@
  *   - rollover bookkeeping: when the client reports a context-limit continuation,
  *     the new conversation id becomes the remembered one.
  */
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -36,11 +36,14 @@ const ROUTES = {
   wait: BASE + '/wait',
   state: BASE + '/state',
   ping: BASE + '/ping',
+  jobs: BASE + '/jobs',
 }
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
 const DIR = join(HOME, 'chatgpt-panel', 'bridge')
 const LOG = join(DIR, 'jobs.ndjson')
+/** Durable conversation ledger (R7.1): survives a DSH restart so turn history is not lost. */
+const LEDGER = join(DIR, 'conversations.json')
 
 const jobs = new Map()
 const MAX_JOBS = 200
@@ -104,23 +107,71 @@ function activeJob() {
   return [...jobs.values()].find((job) => job.state === 'queued' || job.state === 'claimed') ?? null
 }
 
+function ledgerEntry(conversationId) {
+  return (
+    conversations.get(conversationId) ?? {
+      id: conversationId,
+      firstSeenAt: new Date().toISOString(),
+      lastJobAt: null,
+      jobs: 0,
+      /** R7.1: last turn seen in this conversation, so a follow-up can be tied to a turn. */
+      lastTurnKey: null,
+      lastMessageId: null,
+      lastAssistantCount: null,
+      lastDoneAt: null,
+      lastError: null,
+    }
+  )
+}
+
+function saveLedger() {
+  try {
+    mkdirSync(DIR, { recursive: true })
+    writeFileSync(LEDGER, JSON.stringify([...conversations.values()], null, 2))
+  } catch {
+    // Ledger persistence must never break a send.
+  }
+}
+
+function loadLedger() {
+  try {
+    const rows = JSON.parse(readFileSync(LEDGER, 'utf8'))
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (row && typeof row.id === 'string' && row.id !== '') conversations.set(row.id, row)
+    }
+  } catch {
+    // First run, or an unreadable ledger: start empty.
+  }
+}
+
 function remember(conversationId, job) {
   if (!conversationId) return
-  const entry = conversations.get(conversationId) ?? {
-    id: conversationId,
-    firstSeenAt: new Date().toISOString(),
-    lastJobAt: null,
-    jobs: 0,
-  }
+  const entry = ledgerEntry(conversationId)
   entry.lastJobAt = new Date().toISOString()
   entry.jobs += 1
+  const meta = job?.meta ?? null
+  if (job?.state === 'done') {
+    entry.lastDoneAt = entry.lastJobAt
+    entry.lastError = null
+  }
+  if (job?.state === 'failed') entry.lastError = job.error || 'FAILED'
+  if (meta) {
+    if (meta.turnKey) entry.lastTurnKey = String(meta.turnKey).slice(0, 80)
+    if (meta.messageId) entry.lastMessageId = String(meta.messageId).slice(0, 80)
+    const count = Number(meta.assistantCount)
+    if (Number.isFinite(count)) entry.lastAssistantCount = count
+    if (meta.conversationMismatch) entry.lastError = 'CONVERSATION_MISMATCH'
+  }
   conversations.set(conversationId, entry)
   if (conversations.size > 40) {
     const oldest = [...conversations.values()].sort((a, b) => String(a.lastJobAt).localeCompare(String(b.lastJobAt)))[0]
     if (oldest) conversations.delete(oldest.id)
   }
+  saveLedger()
   if (job) log({ event: 'conversation', id: job.id, conversationId })
 }
+
+loadLedger()
 
 function targetOf(body) {
   const conversationId = String(body.conversationId ?? '').trim()
@@ -165,6 +216,20 @@ async function askHandler(req, res) {
         log({ event: 'ask-merged', id: active.id, reason: 'active-identical' })
         return sendJson(res, 200, { ok: true, id: active.id, duplicate: true, state: active.state })
       }
+      // R7.1: one in-flight turn per conversation. A send aimed at a different
+      // conversation is refused instead of being typed into the running thread.
+      const requested = target.conversationId || lastConversationId
+      const current = active.conversationId || lastConversationId
+      if (requested && current && requested !== current) {
+        log({ event: 'ask-conversation-busy', id: active.id, requested, current })
+        return sendJson(res, 409, {
+          ok: false,
+          error: 'CONVERSATION_BUSY',
+          activeId: active.id,
+          activeConversationId: current,
+          requestedConversationId: requested,
+        })
+      }
       return sendJson(res, 409, { ok: false, error: 'BUSY', activeId: active.id })
     }
 
@@ -185,6 +250,9 @@ async function askHandler(req, res) {
       fingerprint: fingerprint(text),
       requestId: requestId === '' ? null : requestId,
       conversationId: target.conversationId,
+      /** What the caller explicitly asked for; used to flag a page-side mismatch at /done. */
+      requestedConversationId: target.conversationId || '',
+      conversationIdSource: target.conversationId ? 'request' : null,
       url: target.url,
       timeoutMs,
       createdAt: new Date().toISOString(),
@@ -236,6 +304,13 @@ function jobHandler(req, res) {
   job.state = 'claimed'
   job.claimedAt = new Date().toISOString()
   job.clientId = lastClientId
+  if (!job.conversationId && lastConversationId) {
+    job.conversationId = lastConversationId
+    job.conversationIdSource = 'page'
+  } else if (job.conversationId && lastConversationId && job.conversationId !== lastConversationId) {
+    job.conversationMismatchAtClaim = { requested: job.conversationId, page: lastConversationId }
+    log({ event: 'claim-conversation-mismatch', id: job.id, requested: job.conversationId, page: lastConversationId })
+  }
   log({ event: 'claim', id: job.id, clientId: job.clientId, conversationId: job.conversationId || null })
   sendJson(res, 200, {
     ok: true,
@@ -247,6 +322,28 @@ function jobHandler(req, res) {
       timeoutMs: job.timeoutMs,
     },
     seen: lastClientSeenAt,
+  })
+}
+
+/** GET /jobs?id= -> the whole job record, including reply text (so pollers don't have to /state -full). */
+function jobsHandler(req, res) {
+  const params = new URL(req.url, 'http://127.0.0.1').searchParams
+  const id = String(params.get('id') ?? '')
+  const job = jobs.get(id)
+  if (!job) return sendJson(res, 404, { ok: false, error: 'UNKNOWN_JOB' })
+  sendJson(res, 200, {
+    ok: true,
+    id: job.id,
+    state: job.state,
+    requestId: job.requestId,
+    conversationId: job.conversationId,
+    requestedConversationId: job.requestedConversationId,
+    reply: job.reply,
+    error: job.error,
+    meta: job.meta,
+    createdAt: job.createdAt,
+    finishedAt: job.finishedAt,
+    elapsedMs: job.finishedAt && job.createdAt ? Date.parse(job.finishedAt) - Date.parse(job.createdAt) : null,
   })
 }
 
@@ -309,7 +406,12 @@ async function doneHandler(req, res) {
     job.meta = body.meta ?? null
 
     const usedConversation = String(job.meta?.conversationId ?? job.conversationId ?? '').trim()
-    if (job.state === 'done' && usedConversation !== '') remember(usedConversation, job)
+    const requestedConversation = String(job.requestedConversationId ?? '').trim()
+    if (requestedConversation && usedConversation && requestedConversation !== usedConversation) {
+      job.meta = { ...(job.meta ?? {}), conversationMismatch: { requested: requestedConversation, actual: usedConversation } }
+      log({ event: 'conversation-mismatch', id: job.id, requested: requestedConversation, actual: usedConversation })
+    }
+    if (usedConversation !== '' && (job.state === 'done' || job.state === 'failed')) remember(usedConversation, job)
 
     // A context-limit continuation re-homes the thread: remember the new one.
     const rollover = job.meta?.contextLimit
@@ -411,6 +513,7 @@ export function installBridge(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.job, handler: jobHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.done, handler: doneHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.wait, handler: waitHandler }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.jobs, handler: jobsHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: stateHandler }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.ping, handler: pingHandler }),
       ]

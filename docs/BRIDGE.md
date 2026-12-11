@@ -102,3 +102,11 @@ ChatGPT 会话超过上下文会提示「对话过长 / 继续新对话」，页
 | 三问三答 | 107 字，三组配置建议逐条对上 |
 | 首版「超时」误报 | 用 `[[peek]]` 查出其实已答（第 4 条 assistant），是固定 120s 上限太短 → 改为按 turnKey 判定 + 上限 600s |
 | 上下文续接 | 宿主/驱动两侧用假页面与单测覆盖（`__test-bridge-host.mjs` 14 项全 PASS）；真实触发待遇到再说 |
+
+## 会话上下文（R7.1，b155 / 1.5.4）
+
+- **归属登记**：`/state` 的 `conversations[]` 每条新增 `lastTurnKey` / `lastMessageId` / `lastAssistantCount` / `lastDoneAt` / `lastError`；驱动半 `/done` 的 `meta` 新增 `assistantCount`，宿主只在收到页面回报后才写进账本，不猜。
+- **账本落盘**：`<DSH_HOME>\chatgpt-panel\bridge\conversations.json`（默认 `%USERPROFILE%\.dsh\...`），DSH 重启后仍在；最多保留 40 个会话。
+- **单会话单任务栅栏**：同一会话已有在飞任务 → `409 BUSY`；任务指向**另一个**会话 → `409 CONVERSATION_BUSY`（带 `activeConversationId` / `requestedConversationId`），不会把消息打进正在跑的那条对话。
+- **偏差标记**：请求里显式给了 `conversationId`、页面实际回报的会话不同 → `meta.conversationMismatch = { requested, actual }`，账本 `lastError=CONVERSATION_MISMATCH`，日志记 `conversation-mismatch`。
+- **查单条任务**：`GET /bridge/jobs?id=<jobId>` 返回完整任务（含 `reply`、`meta`、`elapsedMs`），轮询不需要再拉 `/state?full=1`。

@@ -862,7 +862,7 @@ window.__ModuleLoader__.load({
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b154'
+    const BUILD = 'b155'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
@@ -1618,6 +1618,7 @@ window.__ModuleLoader__.load({
             contextLimit: contextInfo,
             rollovers,
             conversationId: conversationIdOf(extracted.url || ''),
+            assistantCount: snapshot ? snapshot.assistantCount : null,
             sentTextEcho: extracted.userText ? extracted.userText.slice(0, 120) : null,
           },
         })
