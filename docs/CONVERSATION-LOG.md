@@ -92,3 +92,10 @@
 - **GPT 结论**：R7.1 可以收口（PASS）；未发现已证实的串会话/幂等漏洞，但“进程重启后的幂等”和“异常退出/并发重试”仍是验证盲区；R7.2 顺序 = 冻结状态集合/合法转换/终态 → 原子状态转换与失败分类 → 超时/取消/重试/恢复 → 故障注入+并发+持久化验收。
 - **证据**：`docs/r7.1/report.md`、`docs/r7.1/summary.json`、`docs/r7.1/gpt-review.txt`（评审会话 `6b1bfba3-9968-83ee-9ce2-e89f1ba215f2`）。
 
+
+## 2026-12-11 22:06 「启动」按钮（1.5.5 / b156）
+
+- 需求：在面板上做一个「启动」，一键把当前工作打包发给项目会话的 GPT，拿回指导，并把这轮协作落到仓库里。
+- 实现：宿主新增 `/plugins/dsh-chatgpt-panel/collab`：GET `?action=brief` 生成交接包（仓库/分支/HEAD/未提交改动/最近 5 次提交/待办），GET `?action=latest` 读最近一轮指导，POST 记录到 `docs/collab/<时间戳>.md`；客户端在 ChatGPT 卡片里加「协同启动」块：启动 → brief → bridge/ask → 轮询 jobs → 显示指导。
+- 已验证：`collab?action=brief` 返回 200 与完整交接包（repo/branch/HEAD/dirty/conversationId 正确，UTF-8 正常）；`tools/collab-run.ps1` 走同一条链路。
+- 未通过：真实发送。ChatGPT 侧栏页面当前发不出消息——正文停在输入框、send 按钮不出现；强制重发与重新导航均失败（REPLY_TIMEOUT / COMPOSER_TIMEOUT），说明是页面/桥接的发送闸问题，不是交接包数据问题。
