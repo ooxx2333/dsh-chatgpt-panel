@@ -1,13 +1,13 @@
 [
     {
         "check":  "worktree-base",
-        "ok":  false,
-        "detail":  "dirty:  M bridge-host.js\n M client.js\n M index.js\n M tools/b160-bind.ps1\n M tools/r7.2-fault.ps1\n M tools/r7.2-transitions.ps1"
+        "ok":  true,
+        "detail":  "clean"
     },
     {
         "check":  "client-code-b160",
         "ok":  true,
-        "detail":  "newest client.code=b170"
+        "detail":  "newest client.code=b167"
     },
     {
         "check":  "webviews-open",
@@ -37,7 +37,7 @@
     {
         "check":  "brief-head",
         "ok":  true,
-        "detail":  "head=550f604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵"
+        "detail":  "head=a0582c3 test(b156): 预检等待隐藏页面投票（最多 80s），避免旧 bundle 抢先被判离线"
     },
     {
         "check":  "brief-recent",
@@ -52,7 +52,7 @@
     {
         "check":  "brief-text",
         "ok":  true,
-        "detail":  "chars=920"
+        "detail":  "chars=720"
     },
     {
         "check":  "brief-no-secret",
@@ -62,32 +62,32 @@
     {
         "check":  "ask-accepted",
         "ok":  true,
-        "detail":  "job=ask-aa8411e6-663a-4e4f-aaab-c9e300c845e5"
+        "detail":  "job=ask-3c5dc38a-2781-43d7-a151-aea364ad24b5"
     },
     {
         "check":  "round-done",
-        "ok":  false,
-        "detail":  "state=failed error=CONTEXT_LIMIT elapsedMs=55964"
+        "ok":  true,
+        "detail":  "state=done error= elapsedMs=57517"
     },
     {
         "check":  "round-reply",
-        "ok":  false,
-        "detail":  "replyChars=0"
+        "ok":  true,
+        "detail":  "replyChars=1288"
     },
     {
         "check":  "round-conversation",
         "ok":  true,
-        "detail":  "conversationId=6b1c2ca3-c868-83e8-bb65-caa8d19ae509"
+        "detail":  "conversationId=6b1c2d76-bd68-83ee-a157-673de50f7f39"
     },
     {
         "check":  "record-ok",
         "ok":  true,
-        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261212-010527.md"
+        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261212-011220.md"
     },
     {
         "check":  "record-file-exists",
         "ok":  true,
-        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261212-010527.md"
+        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261212-011220.md"
     },
     {
         "check":  "record-sections",
@@ -102,12 +102,12 @@
     {
         "check":  "record-reply-whole",
         "ok":  true,
-        "detail":  "file tail matches reply: 0 chars"
+        "detail":  "file tail matches reply: 1288 chars"
     },
     {
         "check":  "cancel-ask-accepted",
         "ok":  true,
-        "detail":  "job=ask-06a3300f-dcfb-4a0d-b749-43e5fb0f7a5e"
+        "detail":  "job=ask-1d9600c4-31a6-4c7b-bb10-f64e23981cee"
     },
     {
         "check":  "cancel-applied",
@@ -127,16 +127,16 @@
     {
         "check":  "replay-duplicate",
         "ok":  true,
-        "detail":  "id=ask-aa8411e6-663a-4e4f-aaab-c9e300c845e5 duplicate=True"
+        "detail":  "id=ask-3c5dc38a-2781-43d7-a151-aea364ad24b5 duplicate=True"
     },
     {
         "check":  "replay-no-new-job",
         "ok":  true,
-        "detail":  "asks 2 -\u003e 2"
+        "detail":  "asks 8 -\u003e 8"
     },
     {
         "check":  "worktree-no-prod-change",
-        "ok":  false,
-        "detail":  "unexpected:  M bridge-host.js,  M client.js,  M index.js,  M tools/b160-bind.ps1,  M tools/r7.2-fault.ps1,  M tools/r7.2-transitions.ps1"
+        "ok":  true,
+        "detail":  "only docs evidence"
     }
 ]

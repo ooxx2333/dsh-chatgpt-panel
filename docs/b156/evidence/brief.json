@@ -1,9 +1,9 @@
 {
     "ok":  true,
-    "text":  "# DSH → GPT 协作交接包\n\n时间：2026/12/12 01:04:29\n仓库：C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\n分支：prototype/v5.2g366-t71r51-b153\nHEAD：550f604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵\n工作区：9 个文件有未提交改动\n\n最近提交：\n- 550f604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵\n- 03f1238 feat(r7.2): b168 上下文上限续接（发送前/发送后两处 rollover）+ R7.2.4 恢复文档\n- 578a613 test(b156): 工作区基线检查忽略 docs 证据文件\n- a895e1e feat(r7.2): 最小状态机（非法迁移拒绝、终态不可复活）+ 7/7 验收\n- 00c16a3 test(r7.2): 故障注入 11/11（订阅超时 CLAIM_LOST + 发送未知不重发 + DONE 幂等）\n\n未提交改动：\n```\nM bridge-host.js\n M client.js\n M docs/b156/evidence/bridge-state-before.json\n M index.js\n M tools/b160-bind.ps1\n M tools/r7.2-fault.ps1\n M tools/r7.2-transitions.ps1\n?? docs/collab/20261212-010354.md\n?? docs/r7.2/rollover-ok.md\n```\n\n当前待办：\n（未填写；要补充就在仓库 docs/COLLAB-NEXT.md 写一段）\n\n请基于以上状态回答，不要复述交接包：\n1) 下一步该做什么（按优先级，最多 5 条，每条一句话）；\n2) 每一项的验收标准；\n3) 现在不要做什么、有哪些风险。",
+    "text":  "# DSH → GPT 协作交接包\n\n时间：2026/12/12 01:11:20\n仓库：C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\n分支：prototype/v5.2g366-t71r51-b153\nHEAD：a0582c3 test(b156): 预检等待隐藏页面投票（最多 80s），避免旧 bundle 抢先被判离线\n工作区：1 个文件有未提交改动\n\n最近提交：\n- a0582c3 test(b156): 预检等待隐藏页面投票（最多 80s），避免旧 bundle 抢先被判离线\n- 5d6d521 fix(bridge): 接受 \u003e=b169 的客户端（b170 页面未重载时 b169 仍可跑）；b156 加面板在线预检\n- 0b9ec83 docs(r7.2): 阶段报告（2.1–2.4 完成，2.5 待复跑）\n- 7775438 docs(r7.2): R7.2.4 真机续接证据与验收矩阵更新\n- 701437c fix(r7.2): b170 发送被拦时先补一次快照再判续接；协作会话切到干净新会话\n\n未提交改动：\n```\nM docs/b156/evidence/bridge-state-before.json\n```\n\n当前待办：\n（未填写；要补充就在仓库 docs/COLLAB-NEXT.md 写一段）\n\n请基于以上状态回答，不要复述交接包：\n1) 下一步该做什么（按优先级，最多 5 条，每条一句话）；\n2) 每一项的验收标准；\n3) 现在不要做什么、有哪些风险。",
     "repo":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151",
     "branch":  "prototype/v5.2g366-t71r51-b153",
-    "head":  "550f604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵",
+    "head":  "a0582c3 test(b156): 预检等待隐藏页面投票（最多 80s），避免旧 bundle 抢先被判离线",
     "dirty":  true,
-    "conversationId":  "6b1c2ca3-c868-83e8-bb65-caa8d19ae509"
+    "conversationId":  "6b1c2d76-bd68-83ee-a157-673de50f7f39"
 }

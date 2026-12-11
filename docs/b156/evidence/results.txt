@@ -1,33 +1,28 @@
-FAIL	worktree-base	dirty:  M bridge-host.js
- M client.js
- M index.js
- M tools/b160-bind.ps1
- M tools/r7.2-fault.ps1
- M tools/r7.2-transitions.ps1
-PASS	client-code-b160	newest client.code=b170
+PASS	worktree-base	clean
+PASS	client-code-b160	newest client.code=b167
 PASS	webviews-open	webviews=4
 PASS	bridge-idle-before	active=0 activeId=
 PASS	brief-ok	ok=true
 PASS	brief-repo	repo=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
 PASS	brief-branch	branch=prototype/v5.2g366-t71r51-b153
-PASS	brief-head	head=550f604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵
+PASS	brief-head	head=a0582c3 test(b156): 预检等待隐藏页面投票（最多 80s），避免旧 bundle 抢先被判离线
 PASS	brief-recent	recent=5
 PASS	brief-dirty-flag	dirty=True
-PASS	brief-text	chars=920
+PASS	brief-text	chars=720
 PASS	brief-no-secret	no token-like string
-PASS	ask-accepted	job=ask-aa8411e6-663a-4e4f-aaab-c9e300c845e5
-FAIL	round-done	state=failed error=CONTEXT_LIMIT elapsedMs=55964
-FAIL	round-reply	replyChars=0
-PASS	round-conversation	conversationId=6b1c2ca3-c868-83e8-bb65-caa8d19ae509
-PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-010527.md
-PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-010527.md
+PASS	ask-accepted	job=ask-3c5dc38a-2781-43d7-a151-aea364ad24b5
+PASS	round-done	state=done error= elapsedMs=57517
+PASS	round-reply	replyChars=1288
+PASS	round-conversation	conversationId=6b1c2d76-bd68-83ee-a157-673de50f7f39
+PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-011220.md
+PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-011220.md
 PASS	record-sections	headers present
 PASS	record-brief-kept	brief body kept
-PASS	record-reply-whole	file tail matches reply: 0 chars
-PASS	cancel-ask-accepted	job=ask-06a3300f-dcfb-4a0d-b749-43e5fb0f7a5e
+PASS	record-reply-whole	file tail matches reply: 1288 chars
+PASS	cancel-ask-accepted	job=ask-1d9600c4-31a6-4c7b-bb10-f64e23981cee
 PASS	cancel-applied	state=canceled already=
 PASS	cancel-frees-bridge	active=0
 PASS	cancel-idempotent	state=canceled
-PASS	replay-duplicate	id=ask-aa8411e6-663a-4e4f-aaab-c9e300c845e5 duplicate=True
-PASS	replay-no-new-job	asks 2 -> 2
-FAIL	worktree-no-prod-change	unexpected:  M bridge-host.js,  M client.js,  M index.js,  M tools/b160-bind.ps1,  M tools/r7.2-fault.ps1,  M tools/r7.2-transitions.ps1
+PASS	replay-duplicate	id=ask-3c5dc38a-2781-43d7-a151-aea364ad24b5 duplicate=True
+PASS	replay-no-new-job	asks 8 -> 8
+PASS	worktree-no-prod-change	only docs evidence
