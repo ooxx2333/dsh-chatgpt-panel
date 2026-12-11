@@ -1,0 +1,105 @@
+{
+    "ok":  true,
+    "pid":  21724,
+    "at":  "2026-12-11T14:21:58.819Z",
+    "asks":  0,
+    "active":  0,
+    "activeId":  null,
+    "client":  {
+                   "lastSeenAt":  "2026-12-11T14:21:58.738Z",
+                   "clientId":  "c-lf1qvhfq",
+                   "webviews":  2,
+                   "conversationId":  "",
+                   "code":  "b157",
+                   "clients":  [
+                                   {
+                                       "id":  "c-obo30u7u",
+                                       "code":  "b156",
+                                       "webviews":  2,
+                                       "seenAt":  "2026-12-11T14:21:58.733Z"
+                                   },
+                                   {
+                                       "id":  "c-lf1qvhfq",
+                                       "code":  "b157",
+                                       "webviews":  2,
+                                       "seenAt":  "2026-12-11T14:21:58.738Z"
+                                   },
+                                   {
+                                       "id":  "c-hspmivok",
+                                       "code":  "b157",
+                                       "webviews":  2,
+                                       "seenAt":  "2026-12-11T14:21:57.849Z"
+                                   },
+                                   {
+                                       "id":  "c-vnsun0qi",
+                                       "code":  "b156",
+                                       "webviews":  2,
+                                       "seenAt":  "2026-12-11T14:21:58.135Z"
+                                   },
+                                   {
+                                       "id":  "c-y11m3hcp",
+                                       "code":  "b156",
+                                       "webviews":  2,
+                                       "seenAt":  "2026-12-11T14:21:58.263Z"
+                                   },
+                                   {
+                                       "id":  "c-c0q5eou8",
+                                       "code":  "b157",
+                                       "webviews":  2,
+                                       "seenAt":  "2026-12-11T14:21:58.716Z"
+                                   }
+                               ]
+               },
+    "conversations":  [
+                          {
+                              "id":  "6b1ad9b7-e570-83ec-8229-082f53debb03",
+                              "firstSeenAt":  "2026-12-11T13:26:19.353Z",
+                              "lastJobAt":  "2026-12-11T13:26:24.845Z",
+                              "jobs":  4,
+                              "lastTurnKey":  null,
+                              "lastMessageId":  null,
+                              "lastAssistantCount":  null,
+                              "lastDoneAt":  null,
+                              "lastError":  "DRAFT_PRESENT"
+                          },
+                          {
+                              "id":  "6b1bfa1f-ca00-83ee-9956-0ca9dff8cfd6",
+                              "firstSeenAt":  "2026-12-11T13:27:00.988Z",
+                              "lastJobAt":  "2026-12-11T13:30:30.022Z",
+                              "jobs":  7,
+                              "lastTurnKey":  "55a34700-2bc5-4259-8c26-b9ce1025d30c",
+                              "lastMessageId":  "ef613e87-0169-4206-bda2-48791a001860",
+                              "lastAssistantCount":  5,
+                              "lastDoneAt":  "2026-12-11T13:28:28.617Z",
+                              "lastError":  "CONTEXT_LIMIT"
+                          },
+                          {
+                              "id":  "6b1bfba3-9968-83ee-9ce2-e89f1ba215f2",
+                              "firstSeenAt":  "2026-12-11T13:33:41.422Z",
+                              "lastJobAt":  "2026-12-11T13:33:41.422Z",
+                              "jobs":  1,
+                              "lastTurnKey":  "fbd4dff6-ecb3-44b0-9304-00a647257960",
+                              "lastMessageId":  "a5307094-7eb1-410e-8314-df554d08d41e",
+                              "lastAssistantCount":  1,
+                              "lastDoneAt":  "2026-12-11T13:33:41.422Z",
+                              "lastError":  null
+                          },
+                          {
+                              "id":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
+                              "firstSeenAt":  "2026-12-11T13:39:07.935Z",
+                              "lastJobAt":  "2026-12-11T14:09:15.196Z",
+                              "jobs":  8,
+                              "lastTurnKey":  "2eb85953-81a3-4c98-87e2-5f6d8c785bd4",
+                              "lastMessageId":  "bb7911f0-86a2-44da-aa5e-0fe32c1eca28",
+                              "lastAssistantCount":  2,
+                              "lastDoneAt":  "2026-12-11T14:09:15.196Z",
+                              "lastError":  null
+                          }
+                      ],
+    "rollover":  null,
+    "lastJob":  null,
+    "recent":  [
+
+               ],
+    "log":  "C:\\Users\\123\\.dsh\\chatgpt-panel\\bridge\\jobs.ndjson"
+}

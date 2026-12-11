@@ -1,0 +1,27 @@
+# DSH → GPT 协作交接包
+
+时间：2026/12/11 22:21:59
+仓库：C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
+分支：prototype/v5.2g366-t71r51-b153
+HEAD：2563794 fix(b156-test): 修掉 Check 调用里多余的右括号
+工作区：1 个文件有未提交改动
+
+最近提交：
+- 2563794 fix(b156-test): 修掉 Check 调用里多余的右括号
+- adeb4aa test(b156): 启动按钮端到端验收脚本（brief->GPT->落盘->强制关闭->幂等）
+- d7692b6 feat(collab): b157 启动支持粘贴项目/会话链接，新增「强制关闭」取消本轮（1.5.6）
+- 51e047f docs(collab): 启动按钮端到端联调一轮（交接包->GPT 指导->落盘）
+- 97e941b docs(collab): 启动按钮工具脚本与协作日志（1.5.5）
+
+未提交改动：
+```
+?? docs/b156/
+```
+
+当前待办：
+（未填写；要补充就在仓库 docs/COLLAB-NEXT.md 写一段）
+
+请基于以上状态回答，不要复述交接包：
+1) 下一步该做什么（按优先级，最多 5 条，每条一句话）；
+2) 每一项的验收标准；
+3) 现在不要做什么、有哪些风险。

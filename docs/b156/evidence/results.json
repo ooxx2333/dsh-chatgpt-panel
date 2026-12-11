@@ -1,0 +1,142 @@
+[
+    {
+        "check":  "worktree-base",
+        "ok":  true,
+        "detail":  "clean"
+    },
+    {
+        "check":  "client-code-b157",
+        "ok":  true,
+        "detail":  "client.code=b157"
+    },
+    {
+        "check":  "webviews-open",
+        "ok":  true,
+        "detail":  "webviews=2"
+    },
+    {
+        "check":  "bridge-idle-before",
+        "ok":  true,
+        "detail":  "active=0 activeId="
+    },
+    {
+        "check":  "brief-ok",
+        "ok":  true,
+        "detail":  "ok=true"
+    },
+    {
+        "check":  "brief-repo",
+        "ok":  true,
+        "detail":  "repo=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151"
+    },
+    {
+        "check":  "brief-branch",
+        "ok":  true,
+        "detail":  "branch=prototype/v5.2g366-t71r51-b153"
+    },
+    {
+        "check":  "brief-head",
+        "ok":  true,
+        "detail":  "head=2563794 fix(b156-test): 修掉 Check 调用里多余的右括号"
+    },
+    {
+        "check":  "brief-recent",
+        "ok":  true,
+        "detail":  "recent=5"
+    },
+    {
+        "check":  "brief-dirty-flag",
+        "ok":  true,
+        "detail":  "dirty=True"
+    },
+    {
+        "check":  "brief-text",
+        "ok":  true,
+        "detail":  "chars=664"
+    },
+    {
+        "check":  "brief-no-secret",
+        "ok":  true,
+        "detail":  "no token-like string"
+    },
+    {
+        "check":  "ask-accepted",
+        "ok":  true,
+        "detail":  "job=ask-db1252b9-eaf4-4630-b7c4-f42f62e9bdd8"
+    },
+    {
+        "check":  "round-done",
+        "ok":  false,
+        "detail":  "state=failed error=REPLY_TIMEOUT elapsedMs=301356"
+    },
+    {
+        "check":  "round-reply",
+        "ok":  false,
+        "detail":  "replyChars=0"
+    },
+    {
+        "check":  "round-conversation",
+        "ok":  true,
+        "detail":  "conversationId=6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d"
+    },
+    {
+        "check":  "record-ok",
+        "ok":  true,
+        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-222700.md"
+    },
+    {
+        "check":  "record-file-exists",
+        "ok":  true,
+        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-222700.md"
+    },
+    {
+        "check":  "record-sections",
+        "ok":  true,
+        "detail":  "headers present"
+    },
+    {
+        "check":  "record-brief-kept",
+        "ok":  true,
+        "detail":  "brief body kept"
+    },
+    {
+        "check":  "record-reply-whole",
+        "ok":  true,
+        "detail":  "file tail matches reply: 0 chars"
+    },
+    {
+        "check":  "cancel-ask-accepted",
+        "ok":  true,
+        "detail":  "job=ask-e1062e39-aeda-4fcf-9236-d7b1ae6bc4f0"
+    },
+    {
+        "check":  "cancel-applied",
+        "ok":  true,
+        "detail":  "state=canceled already="
+    },
+    {
+        "check":  "cancel-frees-bridge",
+        "ok":  true,
+        "detail":  "active=0"
+    },
+    {
+        "check":  "cancel-idempotent",
+        "ok":  true,
+        "detail":  "state=canceled"
+    },
+    {
+        "check":  "replay-duplicate",
+        "ok":  true,
+        "detail":  "id=ask-db1252b9-eaf4-4630-b7c4-f42f62e9bdd8 duplicate=True"
+    },
+    {
+        "check":  "replay-no-new-job",
+        "ok":  true,
+        "detail":  "asks 2 -\u003e 2"
+    },
+    {
+        "check":  "worktree-no-prod-change",
+        "ok":  true,
+        "detail":  "only docs evidence"
+    }
+]

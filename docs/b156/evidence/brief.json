@@ -1,0 +1,9 @@
+{
+    "ok":  true,
+    "text":  "# DSH → GPT 协作交接包\n\n时间：2026/12/11 22:21:59\n仓库：C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\n分支：prototype/v5.2g366-t71r51-b153\nHEAD：2563794 fix(b156-test): 修掉 Check 调用里多余的右括号\n工作区：1 个文件有未提交改动\n\n最近提交：\n- 2563794 fix(b156-test): 修掉 Check 调用里多余的右括号\n- adeb4aa test(b156): 启动按钮端到端验收脚本（brief-\u003eGPT-\u003e落盘-\u003e强制关闭-\u003e幂等）\n- d7692b6 feat(collab): b157 启动支持粘贴项目/会话链接，新增「强制关闭」取消本轮（1.5.6）\n- 51e047f docs(collab): 启动按钮端到端联调一轮（交接包-\u003eGPT 指导-\u003e落盘）\n- 97e941b docs(collab): 启动按钮工具脚本与协作日志（1.5.5）\n\n未提交改动：\n```\n?? docs/b156/\n```\n\n当前待办：\n（未填写；要补充就在仓库 docs/COLLAB-NEXT.md 写一段）\n\n请基于以上状态回答，不要复述交接包：\n1) 下一步该做什么（按优先级，最多 5 条，每条一句话）；\n2) 每一项的验收标准；\n3) 现在不要做什么、有哪些风险。",
+    "repo":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151",
+    "branch":  "prototype/v5.2g366-t71r51-b153",
+    "head":  "2563794 fix(b156-test): 修掉 Check 调用里多余的右括号",
+    "dirty":  true,
+    "conversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d"
+}
