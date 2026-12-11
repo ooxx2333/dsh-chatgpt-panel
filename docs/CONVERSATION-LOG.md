@@ -63,6 +63,14 @@
 - **缺口**：scan 输出目前只有计数，没有把 `turnKey` 列表吐出来；`turnKey` 只在每条 job 的 `meta` 里。R6.3 要把 `turnKey`/`assistantMessageId` 并入 scan 输出，才算满足上面的验收标准。
 - **原始数据**：`plugins-src/dsh-chatgpt-panel-r7/probe/pilot/bridge-scan.json`（不在本仓库）
 
+### 20:43 重启后自检（b153 首次上线）
+
+- **背景**：b153（1.5.2）加了独立心跳与卡死自愈，重启 DSH 后第一次真机验证。
+- **心跳**：`client.lastSeenAt` 两次取值 `2026-12-11T12:43:31.941Z` → `2026-12-11T12:43:36.940Z`（4 秒后仍在变），`code=b153`，`webviews=1`，宿主 `pid=26208`。
+- **发出**：`[[force]] 桥接自检：请只回复「面板桥接 OK」这五个字，不要别的。`
+- **回复**：`面板桥接 OK`，`meta.elapsedMs=4731`，`turnKey=428d1e61-244e-4dbb-9908-494ebb2ff921`。
+- **意义**：b153 的两处新机制（`/ping` 心跳、总预算兜底）没有破坏原有往返；端口 `49237`。
+
 ### 页面侧上下文（二手，来自 20:35 的草稿与扫描，未经本仓库复核）
 
 - 仓库 `ooxx2333/dsh-chatgpt-panel`，分支 `prototype/v5.2g366-t71r51-host-route-turnkey`，基线 SHA `d3b02ff75c348bd8e37e11dc7812b5b2f3a439c8`，当时版本 `0.7.1`；
