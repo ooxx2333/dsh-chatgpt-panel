@@ -56,10 +56,23 @@ $state = Get-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/state')
 $newest = $state.client.clients | Sort-Object { [int](([string]$_.code) -replace '^b', '0') } | Select-Object -Last 1
 $code = if ($newest) { [string]$newest.code } else { [string]$state.client.code }
 # 预检：面板页必须是在线的新 bundle，否则后面的 28 项只会得到一堆假失败。
+# 隐藏页面约 1 分钟才投票一次，最多等 80s 让它露头（多窗口时它可能刚好被挤出最近列表）。
+function BestCode($st) {
+  $codes = @($st.client.clients | ForEach-Object { [string]$_.code })
+  if ($st.client.code) { $codes += [string]$st.client.code }
+  $best = $codes | Where-Object { $_ -match '^b\d+$' } | Sort-Object { [int]($_ -replace '^b','') } | Select-Object -Last 1
+  return [string]$best
+}
+$bestCode = BestCode $state
+for ($i = 0; $i -lt 8 -and -not ($bestCode -match '^b1(69|7[0-9])$'); $i++) {
+  Start-Sleep -Seconds 10
+  $state = Get-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/state')
+  $bestCode = BestCode $state
+}
 $ageSec = 99999
 if ($state.client.lastSeenAt) { $ageSec = [int](([datetime]::UtcNow - ([datetime]$state.client.lastSeenAt).ToUniversalTime()).TotalSeconds) }
-if ($code -notmatch '^b1(69|7[0-9])$' -or $ageSec -gt 150) {
-  Write-Host ("BLOCKED panel-offline :: newest code={0} lastSeen={1} ageSec={2} hidden={3}" -f $code, $state.client.lastSeenAt, $ageSec, $state.client.hidden)
+if ($bestCode -notmatch '^b1(69|7[0-9])$' -or $ageSec -gt 150) {
+  Write-Host ("BLOCKED panel-offline :: best code={0} lastSeen={1} ageSec={2} hidden={3}" -f $bestCode, $state.client.lastSeenAt, $ageSec, $state.client.hidden)
   Write-Host "重开 DSH 的 ChatGPT 面板标签（或把窗口拉到前台让它重载），再重跑本脚本。"
   exit 2
 }
