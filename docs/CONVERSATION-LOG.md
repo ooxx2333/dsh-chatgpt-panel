@@ -1,4 +1,4 @@
-# 跟 ChatGPT 的交流记录（对话桥接的“外脑存档”）
+﻿# 跟 ChatGPT 的交流记录（对话桥接的“外脑存档”）
 
 这份文件是**跟侧栏 ChatGPT 来回的正式记录**，按时间倒序或正序追加都行，但每条要能在 git 里查到。目的有三个：
 
@@ -107,3 +107,11 @@
 - b160 多窗口绑定回归 11/11（\	ools/b160-bind.ps1\）：发起窗口优先、孤儿任务 15s 接管、旧 bundle 拒绝、无目标会话窗口拒绝、重复轮询不重发。
 - 「COM 超时」= webview 不走进程环境代理导致的 chrome-error；b165 \ensureSystemProxy\ 修复，证据见 \docs/b156/report.md\。
 - 新增 \docs/b160/diff-review.md\（b161–b166 逐文件审查）、\docs/r7.2/state-machine.md\（R7.2.1 设计稿）。
+
+## 2026-12-12 00:38 b160 claimPolicy 收口（1.5.15 / b166）
+
+- 按 GPT 意见补最后一块：`owner=null` 不再等于 `owner=any`。`/ask` 新增 `claimPolicy`：`window-bound`（只认发起窗口，面板「启动」用）、`headless`（外部脚本，任意在线窗口可领）；无 `clientId` 且不声明 → `400 CLAIM_POLICY_REQUIRED`。
+- `/job` 只下发策略合法任务，接管记录 `takenOverFrom`；`/jobs` 回传 `claimPolicy/owner/takenOverFrom` 供审计。
+- 工具脚本统一显式声明（`b156-accept`/`r7.1`/`r6.3`/`collab-run` 用 headless，`b160-bind` 按 owner 自动选）。
+- 回归：`b160-bind` 16/16（新增 s5 拒绝未声明、s6 headless 任意窗口可领、s7 window-bound 落库）；`b156-accept` 在干净工作区 28/28 PASS（真实一轮 1546 字，落盘/取消/幂等全过）。
+- 提交 `47252a3`；b160 由此可以冻结，下一步按 GPT 顺序进 R7.2.2 故障注入。

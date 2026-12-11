@@ -1,52 +1,52 @@
 {
     "ok":  true,
     "pid":  21724,
-    "at":  "2026-12-11T16:32:37.540Z",
-    "asks":  10,
+    "at":  "2026-12-11T16:33:22.214Z",
+    "asks":  12,
     "active":  0,
     "activeId":  null,
     "client":  {
-                   "lastSeenAt":  "2026-12-11T16:32:35.090Z",
-                   "clientId":  "c-anywin",
-                   "webviews":  1,
-                   "conversationId":  "testb160-003218-b",
-                   "code":  "b166",
+                   "lastSeenAt":  "2026-12-11T16:32:44.070Z",
+                   "clientId":  "c-5hjdq8oq",
+                   "webviews":  4,
+                   "conversationId":  "",
+                   "code":  "b164",
                    "clients":  [
                                    {
-                                       "id":  "c-other",
-                                       "code":  "b166",
-                                       "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:32:18.787Z"
+                                       "id":  "c-lf1qvhfq",
+                                       "code":  "b157",
+                                       "webviews":  4,
+                                       "seenAt":  "2026-12-11T16:32:44.066Z"
                                    },
                                    {
-                                       "id":  "c-owner",
-                                       "code":  "b166",
-                                       "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:32:18.822Z"
+                                       "id":  "c-hspmivok",
+                                       "code":  "b157",
+                                       "webviews":  4,
+                                       "seenAt":  "2026-12-11T16:32:44.067Z"
                                    },
                                    {
-                                       "id":  "c-owner3",
-                                       "code":  "b166",
-                                       "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:32:34.972Z"
+                                       "id":  "c-24ee04jo",
+                                       "code":  "b162",
+                                       "webviews":  4,
+                                       "seenAt":  "2026-12-11T16:32:44.067Z"
                                    },
                                    {
-                                       "id":  "c-wrongpage",
-                                       "code":  "b166",
-                                       "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:32:35.019Z"
+                                       "id":  "c-funfyvt6",
+                                       "code":  "b161",
+                                       "webviews":  4,
+                                       "seenAt":  "2026-12-11T16:32:44.067Z"
                                    },
                                    {
-                                       "id":  "c-rightpage",
-                                       "code":  "b166",
-                                       "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:32:35.034Z"
+                                       "id":  "c-tu24akkn",
+                                       "code":  "b163",
+                                       "webviews":  4,
+                                       "seenAt":  "2026-12-11T16:32:44.069Z"
                                    },
                                    {
-                                       "id":  "c-anywin",
-                                       "code":  "b166",
-                                       "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:32:35.090Z"
+                                       "id":  "c-5hjdq8oq",
+                                       "code":  "b164",
+                                       "webviews":  4,
+                                       "seenAt":  "2026-12-11T16:32:44.070Z"
                                    }
                                ]
                },
@@ -163,7 +163,13 @@
                           }
                       ],
     "rollover":  null,
-    "lastJob":  null,
+    "lastJob":  {
+                    "id":  "ask-85f13ef0-c807-4474-8661-acf0b347becf",
+                    "finishedAt":  "2026-12-11T16:33:14.074Z",
+                    "chars":  1546,
+                    "head":  "一、下一步工作（按优先级） 当前首要任务不是继续开发，而是审查这 10 个未提交文件。 目前已经同时涉及生产代码、测试脚本和协作工具，必须先划清边界。 优先级 工作项 验收标准 P0 审查工作区全部改动 逐文件检查 diff，分类为生产代码、测试、工具、证据；确认修改原因及是否存在意外改动。 P1 b160 owner",
+                    "error":  null
+                },
     "recent":  [
 
                ],

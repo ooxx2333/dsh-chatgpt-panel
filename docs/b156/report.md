@@ -1,4 +1,4 @@
-# b156「启动」按钮端到端验收报告
+﻿# b156「启动」按钮端到端验收报告
 
 - 验收对象：面板「启动」按钮 = 交接包(`GET /collab?action=brief`) → GPT 一轮(`/bridge/ask`) → 落盘(`POST /collab`) → 面板展示指导。
 - 验收脚本：`tools/b156-accept.ps1`（28 项检查，脚本自带真实一轮，不是 mock）。
@@ -49,3 +49,7 @@
 - `docs/b156/evidence/brief.json`、`job-round.json`、`job-cancel.json`、`bridge-state-before.json`：原始响应。
 - `docs/collab/20261212-002601.md`：本轮真实交接记录（GPT 段完整）。
 - `docs/b160/diff-review.md`：b161–b166 逐文件改动审查。
+
+## 复跑（2026-12-12 00:36，1.5.15 / b166 + claimPolicy）
+
+干净工作区复跑 28/28 PASS：真实一轮 1546 字、`record-reply-whole` 通过、cancel/幂等通过、工作区复核通过。工具脚本自此显式带 `claimPolicy='headless'`，判定逻辑未变。
