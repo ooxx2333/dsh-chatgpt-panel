@@ -127,3 +127,13 @@
 - `/done` 对未认领任务返回 400 `INVALID_TRANSITION`，不再静默改状态、不再写 reply。
 - `tools/r7.2-transitions.ps1`：7/7（未认领 /done 被拒、终态幂等、终态不可再认领、取消后不复活）。
 - 回归：`r7.2-fault` 11/11、`b156-accept` 28/28（干净树）。
+## 2026-12-12 01:08 R7.2.4 恢复路径：上下文上限自动续接（真机 PASS）
+
+- **根因**：满窗口横幅按钮文案是「新聊天 / 开启新聊天」，客户端续接正则只认「继续/接续/新对话/新会话」，点不到按钮，任务以 `CONTEXT_LIMIT` 失败。
+- **修法**（`client.js` b168–b170）：正则补词；`runJob` 在「发送未被观察到」时先等 1.5s 补一次快照（横幅常晚半拍），发现 `contextLimit` 就点续接 → 等 URL 换到新会话 → 重新落输入框发送；发送后路径同样保留续接，上限 2 次。
+- **真机验证**：任务 `ask-95e20b77-a4e7-42bf-9bb3-ed6cae31dfd4` 对满窗口会话 `6b1bfcf5…` 发送 → `done`，`reply=OK`，`rollovers=1`，自动落到新会话 `6b1c2ca3…`。证据见 `docs/r7.2/rollover-ok.md`。
+- **附带修复**：窗口最小化时 Electron 把页面计时器节流到约 1 次/分钟，45s 的失联阈值会把正常任务误判 `CLIENT_STALLED`；b169 起 `/ping` 上报 `hidden`、`/state.client.hidden` 可见、阈值放宽到 90s。
+- **协作会话搬迁**：`6b1bfcf5…` 已满，b156 验收先 26/28（`SEND_NOT_OBSERVED`），换到续接产生的新会话后又 24/28（`CONTEXT_LIMIT`，继承摘要仍太满）；最终新建干净会话 `6b1c2d76-bd68-83ee-a157-673de50f7f39`（`ask-a49b4134…` → `done` `OK`），`DEFAULTS.collabConversationId` 已指向它。
+- **协议层回归**：`r7.2-transitions` 7/7、`r7.2-fault` 11/11（b170 复跑）。
+- 提交 `03f1238`、`550f604`、`701437c`（1.5.18–1.5.20），已推 main。
+- **待办**：面板页当前只有 b156–b167 的旧 bundle 在轮询（窗口最小化，新页面没加载 b170），b156 28/28 与 b160 16/16 需用户把面板标签重开一次再复跑。
