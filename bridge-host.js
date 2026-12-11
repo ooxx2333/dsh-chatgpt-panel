@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b168'
+const REQUIRED_CLIENT_CODE = 'b169'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -68,6 +68,8 @@ let lastClientWebviews = null
 let lastConversationId = ''
 /** Code tag the renderer reports, so a stale bundle is visible from /state. */
 let lastClientCode = ''
+/** Whether the panel page is hidden (Electron throttles timers on hidden pages to ~1/min). */
+let lastClientHidden = null
 /** clientId -> { code, webviews, seenAt } for the last few pollers (stale bundles are visible here). */
 const seenClients = new Map()
 let lastRollover = null
@@ -545,6 +547,7 @@ async function pingHandler(req, res) {
     lastClientId = clientId
     if (body.webviews !== undefined) lastClientWebviews = Number(body.webviews) || 0
     if (body.code !== undefined) lastClientCode = String(body.code ?? '').slice(0, 16)
+    if (body.hidden !== undefined) lastClientHidden = body.hidden === true
     if (body.conv !== undefined) {
       const conv = String(body.conv ?? '')
       if (conv !== lastConversationId) {
@@ -562,7 +565,7 @@ async function pingHandler(req, res) {
 }
 
 /** A claimed job whose renderer stopped pinging is dead: fail it instead of waiting forever. */
-const STALL_MS = 45_000
+const STALL_MS = 90_000
 
 function sweepStalls() {
   const job = activeJob()
@@ -578,7 +581,8 @@ function sweepStalls() {
     idleMs,
     lastSeenAt: lastClientSeenAt,
     claimedAt: job.claimedAt,
-    hint: '渲染端不再心跳：重开面板或重启 DSH；这一单不会自己恢复',
+    clientHidden: lastClientHidden,
+    hint: '渲染端不再心跳：重开面板或重启 DSH；这一单不会自己恢复（窗口最小化时 Electron 会把轮询节流到约 1 分钟/次）',
   }
   log({ event: 'stalled', id: job.id, idleMs })
 }
@@ -709,6 +713,7 @@ function stateHandler(req, res) {
       webviews: lastClientWebviews,
       conversationId: lastConversationId,
       code: lastClientCode,
+      hidden: lastClientHidden,
       clients: [...seenClients.entries()].map(([id, item]) => ({ id, ...item })),
     },
     conversations: [...conversations.values()].slice(-10),

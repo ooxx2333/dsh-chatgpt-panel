@@ -2,7 +2,7 @@
     {
         "check":  "f1-claimed-by-owner",
         "ok":  true,
-        "detail":  "job=ask-f80f87e5-4c5f-4bb0-84e7-6a379ab8dc87"
+        "detail":  "job=ask-9cd784a6-688c-4b59-bc16-7805af08df30"
     },
     {
         "check":  "f1-claim-lost-after-timeout",
@@ -17,7 +17,7 @@
     {
         "check":  "f1-next-job-claimable",
         "ok":  true,
-        "detail":  "job=ask-4178f9f6-dd5f-4334-9fe2-fceffbc2da52"
+        "detail":  "job=ask-e7ab2296-9666-4c0c-bb24-7c467b4bc13c"
     },
     {
         "check":  "f1-next-job-cancel",
@@ -32,7 +32,7 @@
     {
         "check":  "f2-no-auto-resend",
         "ok":  true,
-        "detail":  "replay=ask-89c25544-b4a4-46c0-89d5-36a5a1510e32 asks 5-\u003e5"
+        "detail":  "replay=ask-a55c2b4b-5222-4787-b386-74a31e9a1bea asks 5-\u003e5"
     },
     {
         "check":  "f2-replay-shows-failed",

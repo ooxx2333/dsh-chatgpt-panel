@@ -44,7 +44,20 @@ contextInfo = { ...stuck, oldConversationId, newConversationId, newUrl }
 `failed / CLIENT_STALLED`，`meta={idleMs, lastSeenAt, claimedAt, hint}`。
 「渲染端不再心跳：重开面板或重启 DSH；这一单不会自己恢复」。
 
-## 4. 已知未闭环
+## 4. 「窗口最小化 → 面板停摆」的诊断（b169）
+
+2026-12-12 00:54–01:05 连续三次续接验收都失败在 `CLIENT_STALLED`，不是续接逻辑的错：
+
+- `/state.client.hidden`（b169 新增，页面每 3s 心跳带上 `document.visibilityState`）
+  在 01:00 时为 `true`：DSH 主窗口被最小化/切到后台。
+- 页面不可见后 Chromium 把计时器节流到约 **1 次/分钟**：`/state.client.lastSeenAt`
+  恰好每 60s 跳一次（16:58:44 → 16:59:44 → 17:00:43）。
+- 旧阈值 `STALL_MS=45s` 于是把每个认领中的任务判成 `CLIENT_STALLED`；b169 把阈值放宽到
+  **90s**，并在 `meta.clientHidden` 里带上页面是否可见，`/state` 也暴露 `hidden`，
+  下次一眼能分辨「渲染端真的死了」还是「窗口被最小化了」。
+- 结论：真机验收必须让 DSH 窗口保持前台；协议层测试（不依赖页面）不受影响。
+
+## 5. 已知未闭环
 
 - b168 的续接代码只过了语法检查与协议层测试，**尚未在真实满窗口会话上跑通**
   （2026-12-12 00:54 起 DSH 面板 webview 在轮询约 10 秒后失联，b164/b168 交替，

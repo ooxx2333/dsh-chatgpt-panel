@@ -1,7 +1,7 @@
 ﻿# R7.2.3 状态机：非法转换必须被拒绝，终态不得复活
 param(
   [string]$Base = 'http://127.0.0.1:59830',
-  [string]$Required = 'b168'
+  [string]$Required = 'b169'
 )
 
 $ErrorActionPreference = 'Stop'

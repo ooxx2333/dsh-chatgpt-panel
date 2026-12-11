@@ -12,7 +12,7 @@
     {
         "check":  "t2-claimed",
         "ok":  true,
-        "detail":  "job=ask-e5b88e91-8f5b-49ad-97ca-44bdf28360e8"
+        "detail":  "job=ask-250f80f3-9995-4061-a370-ac2cd2c8bee2"
     },
     {
         "check":  "t2-done-ok",

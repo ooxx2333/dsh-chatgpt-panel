@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b168';
+    const BUILD = 'b169';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -2056,6 +2056,7 @@ window.__ModuleLoader__.load({
           webviews: all.length,
           conv: all.length > 0 ? conversationIdOf(all[0].url) : '',
           code: BUILD,
+          hidden: document.visibilityState === 'hidden',
         }).catch(() => {})
       } catch {
         // heartbeat must never throw
@@ -2067,6 +2068,7 @@ window.__ModuleLoader__.load({
       if (pingTimer !== null) clearInterval(pingTimer)
       pingTimer = setInterval(ping, 3000)
       void ping()
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void ping() })
       if (timer !== null) clearInterval(timer)
       timer = setInterval(tick, POLL_MS)
       void tick()
