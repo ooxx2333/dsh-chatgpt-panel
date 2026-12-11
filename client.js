@@ -862,7 +862,7 @@ window.__ModuleLoader__.load({
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b153'
+    const BUILD = 'b154'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
@@ -1187,6 +1187,86 @@ window.__ModuleLoader__.load({
       };
     })()`
 
+    // Per-turn correlation snapshot (R6.3): every turn row carries its turnKey,
+    // the assistant message id and the basis on which they were tied together.
+    // Text is never returned — only a cheap hash and a length — so evidence can
+    // be committed without leaking conversation content.
+    const TURN_SCAN = `(() => {
+      const hash = (s) => {
+        let h = 5381;
+        for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+        return h.toString(16).padStart(8, '0');
+      };
+      const norm = (s) => String(s || '').replace(/\\s+/g, ' ').trim();
+      const turns = Array.from(document.querySelectorAll('[data-turn-key]'));
+      const rows = turns.map((turn, index) => {
+        const turnKey = turn.getAttribute('data-turn-key');
+        const userBubble = turn.querySelector('[data-user-message-bubble]');
+        const userText = userBubble ? norm(userBubble.innerText || '') : '';
+        const assistants = Array.from(turn.querySelectorAll('[data-chatgpt-assistant-response]'));
+        const finals = assistants.filter((node) => node.hasAttribute('data-final-response'));
+        const node = finals[finals.length - 1] || null;
+        const body = node ? (node.querySelector('[data-markdown-text-style="assistant-message"]') || node) : null;
+        const idNode = node ? node.querySelector('[data-chatgpt-selection-message-id]') : null;
+        const owner = node ? node.closest('[data-turn-key]') : null;
+        const ownerKey = owner ? owner.getAttribute('data-turn-key') : null;
+        const basis = [];
+        if (userBubble) basis.push('user.owner===turn');
+        if (node) {
+          basis.push('assistant.owner===turn=' + (userBubble && ownerKey === turnKey));
+          basis.push('messageId<-data-chatgpt-selection-message-id');
+        }
+        return {
+          index,
+          turnKey,
+          user: userBubble ? { len: userText.length, hash: hash(userText) } : null,
+          assistant: node ? {
+            len: norm(body.innerText || '').length,
+            hash: hash(norm(body.innerText || '')),
+            messageId: idNode ? idNode.getAttribute('data-chatgpt-selection-message-id') : null,
+            final: node.hasAttribute('data-final-response'),
+            streaming: node.getAttribute('data-is-streaming')
+          } : null,
+          assistantCount: assistants.length,
+          sameTurn: !!userBubble && !!node && ownerKey === turnKey,
+          basis
+        };
+      });
+      const idCounts = {};
+      rows.forEach((row) => {
+        const id = row.assistant && row.assistant.messageId;
+        if (id) idCounts[id] = (idCounts[id] || 0) + 1;
+      });
+      rows.forEach((row) => {
+        const id = row.assistant && row.assistant.messageId;
+        if (id && idCounts[id] > 1) row.assistant.duplicateMessageId = true;
+      });
+      const turnKeys = rows.map((row) => row.turnKey);
+      const assistantNodes = Array.from(document.querySelectorAll('[data-chatgpt-assistant-response]'));
+      return {
+        url: location.href,
+        conversationId: (() => {
+          const match = location.pathname.match(/\\/c\\/([0-9a-f-]{8,})/i);
+          return match ? match[1] : null;
+        })(),
+        scannedAt: new Date().toISOString(),
+        counts: {
+          turns: turns.length,
+          users: document.querySelectorAll('[data-user-message-bubble]').length,
+          assistants: assistantNodes.length,
+          finals: document.querySelectorAll('[data-final-response]').length
+        },
+        rows,
+        issues: {
+          duplicateTurnKeys: rows.filter((row) => turnKeys.indexOf(row.turnKey) !== rows.findIndex((other) => other.turnKey === row.turnKey)).length,
+          duplicateMessageIds: rows.filter((row) => row.assistant && row.assistant.duplicateMessageId).length,
+          orphanAssistants: assistantNodes.filter((node) => !node.closest('[data-turn-key]')).length,
+          assistantMissing: rows.filter((row) => !row.assistant).length,
+          turnMismatch: rows.filter((row) => row.assistant && !row.sameTurn).length
+        }
+      };
+    })()`
+
     const EXTRACT_LAST = `(() => {
       const assistants = Array.from(document.querySelectorAll('[data-chatgpt-assistant-response]'));
       const finals = assistants.filter((n) => n.hasAttribute('data-final-response'));
@@ -1320,6 +1400,11 @@ window.__ModuleLoader__.load({
 
         const ready = await waitForComposer(target.element, 45000)
         if (ready.error) return fail(ready.error, { snapshot: ready.snap ?? null })
+
+        if (/\[\[scan-turns\]\]/i.test(job.text)) {
+          const snapshot = await guest(target.element, TURN_SCAN)
+          return report(job.id, true, { reply: JSON.stringify(snapshot, null, 2), meta: { scanTurns: true } })
+        }
 
         if (/\[\[scan\]\]/i.test(job.text)) {
           const scan = await guest(target.element, SCAN)
