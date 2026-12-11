@@ -1,28 +1,33 @@
-PASS	worktree-base	clean
-PASS	client-code-b160	newest client.code=b164
+FAIL	worktree-base	dirty:  M bridge-host.js
+ M client.js
+ M index.js
+ M tools/b160-bind.ps1
+ M tools/r7.2-fault.ps1
+ M tools/r7.2-transitions.ps1
+PASS	client-code-b160	newest client.code=b170
 PASS	webviews-open	webviews=4
 PASS	bridge-idle-before	active=0 activeId=
 PASS	brief-ok	ok=true
 PASS	brief-repo	repo=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
 PASS	brief-branch	branch=prototype/v5.2g366-t71r51-b153
-PASS	brief-head	head=47252a3 feat(bridge): claimPolicy 显式策略（window-bound/headless），拒绝未声明策略
+PASS	brief-head	head=550f604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵
 PASS	brief-recent	recent=5
 PASS	brief-dirty-flag	dirty=True
-PASS	brief-text	chars=755
+PASS	brief-text	chars=920
 PASS	brief-no-secret	no token-like string
-PASS	ask-accepted	job=ask-b9877b97-cdb1-421a-92a4-97ffe6c73aeb
-PASS	round-done	state=done error= elapsedMs=42250
-PASS	round-reply	replyChars=1217
-PASS	round-conversation	conversationId=6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d
-PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-003405.md
-PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-003405.md
+PASS	ask-accepted	job=ask-aa8411e6-663a-4e4f-aaab-c9e300c845e5
+FAIL	round-done	state=failed error=CONTEXT_LIMIT elapsedMs=55964
+FAIL	round-reply	replyChars=0
+PASS	round-conversation	conversationId=6b1c2ca3-c868-83e8-bb65-caa8d19ae509
+PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-010527.md
+PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-010527.md
 PASS	record-sections	headers present
 PASS	record-brief-kept	brief body kept
-PASS	record-reply-whole	file tail matches reply: 1217 chars
-PASS	cancel-ask-accepted	job=ask-d1f1971d-59f6-4b4d-9dbd-7493433e18bd
+PASS	record-reply-whole	file tail matches reply: 0 chars
+PASS	cancel-ask-accepted	job=ask-06a3300f-dcfb-4a0d-b749-43e5fb0f7a5e
 PASS	cancel-applied	state=canceled already=
 PASS	cancel-frees-bridge	active=0
 PASS	cancel-idempotent	state=canceled
-PASS	replay-duplicate	id=ask-b9877b97-cdb1-421a-92a4-97ffe6c73aeb duplicate=True
-PASS	replay-no-new-job	asks 14 -> 14
-PASS	worktree-no-prod-change	only docs evidence
+PASS	replay-duplicate	id=ask-aa8411e6-663a-4e4f-aaab-c9e300c845e5 duplicate=True
+PASS	replay-no-new-job	asks 2 -> 2
+FAIL	worktree-no-prod-change	unexpected:  M bridge-host.js,  M client.js,  M index.js,  M tools/b160-bind.ps1,  M tools/r7.2-fault.ps1,  M tools/r7.2-transitions.ps1

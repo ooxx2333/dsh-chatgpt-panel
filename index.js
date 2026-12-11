@@ -88,7 +88,7 @@ const DEFAULTS = {
    */
   collabRepo: '',
   /** ChatGPT project conversation the handoff package is delivered to. */
-  collabConversationId: '6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d',
+  collabConversationId: '6b1c2d76-bd68-83ee-a157-673de50f7f39',
 }
 
 /**

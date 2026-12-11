@@ -1,21 +1,29 @@
 # DSH → GPT 协作交接包
 
-时间：2026/12/12 00:33:22
+时间：2026/12/12 01:04:29
 仓库：C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
 分支：prototype/v5.2g366-t71r51-b153
-HEAD：47252a3 feat(bridge): claimPolicy 显式策略（window-bound/headless），拒绝未声明策略
-工作区：1 个文件有未提交改动
+HEAD：550f604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵
+工作区：9 个文件有未提交改动
 
 最近提交：
-- 47252a3 feat(bridge): claimPolicy 显式策略（window-bound/headless），拒绝未声明策略
-- 28f41ab docs(b160): 记录 GPT 对 b156 收口与 b160 冻结意见
-- 3446998 docs(b156/b160/r7.2): 收口报告、diff 审查、失败状态机设计稿
-- 5ed4559 test(b156): b166 下 28/28 复跑通过（真实一轮 940 字）
-- 5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）
+- 550f604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵
+- 03f1238 feat(r7.2): b168 上下文上限续接（发送前/发送后两处 rollover）+ R7.2.4 恢复文档
+- 578a613 test(b156): 工作区基线检查忽略 docs 证据文件
+- a895e1e feat(r7.2): 最小状态机（非法迁移拒绝、终态不可复活）+ 7/7 验收
+- 00c16a3 test(r7.2): 故障注入 11/11（订阅超时 CLAIM_LOST + 发送未知不重发 + DONE 幂等）
 
 未提交改动：
 ```
-M docs/b156/evidence/bridge-state-before.json
+M bridge-host.js
+ M client.js
+ M docs/b156/evidence/bridge-state-before.json
+ M index.js
+ M tools/b160-bind.ps1
+ M tools/r7.2-fault.ps1
+ M tools/r7.2-transitions.ps1
+?? docs/collab/20261212-010354.md
+?? docs/r7.2/rollover-ok.md
 ```
 
 当前待办：

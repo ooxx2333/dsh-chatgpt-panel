@@ -1,35 +1,32 @@
 {
     "ok":  true,
-    "id":  "ask-b9877b97-cdb1-421a-92a4-97ffe6c73aeb",
-    "state":  "done",
-    "requestId":  "accept-20261212-003322-a",
-    "conversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
-    "requestedConversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
+    "id":  "ask-aa8411e6-663a-4e4f-aaab-c9e300c845e5",
+    "state":  "failed",
+    "requestId":  "accept-20261212-010429-a",
+    "conversationId":  "6b1c2ca3-c868-83e8-bb65-caa8d19ae509",
+    "requestedConversationId":  "6b1c2ca3-c868-83e8-bb65-caa8d19ae509",
     "claimPolicy":  "headless",
     "owner":  null,
-    "reply":  "一、下一步工作（按优先级）\n\n47252a3 已经引入显式 claimPolicy，这是正确的方向，但目前不能仅凭提交记录认定 b160 已经安全收口。\n\n优先级\t工作项\t验收标准\nP0\t审查 claimPolicy 实现\t检查完整 diff，确认 window-bound、headless 两种策略的权限边界，未声明策略一律拒绝。\nP1\tclaimPolicy 专项测试\t覆盖 owner 为空、策略缺失、非法策略、窗口冒充、headless 未授权领取及多执行器竞争。\nP2\tb160 完整回归\t原有 11 项绑定测试全部通过，并增加新策略测试；验证孤儿接管和心跳恢复不存在双重领取。\nP3\tb160 正式冻结\t更新 docs/b160/diff-review.md 和验收报告，明确遗留风险，提交完整证据。\nP4\tR7.2 故障注入\t开始实施独立故障注入测试，暂不修改状态机生产代码。\n二、重点验收标准\n\n特别要求验证以下场景：\n\n场景\t预期结果\nclaimPolicy 缺失\t拒绝领取\nclaimPolicy 非法\t拒绝领取\nwindow-bound + owner 为空\t拒绝领取\nwindow-bound + 非 owner 窗口\t拒绝领取\nheadless + 未授权执行器\t拒绝领取\nheadless + 已授权执行器\t允许按策略领取\n两个 headless 执行器竞争\t同一任务只能被一个执行器原子认领\n原窗口恢复心跳\t不得与接管窗口同时执行\n\n另外，headless 不能仅凭客户端自报 claimPolicy=headless 获得权限，必须验证执行器身份来自可信的服务端授权，而不是请求参数。\n\n未提交的 JSON 证据必须检查 diff、确认脱敏后再决定是否提交。\n\n三、现在不要做什么\n不要立即宣布 b160 PASS。\n不要继续增加第三种 claimPolicy。\n不要让 headless 成为绕过窗口绑定的通用后门。\n不要把 R7.2 状态机实现与 b160 修复混在一起。\n不要重置工作区或删除未提交证据。\n当前最大的三个风险\n权限混淆： claimPolicy 是任务策略，不应成为客户端自行声明权限的凭证。\n并发竞争： 15 秒孤儿接管与原窗口恢复可能产生双重执行。\n兼容性回归： 旧任务如果没有 claimPolicy，必须明确拒绝或通过受控迁移处理，不能静默赋予 headless 权限。\n四、下一步明确指令\n\n让 DSH 执行：\n\nb160.2：claimPolicy 权限边界审查与专项测试。\n\n本轮不扩展功能，不修改 R7.2 生产代码。\n\n交付要求：\n\n完整 diff 审查；\nclaimPolicy 测试报告；\n多窗口并发测试；\nheadless 身份认证证据；\ncommit SHA、分支、推送状态；\n干净工作区证明。\n\n通过后正式冻结 b160，R7.2 成为唯一开发主线。",
-    "error":  null,
+    "clientId":  "c-uhg7w010",
+    "reply":  null,
+    "error":  "CONTEXT_LIMIT",
     "meta":  {
-                 "elapsedMs":  20958,
-                 "turnKey":  "f98b2f39-d1a1-4030-97b5-b1f455571a35",
-                 "messageId":  "c6d875bc-b5a9-4285-a576-f5cdc3fa709e",
-                 "url":  "https://chatgpt.com/g/g-p-6b195c3a003c81919d1930101a377982-dshdui-hua-cha-jian/c/6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
-                 "submitAttempts":  [
-                                        {
-                                            "clicked":  true,
-                                            "method":  "button",
-                                            "label":  "发送"
-                                        }
-                                    ],
-                 "draftReplaced":  null,
-                 "alreadyTyped":  false,
-                 "contextLimit":  null,
-                 "rollovers":  0,
-                 "conversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
-                 "assistantCount":  2,
-                 "sentTextEcho":  "# DSH → GPT 协作交接包\n\n时间：2026/12/12 00:33:22\n仓库：C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-c"
+                 "stage":  "rollover-limit",
+                 "banner":  {
+                                "hit":  true,
+                                "text":  "604 fix(r7.2): b169 暴露页面隐藏状态、认领失联阈值放宽到 90s；补 R7.2 验收矩阵 03f1238 feat(r7.2): b168 上下文上限续接（发送前/发送后两处 rollover）+ R7.2.4 恢复文档 578a613 test(b156): 工作区基线检查忽略 docs 证据文件 a895e1e feat(r7.2): 最小状态机（非法迁移拒绝、终态不可复活）+ 7/7 验收 00c16a3 test(r7.2): 故障注入 11/11",
+                                "candidates":  [
+                                                   {
+                                                       "label":  "新聊天",
+                                                       "tag":  "BUTTON",
+                                                       "disabled":  false,
+                                                       "href":  null
+                                                   }
+                                               ]
+                            },
+                 "rollovers":  2
              },
-    "createdAt":  "2026-12-11T16:33:22.790Z",
-    "finishedAt":  "2026-12-11T16:34:05.040Z",
-    "elapsedMs":  42250
+    "createdAt":  "2026-12-11T17:04:30.092Z",
+    "finishedAt":  "2026-12-11T17:05:26.056Z",
+    "elapsedMs":  55964
 }

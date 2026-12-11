@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b169';
+    const BUILD = 'b170';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -1864,6 +1864,9 @@ window.__ModuleLoader__.load({
           }
           if (!observed) {
             // 满窗口的旧对话会让输入框吞掉回车：先点「开启新聊天」，在新会话里重发。
+            await sleep(1500)
+            const later = await guest(target.element, SNAPSHOT)
+            if (later) snapshot = later
             const stuck = (snapshot && snapshot.contextLimit) || (baseline && baseline.contextLimit) || null
             if (stuck && rollovers < 2) {
               const oldConversationId = conversationIdOf(target.element.getURL ? target.element.getURL() : target.url)
