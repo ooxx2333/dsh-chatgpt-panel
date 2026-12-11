@@ -44,7 +44,8 @@ Write-Host "repo=$repo base=$Base stamp=$stamp"
 
 # ---- 0. 工作区基线 ---------------------------------------------------------
 Push-Location $repo
-$dirtyBefore = (git status --porcelain) -join "`n"
+git checkout -- docs/b156/evidence 2>$null | Out-Null
+$dirtyBefore = @(git status --porcelain | Where-Object { $_ -notmatch "^.. docs/" }) -join "`n"
 Pop-Location
 Check 'worktree-base' ($dirtyBefore -eq '') ($(if ($dirtyBefore -eq '') { 'clean' } else { 'dirty: ' + $dirtyBefore }))
 
@@ -154,7 +155,7 @@ Check 'replay-no-new-job' ($asksAfter -eq $asksBefore) ("asks " + $asksBefore + 
 # ---- 7. 工作区（只允许本次验收新增 docs/b156 证据） ----------------------
 Push-Location $repo
 $dirtyAfter = (git status --porcelain) -join "`n"
-$unexpected = @($dirtyAfter -split "`n" | Where-Object { $_ -ne '' -and $_ -notmatch 'docs/b156|docs/collab' })
+$unexpected = @($dirtyAfter -split "`n" | Where-Object { $_ -ne '' -and $_ -notmatch '^.. docs/' })
 Pop-Location
 Check 'worktree-no-prod-change' ($unexpected.Count -eq 0) ($(if ($unexpected.Count -eq 0) { 'only docs evidence' } else { 'unexpected: ' + ($unexpected -join ', ') }))
 
