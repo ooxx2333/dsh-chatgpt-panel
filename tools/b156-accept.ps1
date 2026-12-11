@@ -110,8 +110,9 @@ if (Test-Path $recPath) {
   $text = [IO.File]::ReadAllText($recPath, [Text.Encoding]::UTF8)
   Check 'record-sections' (($text -match '# 协作交接记录') -and ($text -match '## 交接包') -and ($text -match '## GPT 指导')) 'headers present'
   Check 'record-brief-kept' ($text.Contains('分支：')) 'brief body kept'
-  $tail = $text.Substring([Math]::Max(0, $text.Length - $reply.Length))
-  Check 'record-reply-whole' ($tail.Trim() -eq $reply.Trim()) ('file tail matches reply: ' + $reply.Length + ' chars')
+  # 落盘时 GPT 段是 reply.Trim()，正文末尾的换行不会写进文件；按 EndsWith 比，避免少一个字符判错。
+  $tailOk = $text.TrimEnd().EndsWith($reply.Trim(), [StringComparison]::Ordinal)
+  Check 'record-reply-whole' $tailOk ('file tail matches reply: ' + $reply.Length + ' chars')
 }
 
 # ---- 5. 强制关闭（cancel） -------------------------------------------------
