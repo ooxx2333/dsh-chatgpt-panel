@@ -59,3 +59,4 @@
 - `client.js` — 面板 + 渲染半驱动（`installBridge`，约 859 行起），`BUILD` 常量在 `POLL_MS` 旁边
 - `tools/ask.ps1` — 命令行问一句
 - `docs/BRIDGE.md` — 路由、幂等四闸、续接流程、失败码表、文本协议
+- `docs/CONVERSATION-LOG.md` — 跟 ChatGPT 的交流记录（每次往返的原文、turnKey、耗时、据此做的决定）；**回忆对话先看这里，再看 `git log`**

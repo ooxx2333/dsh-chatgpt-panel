@@ -1,0 +1,70 @@
+# 跟 ChatGPT 的交流记录（对话桥接的“外脑存档”）
+
+这份文件是**跟侧栏 ChatGPT 来回的正式记录**，按时间倒序或正序追加都行，但每条要能在 git 里查到。目的有三个：
+
+1. 以后换机器/换 Agent，`git log -- docs/CONVERSATION-LOG.md` 就能回忆“当时问过什么、它答了什么、我们据此做了什么决定”；
+2. 桥接的每次真机验证（往返回复、失败码、耗时）都在这里有出处，不靠记忆；
+3. ChatGPT 那侧是软记忆，这边是硬记录：**结论以这里 + 代码 + `jobs.ndjson` 为准**。
+
+> 约定：新增一次交流就追加一节，提交信息写 `docs(dialogue): ...`。回复原文太长时可截断，但必须留“结论句”和 `turnKey`/`elapsedMs` 这类可复核的字段。
+
+## 会话身份
+
+| 项 | 值 |
+| --- | --- |
+| 站点 | `https://chatgpt.com` |
+| 项目（project） | `g-p-6b195c3a003c81919d1930101a377982-dshdui-hua-cha-jian`（规划DSH对话插件） |
+| 当前会话 | `6b1ad9b7-e570-83ec-8229-082f53debb03`（页面标题：规划DSH对话插件 (19)） |
+| 桥接驱动 | `POST /plugins/dsh-chatgpt-panel/bridge/ask` → 面板渲染半自动写入/发送/取回复 |
+| 事件流水 | `%USERPROFILE%\.dsh\chatgpt-panel\bridge\jobs.ndjson` |
+
+## 2026-12-11（b152/b153 真机验证日）
+
+### 20:35 桥接自检（第一次成功往返）
+
+- **发出**：`桥接自检：请只回复「面板桥接 OK」这五个字，不要别的。`（带 `[[force]]`，覆盖上一次卡住残留的同文草稿）
+- **回复**：`面板桥接 OK`
+- **证据**：`state=done`，`meta.elapsedMs=6211`，`submitAttempts=[{clicked:true, method:'button', label:'发送'}]`，`turnKey=ddee65d3-80f5-4c77-8f75-036ddf3eedb4`
+- **意义**：证明「宿主队列 → 渲染半写 composer → 点真实发送按钮 → 盯回复 → 回填」整条链路在本机可用；也确认按钮点击比合成 Enter 可靠。
+
+### 20:36 R6 第 1 轮：当前结论是什么
+
+- **发出**：`回到 R6：真实 WebView 接入验证。用一段话说清你现在的结论，以及还缺哪条证据。`
+- **回复（结论句）**：R6.1 的结论仍是 **BLOCKED** —— 没有读到 DSH 内置 ChatGPT WebView 的真实 DOM，不能确认 `data-turn-key` 是否存在、用户与助手是否共享同一 `turnKey`、跨轮是否唯一、节点重挂载后是否稳定；历史 V5 记录不足以替代当前验证。最缺的证据是**对专用测试会话做两次真实 DOM 扫描**并留下 `turnKey` 存在性/关联/稳定性记录。
+- **证据**：`elapsedMs≈6359`
+
+### 20:36 R6 第 2 轮：下一步最小验证
+
+- **发出**：`如果 data-turn-key 可用，下一步最小验证步骤是什么？只列 3 步，每步一句。`
+- **回复（3 步）**：
+  1. 在专用 ChatGPT 测试会话里发一条测试消息，记录 `requestId`、`turnKey`、`assistantMessageId`；
+  2. 通过只读观察入口确认新助手回复与该 `turnKey` 唯一关联，并成功读取 `data-final-response`；
+  3. 再发第二条测试消息，验证不同轮次正确区分、结果不串线且无重复发送。
+- **证据**：`elapsedMs≈7080`
+
+### 20:36 R6 第 3 轮：压成验收标准
+
+- **发出**：`把你刚才那 3 步压成一句可执行的验收标准。`
+- **回复**：`在专用测试会话连续完成两次真实发送，验证每条消息均通过 requestId 唯一关联正确 turnKey、assistantMessageId 和完整回复，轮次不串线、无重复发送。`
+- **证据**：`elapsedMs≈4948`
+
+### 20:38 只读 DOM 扫描 ×2（R6.2 的证据落盘）
+
+- **发出**：`[[scan]]`（两次，间隔约 40 秒，同一会话）
+- **结果（两次一致）**：`turns=4, userCount=4, assistantCount=4, finalCount=4`，`pickedComposer=ProseMirror`，URL/标题稳定。
+- **意义**：页面的用户轮与助手回复是一一对应的，且两次扫描结果一致 → 关联与稳定性这两条至少有了可复核的计数证据。
+- **缺口**：scan 输出目前只有计数，没有把 `turnKey` 列表吐出来；`turnKey` 只在每条 job 的 `meta` 里。R6.3 要把 `turnKey`/`assistantMessageId` 并入 scan 输出，才算满足上面的验收标准。
+- **原始数据**：`plugins-src/dsh-chatgpt-panel-r7/probe/pilot/bridge-scan.json`（不在本仓库）
+
+### 页面侧上下文（二手，来自 20:35 的草稿与扫描，未经本仓库复核）
+
+- 仓库 `ooxx2333/dsh-chatgpt-panel`，分支 `prototype/v5.2g366-t71r51-host-route-turnkey`，基线 SHA `d3b02ff75c348bd8e37e11dc7812b5b2f3a439c8`，当时版本 `0.7.1`；
+- R6 计划：跳过 R5.2.1，直接做“真实 WebView DOM 只读探测”，确认 `data-turn-key` 的存在与可用性；
+- R6.1 报告给出的三条“读不到 DOM”的硬证据：没有 CDP 入口（进程命令行无 `--remote-debugging-port`）、唯一的 DOM 通道会写状态、以及当时没有可用的只读注入路径。
+
+## 规律与结论（给下一次用）
+
+1. **发中文必须走 UTF-8 字节**：`Invoke-RestMethod` 会把中文按 ASCII 发成问号；用 `curl.exe --data-binary @file`（文件 UTF-8 无 BOM）。
+2. **`[[force]]` 是草稿闸的钥匙**：输入框里残留同文时它会识别成“已输入”只补提交；残留不同文时它会覆盖并记录 `draftReplaced`。
+3. **桥接是单槽**：同一时刻只允许一个任务，忙时返回 `409 BUSY`；验证脚本串行发，别并行。
+4. **结果永远以 `jobs.ndjson` 的 `event` 序列为准**：`ask → claim → done` 缺一环就是没走完；卡死时先看有没有 `stalled`（b153 起宿主会自动判）。

@@ -32,6 +32,7 @@ icon.svg            侧栏图标
 tools/ask.ps1       命令行向侧栏 ChatGPT 提问（自动发现端口）
 docs/DETAIL.md      设计与限制细节、补丁说明
 docs/BRIDGE.md      对话桥接：路由、幂等、上下文续接、失败码
+docs/CONVERSATION-LOG.md  跟 ChatGPT 的交流记录（每次真机往返的原文、turnKey、耗时、决定）
 ```
 
 ## 安装
