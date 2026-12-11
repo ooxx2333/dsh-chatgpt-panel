@@ -1,4 +1,4 @@
-window.__ModuleLoader__.load({
+﻿window.__ModuleLoader__.load({
   id: '@local/dsh-chatgpt-panel',
   factory(require) {
     const React = require('react');
@@ -1060,7 +1060,7 @@ window.__ModuleLoader__.load({
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b157'
+    const BUILD = 'b158'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
@@ -1289,18 +1289,44 @@ window.__ModuleLoader__.load({
         const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(composer), 'value');
         if (descriptor && descriptor.set) descriptor.set.call(composer, text); else composer.value = text;
         composer.dispatchEvent(new Event('input', { bubbles: true }));
-        return { ok: true, inserted: true, composerTextLength: text.length };
+        return { ok: true, inserted: composer.value === text, method: 'value', composerTextLength: composer.value.length };
       }
       const range = document.createRange();
       range.selectNodeContents(composer);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
+      const norm = (input) => (input || '').replace(/\\s+/g, '');
+      const expected = norm(text);
+      const clearComposer = () => {
+        try {
+          const clearRange = document.createRange();
+          clearRange.selectNodeContents(composer);
+          const clearSelection = window.getSelection();
+          clearSelection.removeAllRanges();
+          clearSelection.addRange(clearRange);
+          document.execCommand('delete');
+        } catch {}
+      };
       document.execCommand('insertText', false, text);
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      let method = 'insert';
+      let inserted = norm(composer.innerText || composer.value || '') === expected;
+      if (!inserted) {
+        // 长交接包偶尔被 execCommand 截断：清空后用真实 paste 事件再灌一次。
+        clearComposer();
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        try {
+          const data = new DataTransfer();
+          data.setData('text/plain', text);
+          composer.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        method = 'paste';
+        inserted = norm(composer.innerText || composer.value || '') === expected;
+      }
       const value = composer.innerText || composer.value || '';
-      const inserted = value.replace(/\\s+/g, '').includes(text.replace(/\\s+/g, '').slice(0, 12));
-      return { ok: true, inserted, composerTextLength: value.length, composerText: value.slice(0, 400) };
+      return { ok: true, inserted, method, composerTextLength: value.length, composerText: value.slice(0, 400) };
     })()`
 
     // Click the real send control when it exists; report what it tried so the
@@ -1697,6 +1723,10 @@ window.__ModuleLoader__.load({
           sent = await guest(target.element, SEND(outgoing, forced || rollovers > 0))
           if (!sent || sent.ok !== true) return fail('SEND_FAILED', { stage: 'send', sent })
           alreadyTyped = sent.already === true;
+          if (!alreadyTyped && sent.inserted === false) {
+            // 输入框里的正文和待发内容对不上（长文被截断），发出去就是半截消息。
+            return fail('SEND_INCOMPLETE', { stage: 'send', sent })
+          }
 
           observed = false
           attempts = []
@@ -1732,6 +1762,12 @@ window.__ModuleLoader__.load({
           }
           if (!observed) {
             return fail('SEND_NOT_OBSERVED', { stage: 'submit', submitAttempts: attempts, sent, baseline, snapshot })
+          }
+          // 真正发出去后输入框会被清空；还剩一大段就说明"看起来发了"其实是假信号。
+          await sleep(1200)
+          const cleared = await guest(target.element, SNAPSHOT)
+          if (cleared && cleared.composerTextLength > 50) {
+            return fail('SEND_NOT_OBSERVED', { stage: 'submit', reason: 'composer-not-cleared', submitAttempts: attempts, sent, baseline, snapshot: cleared })
           }
 
           lastWait = await waitReply(baseline)
