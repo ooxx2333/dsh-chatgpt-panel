@@ -77,7 +77,7 @@ $reqA = "accept-$stamp-a"
 $askA = Post-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/ask') @{
   requestId     = $reqA
   conversationId = [string]$brief.conversationId
-  text          = [string]$brief.text
+  text          = "[[force]]`n" + [string]$brief.text
   timeoutMs     = $RoundTimeoutSeconds * 1000
 }
 Check 'ask-accepted' ($askA.ok -eq $true) ("job=" + $askA.id)
