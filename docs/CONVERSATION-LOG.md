@@ -99,3 +99,11 @@
 - 实现：宿主新增 `/plugins/dsh-chatgpt-panel/collab`：GET `?action=brief` 生成交接包（仓库/分支/HEAD/未提交改动/最近 5 次提交/待办），GET `?action=latest` 读最近一轮指导，POST 记录到 `docs/collab/<时间戳>.md`；客户端在 ChatGPT 卡片里加「协同启动」块：启动 → brief → bridge/ask → 轮询 jobs → 显示指导。
 - 已验证：`collab?action=brief` 返回 200 与完整交接包（repo/branch/HEAD/dirty/conversationId 正确，UTF-8 正常）；`tools/collab-run.ps1` 走同一条链路。
 - 未通过：真实发送。ChatGPT 侧栏页面当前发不出消息——正文停在输入框、send 按钮不出现；强制重发与重新导航均失败（REPLY_TIMEOUT / COMPOSER_TIMEOUT），说明是页面/桥接的发送闸问题，不是交接包数据问题。
+
+## 2026-12-12 00:30 b156 收口 + b160 多窗口绑定 + R7.2.1 状态机
+
+- b166（1.5.15）：任务归属改按本次请求的 \code\ 判，旧窗口不再借全局 code 混进来；空 \pages\ 的窗口仍可领任务（认领后自己导航）。
+- b156 验收 28/28 PASS（b164/b165 客户端，真实一轮 17–18s / 908–940 字）；阻塞项 SEND 截断与残留草稿已修。
+- b160 多窗口绑定回归 11/11（\	ools/b160-bind.ps1\）：发起窗口优先、孤儿任务 15s 接管、旧 bundle 拒绝、无目标会话窗口拒绝、重复轮询不重发。
+- 「COM 超时」= webview 不走进程环境代理导致的 chrome-error；b165 \ensureSystemProxy\ 修复，证据见 \docs/b156/report.md\。
+- 新增 \docs/b160/diff-review.md\（b161–b166 逐文件审查）、\docs/r7.2/state-machine.md\（R7.2.1 设计稿）。
