@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Host half of the ChatGPT panel bundle.
  *
  * DSH's built-in Browser tab is a leased Electron <webview>: it renders the real
@@ -22,6 +22,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { connect } from 'node:net'
+
+import { installBridge } from './bridge-host.js'
 
 const REG_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
 const ROUTE = '/plugins/dsh-chatgpt-panel/status'
@@ -433,6 +435,9 @@ function createPacServer(config) {
 
 export function apply(ctx, config) {
   const resolved = { ...DEFAULTS, ...(config ?? {}) }
+
+  // The bridge shares this bundle's sidebar webview and its loopback web server.
+  installBridge(ctx)
 
   let server = null
   let pacError = ''

@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-chatgpt-panel",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Adds a ChatGPT entry to the left sidebar that opens chatgpt.com in DSH's built-in Browser tab through the local smart proxy. Two proxy scopes (OpenAI hosts / all external sites) plus a direct-vs-proxy check before you decide.",
@@ -13,9 +13,11 @@
   "files": [
     "index.js",
     "client.js",
+    "bridge-host.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
+    "tools",
     "icon.svg",
     "README.md",
     "安装说明.md"

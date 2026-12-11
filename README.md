@@ -16,18 +16,22 @@
 4. **出网范围开关（内核级）。** 面板「出网范围」在 `按域名分流` / `全部走节点` 之间切：前者国内站点直连、只有国外域名走节点，国内网站看到的仍是你的真实 IP；后者所有流量（含 B站、网盘、银行）都从节点出去，对外只剩一个 IP，代价是这些站点可能变慢或被限，随时可切回。实现是从 `~/.dsh/proxy-router/config.yaml` 与 `state.json` 读出 mihomo 控制口与 secret，`PATCH /configs { mode: 'rule' | 'global' }`，切完立刻回读状态；内核没起来时该区块显示「读不到」而不是假装成功。注意 mihomo 的 `global` 模式走的是内核自己的 **GLOBAL 选择器**，而它出厂指着 `DIRECT`（直接出去 = 还是真实 IP），所以切到「全部走节点」时面板会顺手把 GLOBAL 选择器拨到 `PROXY`（即「智能代理」里当前选中的节点/自动选速），并在说明里显示「当前经由 xxx」；拨不动时给出警告而不是静默。
 5. **代理节点选择。** 面板「代理节点」把订阅里的节点全列出来（`名称 · 实测延迟`，没测过的单独标「未测速」）：选「自动选速」由内核按延迟挑最快的，选某个节点则固定用它；固定状态刷新订阅、重启 DSH 都不会丢。「刷新订阅」现场重拉订阅并热重载内核，节点变了不用重启 DSH。
 6. **打开站点可选 ChatGPT / Grok / X.com。** 面板「打开站点」三个 chip 决定这张卡点「打开」时进哪个网站（`state.json` 里的 `target`）；同时「仅该站点」这一档代理范围会跟着换名单 —— ChatGPT 用内置的 OpenAI + Google 登录域名，Grok 用 `grok.com / x.ai / x.com` 一套，X 用 `x.com / twitter.com / t.co / twimg.com` 一套，都带上 Google 登录域名。换站点会顺带 bump PAC 的 `?v=` 修订号，浏览器立刻重新拉脚本，不用重启。
+8. **对话桥接：Agent 直接跟侧栏 ChatGPT 说话。** 装好面板后，DSH 里的 Agent 可以不经你手工复制粘贴，直接把问题丢进侧栏那个 ChatGPT 会话：宿主半暴露 POST /plugins/dsh-chatgpt-panel/bridge/ask 等五个路由，面板半（同一个 client.js）负责自动开/切会话、写输入框、发出去、盯回复、把回答转成 Markdown 取回。单一任务槽 + equestId/同文合并/发送前检查三重幂等，避免重发；追问默认落在上一次的会话里；**ChatGPT 提示「对话过长」时自动点续接按钮、在新会话里重发原问题**，并把记忆里的会话切到新的那个。详见 [docs/BRIDGE.md](docs/BRIDGE.md)。
 7. **修补 DSH 内置浏览器的两个硬限制**（改的是安装目录里的 `resources/app.asar`，见下文「关于 app.asar 补丁」）：第三方登录弹窗（`window.open`）可以打开；内置浏览器的 Cookie/登录态改成**全机共用一个 `persist:` 分区**，换对话、换工作区、重启都保留。
 
 ## 目录
 
 ```
 index.js            宿主半：PAC 服务、注册表开关、检测/名单/范围、/plugins/dsh-chatgpt-panel/status 路由
-client.js           面板半：侧栏入口、自动开 Browser tab、状态卡片、范围切换、外网检测
+bridge-host.js      宿主半：对话桥接的队列、幂等、会话记忆、/plugins/dsh-chatgpt-panel/bridge/* 路由
+client.js           面板半：侧栏入口、自动开 Browser tab、状态卡片、范围切换、外网检测 + 对话桥接驱动
 cordis.patch.yml    把插件插进 profile 的 bundle 树
 locale/zh.json      插件卡元信息（中文）
 locale/en.json      插件卡元信息（英文）
 icon.svg            侧栏图标
+tools/ask.ps1       命令行向侧栏 ChatGPT 提问（自动发现端口）
 docs/DETAIL.md      设计与限制细节、补丁说明
+docs/BRIDGE.md      对话桥接：路由、幂等、上下文续接、失败码
 ```
 
 ## 安装
@@ -70,7 +74,11 @@ DSH 内置浏览器的两处行为写死在主进程 `resources/app.asar/lib/mai
 
 ## 更新记录
 
-- **1.2.1**：补丁把内置浏览器的存储身份从「按工作区派生」改成**全机固定一个**。之前身份是 `cwd:<工作区路径>`，同机两个工作区 = 两个 Cookie 罐，换到另一个工作区的对话里登录就没了（现象：「换个对话窗口，登录消失」）；未归组会话还会退化成 `session:<id>` 各一份。`__asar-apply.ps1` 新增 `-SharedIdentity` / `-ExpectHash`，可指向已有分区沿用登录。
+- **1.5.0**：新增**对话桥接** —— Agent 直接驱动侧栏 ChatGPT（不必复制粘贴）。单任务槽、equestId 幂等、同文合并、发送前查重；追问自动沿用上一会话；**上下文到顶自动续接新窗口并重发**（最多 2 次，续接后追问仍落在新会话）。面板卡片多一块「对话桥接」状态（空闲/在跑、心跳秒数、最近一次结果、刚才是否续接过），新增 ridge-host.js、	ools/ask.ps1、docs/BRIDGE.md。
+- **1.4.1**：打开站点增 **Gemini**，复用 Google 登录态（同一套 Google 域名已在代理名单里）。
+- **1.4.0**：打开站点可选 **ChatGPT / Grok / X.com**，代理名单跟着站点切。
+- **1.3.1**：切到「全部走节点」时把 mihomo 的 GLOBAL 选择器拨到 PROXY（出厂指着 DIRECT，等于白切）。
+- **1.3.0**：新增**出网范围**（按域名分流 / 全部走节点）与**代理节点选择**（自动选速 / 固定某节点 / 刷新订阅）。- **1.2.1**：补丁把内置浏览器的存储身份从「按工作区派生」改成**全机固定一个**。之前身份是 `cwd:<工作区路径>`，同机两个工作区 = 两个 Cookie 罐，换到另一个工作区的对话里登录就没了（现象：「换个对话窗口，登录消失」）；未归组会话还会退化成 `session:<id>` 各一份。`__asar-apply.ps1` 新增 `-SharedIdentity` / `-ExpectHash`，可指向已有分区沿用登录。
 - **1.2.0**：PAC 地址带 `?v=<revision>`，切范围/改名单后浏览器立刻重取脚本（1.1.0 之前只改服务端文本，Chromium 用缓存，等于没切）；内置名单补上 Google / Apple 登录域（`accounts.google.com`、`gstatic.com`、`googleusercontent.com` 等），「只代理外网站点」模式下 Google 账号登录不再报 `ERR_CONNECTION_TIMED_OUT`。
 - **1.1.0**：新增「全部外网走智能代理」范围与「外网检测」；交付补丁脚本与安装说明。
 - **1.0.0**：首个版本，PAC 接管 Browser tab 的代理，`window.open` 补丁与登录态持久化。

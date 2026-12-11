@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ChatGPT",
-    "description": "在左侧栏新增 ChatGPT 入口；点一下就在 DSH 内置浏览器里打开 chatgpt.com 并接到本地智能代理。支持「只代理 OpenAI 域名 / 全部外网走代理」两种范围，可先对外网站点做直连与代理的对比检测，再决定是否纳入代理。",
+    "description": "在左侧栏新增 ChatGPT 入口；点一下就在 DSH 内置浏览器里打开 chatgpt.com 并接到本地智能代理。支持「只代理 OpenAI 域名 / 全部外网走代理」两种范围，可先对外网站点做直连与代理的对比检测，再决定是否纳入代理。内置「对话桥接」：DSH 里的 Agent 可以直接跟侧栏 ChatGPT 对话（含上下文到顶自动续接新窗口），不必手工复制粘贴。",
     "detail": "docs/DETAIL.md"
   },
   "panel": "ChatGPT",

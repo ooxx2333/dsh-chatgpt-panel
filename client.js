@@ -1,4 +1,4 @@
-window.__ModuleLoader__.load({
+﻿window.__ModuleLoader__.load({
   id: '@local/dsh-chatgpt-panel',
   factory(require) {
     const React = require('react');
@@ -12,6 +12,7 @@ window.__ModuleLoader__.load({
     const STATUS = '/plugins/dsh-chatgpt-panel/status';
     /** The local smart proxy plugin's own route, read for the current exit node. */
     const PROXY_STATUS = '/plugins/dsh-proxy-router/status';
+    const BRIDGE_STATE = '/plugins/dsh-chatgpt-panel/bridge/state';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -98,7 +99,14 @@ window.__ModuleLoader__.load({
       addedHost: '已加入代理名单',
       coveredHosts: '额外代理名单',
       none: '暂无',
-    };
+      bridgeTitle: '对话桥接',
+      bridgeIdle: '空闲',
+      bridgeBusy: '有任务在跑',
+      bridgeOnline: '心跳',
+      bridgeOffline: '渲染进程没响应',
+      bridgeLast: '最近一次',
+      bridgeNone: '还没有跑过任务。',
+      bridgeRollover: '上一次触发了上下文续接，已自动切到新对话。',    };
 
     const en = {
       panel: 'ChatGPT',
@@ -182,7 +190,14 @@ window.__ModuleLoader__.load({
       addedHost: 'Added to the proxy list',
       coveredHosts: 'Extra proxy hosts',
       none: 'none',
-    };
+      bridgeTitle: 'Chat bridge',
+      bridgeIdle: 'idle',
+      bridgeBusy: 'running a job',
+      bridgeOnline: 'heartbeat',
+      bridgeOffline: 'renderer silent',
+      bridgeLast: 'last job',
+      bridgeNone: 'No jobs yet.',
+      bridgeRollover: 'The last job hit the context limit and rolled into a new chat.',    };
 
     const ink = 'var(--dsw-alias-text-primary, #1f2328)';
     const dim = 'var(--dsw-alias-text-secondary, #6b7280)';
@@ -340,6 +355,7 @@ window.__ModuleLoader__.load({
         const [target, setTarget] = React.useState('');
         const [probe, setProbe] = React.useState(null);
         const [probing, setProbing] = React.useState(false);
+        const [bridge, setBridge] = React.useState(null);
 
         const load = React.useCallback(async () => {
           try {
@@ -359,6 +375,11 @@ window.__ModuleLoader__.load({
             setProxy(await readJson(PROXY_STATUS, 4000));
           } catch (cause) {
             setProxy(null);
+          }
+          try {
+            setBridge(await readJson(BRIDGE_STATE, 4000));
+          } catch (cause) {
+            setBridge(null);
           }
         }, []);
 
@@ -800,6 +821,20 @@ window.__ModuleLoader__.load({
                 style: { padding: '5px 12px', fontSize: 12.5, borderRadius: 8, border: '1px solid ' + line, color: ink, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', background: raised },
               }, t('openExternal'))),
 
+            h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
+              h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+                h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, t('bridgeTitle')),
+                bridge && bridge.active > 0 ? pill(t('bridgeBusy'), warn) : pill(t('bridgeIdle'), good),
+                bridge && bridge.client && bridge.client.lastSeenAt
+                  ? pill(t('bridgeOnline') + ' ' + secondsAgo(bridge.client.lastSeenAt) + 's', dim)
+                  : pill(t('bridgeOffline'), bad)),
+              bridge && bridge.lastJob
+                ? h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
+                    t('bridgeLast') + ' ' + (bridge.lastJob.error || bridge.lastJob.head || '') )
+                : h('p', { style: { margin: '8px 0 0', fontSize: 11.5, color: dim } }, t('bridgeNone')),
+              bridge && bridge.rollover
+                ? h('p', { style: { margin: '6px 0 0', fontSize: 11.5, color: warn } }, t('bridgeRollover'))
+                : null),
             h('p', { style: { margin: '16px 0 0', paddingTop: 12, borderTop: '1px solid ' + line, fontSize: 11.5, lineHeight: '17px', color: dim } }, t('loginHint')),
             h('p', { style: { margin: '6px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } }, t('routeHint')),
           ),
@@ -807,8 +842,709 @@ window.__ModuleLoader__.load({
       };
     }
 
+    /** "how long ago" for the bridge heartbeat, in seconds, clamped at 0. */
+    function secondsAgo(iso) {
+      const then = Date.parse(String(iso || ''));
+      if (!Number.isFinite(then)) return '?';
+      return String(Math.max(0, Math.round((Date.now() - then) / 1000)));
+    }
+
     /** Contribute the ChatGPT entry to the sidebar with the panel it opens. */
+
+    /**
+     * Bridge: pull queued jobs from the Host and drive the sidebar ChatGPT tab.
+     * Started from apply(); the panel above it is pure UI, so this half stays
+     * headless apart from the status rows the card renders from /bridge/state.
+     */
+    function installBridge(ctx) {
+    const BASE = '/plugins/dsh-chatgpt-panel/bridge'
+    const SEL = 'webview[data-sidebar-browser-frame]'
+    const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
+    const POLL_MS = 2000
+    const GUEST_TIMEOUT_MS = 20000
+
+    let busy = false
+    let paused = false
+    let ctxRef = null
+
+    function openConsole(url) {
+      try {
+        const ctx = ctxRef
+        if (!ctx || typeof ctx.get !== 'function') return { opened: false, reason: 'no-ctx' }
+        const layout = ctx.get('layout')
+        const sidebar = ctx.get('sidebarRight')
+        if (!sidebar || typeof sidebar.openTab !== 'function') return { opened: false, reason: 'no-sidebar' }
+        if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null)
+        sidebar.openTab('browser', { params: { url } })
+        return { opened: true }
+      } catch (error) {
+        return { opened: false, reason: String(error?.message ?? error) }
+      }
+    }
+
+    const now = () => Date.now()
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+    function webviews() {
+      return Array.from(document.querySelectorAll('webview'))
+    }
+
+    function tabUrl(element) {
+      try {
+        const value = typeof element.getURL === 'function' ? element.getURL() : ''
+        return value || element.getAttribute('src') || ''
+      } catch {
+        return ''
+      }
+    }
+
+    function isChatGPT(url) {
+      return /^https:\/\/([a-z0-9-]+\.)?chatgpt\.com\//i.test(url)
+    }
+
+    function conversationIdOf(url) {
+      const match = /\/c\/([0-9a-zA-Z_-]{8,80})/.exec(url || '')
+      return match ? match[1] : ''
+    }
+
+    function pickWebview(job) {
+      const list = webviews()
+        .filter((element) => element.isConnected !== false)
+        .map((element) => ({ element, url: tabUrl(element) }))
+      const chatgpt = list.filter((tab) => isChatGPT(tab.url))
+      if (job && job.conversationId) {
+        const exact = chatgpt.find((tab) => conversationIdOf(tab.url) === job.conversationId)
+        if (exact) return { element: exact.element, url: exact.url, matched: 'conversation' }
+      }
+      if (chatgpt.length > 0) return { element: chatgpt[0].element, url: chatgpt[0].url, matched: 'first-chatgpt' }
+      return null
+    }
+
+    async function guest(element, code, timeoutMs = GUEST_TIMEOUT_MS) {
+      let timer = null
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('GUEST_TIMEOUT')), timeoutMs)
+      })
+      try {
+        return await Promise.race([element.executeJavaScript(code), timeout])
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+
+    // Injected into every guest snippet.
+    const PICKER = `
+      const pickComposer = () => {
+        const nodes = Array.from(document.querySelectorAll('div[contenteditable="true"].ProseMirror, div[contenteditable="true"][role="textbox"], #prompt-textarea, textarea')).filter((node) => !node.closest('.writing-block-editor'));
+        const ranked = nodes.map((node) => {
+          const rect = node.getBoundingClientRect();
+          const visible = rect.height > 10 && rect.width > 80 && rect.top > -20 && rect.top < window.innerHeight;
+          const chatLike = !!node.closest('[class*="text-size-chat"]');
+          const nearBottom = Math.abs(rect.bottom - window.innerHeight);
+          return { node, score: (visible ? 200 : 0) + (chatLike ? 60 : 0) - nearBottom / 10 - Math.abs(rect.top) / 1000 };
+        }).sort((a, b) => b.score - a.score);
+        return ranked.length ? ranked[0].node : null;
+      };
+    `
+
+    /**
+     * Context-limit detection, shared by SNAPSHOT and the CONTINUE action.
+     *
+     * ChatGPT's wording moves around (Chinese UI, A/B copy, "context window"
+     * banners), so this is a text sweep over the page plus the buttons that could
+     * carry the "continue in a new chat" rollover. It never throws and never
+     * clicks anything by itself.
+     */
+    const LIMIT_DETECT = `
+      const detectLimit = () => {
+        const patterns = [
+          /(?:对话|会话|聊天)(?:太|过)(?:长|多)/,
+          /(?:达到|超出|超过).{0,8}(?:上下文|长度|上限|限制)/,
+          /上下文.{0,6}(?:上限|限制|长度)/,
+          /this (?:conversation|chat) is (?:too long|at (?:its )?(?:maximum|limit))/i,
+          /(?:reached|exceeded) the (?:maximum|limit|context)/i,
+          /context (?:window|length)/i,
+          /continue (?:this|in a new) (?:chat|conversation)/i,
+          /start a new (?:chat|conversation)/i,
+          /继续(?:这个|此|该)?(?:对话|会话|聊天)/,
+          /在新(?:的)?(?:对话|会话|聊天)中继续/,
+          /接续此?(?:对话|会话)/
+        ];
+        const body = (document.body && document.body.innerText) ? document.body.innerText : '';
+        let hit = null;
+        for (const pattern of patterns) {
+          const match = pattern.exec(body);
+          if (match) { hit = { pattern: String(pattern), text: match[0], at: match.index }; break; }
+        }
+        const clickable = Array.from(document.querySelectorAll('button, a, [role="button"]'));
+        const candidates = clickable.map((node) => {
+          const label = ((node.getAttribute('aria-label') || '') + ' ' + (node.innerText || '')).replace(/\\s+/g, ' ').trim();
+          return { node, label };
+        }).filter((item) => /继续|接续|新对话|新会话|continue|new chat/i.test(item.label)).slice(0, 8)
+          .map((item) => ({
+            label: item.label.slice(0, 120),
+            tag: item.node.tagName,
+            disabled: item.node.disabled === true || item.node.getAttribute('aria-disabled') === 'true',
+            href: item.node.getAttribute('href') || null
+          }));
+        return {
+          hit: hit !== null,
+          text: hit ? body.slice(Math.max(0, hit.at - 80), Math.min(body.length, hit.at + 160)).replace(/\\s+/g, ' ') : '',
+          candidates
+        };
+      };
+    `
+    const SNAPSHOT = `(() => {
+      ${PICKER}
+      ${LIMIT_DETECT}
+      const composer = pickComposer();
+      const assistants = Array.from(document.querySelectorAll('[data-chatgpt-assistant-response]'));
+      const finals = assistants.filter((n) => n.hasAttribute('data-final-response'));
+      return {
+        url: location.href,
+        title: (document.title || '').slice(0, 160),
+        readyState: document.readyState,
+        composerPresent: !!composer,
+        composerTextLength: composer ? String(composer.innerText || composer.value || '').replace(/\s+/g, '').length : 0,
+        composerText: composer ? ((composer.innerText || composer.value || '')).slice(0, 600) : '',
+        sendButton: !!document.querySelector('[data-testid="send-button"]'),
+        stopPresent: !!document.querySelector('[data-testid="stop-button"], button[aria-label*="Stop"], button[aria-label*="停止"]'),
+        loginButton: !!document.querySelector('[data-testid="login-button"], a[href*="/auth/login"]'),
+        challenge: /just a moment|verify you are human|请稍候|请验证/i.test(document.title || ''),
+        turns: document.querySelectorAll('[data-turn-key]').length,
+        userCount: document.querySelectorAll('[data-user-message-bubble]').length,
+        lastUserText: (() => {
+          const bubbles = document.querySelectorAll('[data-user-message-bubble]');
+          const last = bubbles[bubbles.length - 1];
+          return last ? (last.innerText || '').replace(/\\s+/g, ' ').slice(0, 400) : '';
+        })(),
+        assistantCount: assistants.length,
+        finalCount: finals.length,
+        streamingCount: assistants.filter((n) => n.getAttribute('data-is-streaming') === 'true').length,
+        lastAssistantKey: (() => {
+          const node = assistants[assistants.length - 1];
+          if (!node) return null;
+          const turn = node.closest('[data-turn-key]');
+          return (turn ? turn.getAttribute('data-turn-key') : null) || node.getAttribute('data-message-id') || null;
+        })(),
+        lastFinalKey: (() => {
+          const node = finals[finals.length - 1];
+          if (!node) return null;
+          const turn = node.closest('[data-turn-key]');
+          return (turn ? turn.getAttribute('data-turn-key') : null) || node.getAttribute('data-message-id') || null;
+        })(),
+        contextLimit: (() => { const found = detectLimit(); return found.hit ? found : null; })()
+      };
+    })()`
+
+    // Diagnostics: what the page actually holds right now (no side effects).
+    const PEEK = `(() => {
+      ${PICKER}
+      const composer = pickComposer();
+      const assistants = Array.from(document.querySelectorAll('[data-chatgpt-assistant-response]'));
+      const describe = (node, index) => {
+        const turn = node.closest('[data-turn-key]');
+        const body = node.querySelector('[data-markdown-text-style="assistant-message"]') || node;
+        const idNode = node.querySelector('[data-chatgpt-selection-message-id]');
+        return {
+          index,
+          turnKey: turn ? turn.getAttribute('data-turn-key') : null,
+          messageId: idNode ? idNode.getAttribute('data-chatgpt-selection-message-id') : null,
+          final: node.hasAttribute('data-final-response'),
+          streaming: node.getAttribute('data-is-streaming'),
+          length: (body.innerText || '').length,
+          head: (body.innerText || '').replace(/\\s+/g, ' ').slice(0, 60)
+        };
+      };
+      return {
+        url: location.href,
+        turns: document.querySelectorAll('[data-turn-key]').length,
+        userCount: document.querySelectorAll('[data-user-message-bubble]').length,
+        assistantCount: assistants.length,
+        composerTextLength: composer ? String(composer.innerText || composer.value || '').replace(/\\s+/g, '').length : 0,
+        stopPresent: !!document.querySelector('[data-testid="stop-button"], button[aria-label*="Stop"], button[aria-label*="停止"]'),
+        assistants: assistants.map(describe),
+        tail: (document.body.innerText || '').slice(-1200)
+      };
+    })()`
+
+    const SEND = (text, replaceExisting) => `(async () => {
+      ${PICKER}
+      const text = ${JSON.stringify(text)};
+      const replace = ${replaceExisting ? 'true' : 'false'};
+      const composer = pickComposer();
+      if (!composer) return { ok: false, reason: 'composer-missing' };
+      const existing = composer.innerText || composer.value || '';
+      if (replace && existing.trim() === text.trim()) {
+        // A previous attempt already typed this exact text (crash between SEND and
+        // SUBMIT). Typing it again would double the message, so only submit.
+        return { ok: true, already: true, composerTextLength: existing.length };
+      }
+      if (!replace && existing.trim().length > 0) {
+        return { ok: false, reason: 'composer-not-empty', composerTextLength: existing.length, composerText: existing.slice(0, 300) };
+      }
+      composer.focus();
+      if (composer.tagName === 'TEXTAREA' || composer.tagName === 'INPUT') {
+        const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(composer), 'value');
+        if (descriptor && descriptor.set) descriptor.set.call(composer, text); else composer.value = text;
+        composer.dispatchEvent(new Event('input', { bubbles: true }));
+        return { ok: true, inserted: true, composerTextLength: text.length };
+      }
+      const range = document.createRange();
+      range.selectNodeContents(composer);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.execCommand('insertText', false, text);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const value = composer.innerText || composer.value || '';
+      const inserted = value.replace(/\\s+/g, '').includes(text.replace(/\\s+/g, '').slice(0, 12));
+      return { ok: true, inserted, composerTextLength: value.length, composerText: value.slice(0, 400) };
+    })()`
+
+    // Click the real send control when it exists; report what it tried so the
+    // renderer can escalate to a native key event.
+    const SUBMIT = `(() => {
+      ${PICKER}
+      const composer = pickComposer();
+      const scope = composer ? (composer.closest('form') || composer.parentElement || document.body) : document.body;
+      const matches = (node) => /发送|Send/i.test((node.getAttribute('aria-label') || '') + '|' + (node.getAttribute('data-testid') || '') + '|' + (node.getAttribute('title') || ''));
+      const buttons = Array.from(scope.querySelectorAll('button, [role="button"]')).filter((node) => matches(node) && node.disabled !== true && node.getAttribute('aria-disabled') !== 'true');
+      const button = buttons[buttons.length - 1];
+      if (button) {
+        button.click();
+        return { clicked: true, method: 'button', label: (button.getAttribute('aria-label') || button.getAttribute('data-testid') || '').slice(0, 40) };
+      }
+      if (composer) {
+        composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+        return { clicked: true, method: 'synthetic-enter' };
+      }
+      return { clicked: false, method: 'none' };
+    })()`
+
+    /**
+     * Context-limit rollover: click the "continue in a new chat" control ChatGPT
+     * offers when the thread fills up. The caller waits for the URL to change and
+     * then re-sends the pending question in the new thread.
+     */
+    const CONTINUE = `(() => {
+      const patterns = /继续|接续|新对话|新会话|continue|new chat/i;
+      const nodes = Array.from(document.querySelectorAll('button, a, [role="button"]'));
+      const candidates = nodes.map((node) => {
+        const label = ((node.getAttribute('aria-label') || '') + ' ' + (node.innerText || '')).replace(/\\s+/g, ' ').trim();
+        return { node, label };
+      }).filter((item) => patterns.test(item.label) && item.node.disabled !== true && item.node.getAttribute('aria-disabled') !== 'true');
+      const pick = candidates.find((item) => /继续|接续|continue/i.test(item.label)) || candidates[0];
+      if (!pick) return { clicked: false, reason: 'no-continue-control' };
+      try { pick.node.scrollIntoView({ block: 'center' }); } catch {}
+      pick.node.click();
+      return { clicked: true, label: pick.label.slice(0, 120), href: pick.node.getAttribute('href') || null };
+    })()`
+    const SCAN = `(() => {
+      ${PICKER}
+      const composer = pickComposer();
+      const describe = (node) => ({
+        tag: node.tagName,
+        testid: node.getAttribute('data-testid'),
+        aria: node.getAttribute('aria-label'),
+        title: node.getAttribute('title'),
+        disabled: node.disabled === true || node.getAttribute('aria-disabled') === 'true',
+        id: node.id || null,
+        text: (node.innerText || '').trim().slice(0, 24),
+        html: node.outerHTML.slice(0, 260)
+      });
+      const editors = Array.from(document.querySelectorAll('div[contenteditable="true"], textarea')).map((node) => {
+        const rect = node.getBoundingClientRect();
+        return {
+          tag: node.tagName,
+          id: node.id || null,
+          testid: node.getAttribute('data-testid'),
+          role: node.getAttribute('role'),
+          cls: String(node.className || '').slice(0, 70),
+          inWritingBlock: !!node.closest('.writing-block-editor'),
+          textLength: (node.innerText || node.value || '').length,
+          rect: { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) }
+        };
+      }).slice(0, 8);
+      const formScope = composer ? (composer.closest('form') || composer.parentElement) : null;
+      return {
+        url: location.href,
+        title: document.title,
+        turns: document.querySelectorAll('[data-turn-key]').length,
+        userCount: document.querySelectorAll('[data-user-message-bubble]').length,
+        assistantCount: document.querySelectorAll('[data-chatgpt-assistant-response]').length,
+        finalCount: document.querySelectorAll('[data-final-response]').length,
+        pickedComposer: composer ? String(composer.className || '').slice(0, 60) : null,
+        composerTextLength: composer ? ((composer.innerText || composer.value || '').length) : 0,
+        composerRowHtml: formScope ? formScope.outerHTML.slice(0, 900) : null,
+        editors,
+        formButtons: formScope ? Array.from(formScope.querySelectorAll('button, [role="button"]')).map(describe).slice(0, 12) : [],
+        sendCandidates: Array.from(document.querySelectorAll('button, [role="button"]')).filter((node) => /发送|Send/i.test((node.getAttribute('aria-label') || '') + '|' + (node.getAttribute('data-testid') || '') + '|' + (node.getAttribute('title') || ''))).map(describe).slice(0, 6),
+        allButtons: Array.from(document.querySelectorAll('button')).map(describe).slice(0, 60)
+      };
+    })()`
+
+    const EXTRACT_LAST = `(() => {
+      const assistants = Array.from(document.querySelectorAll('[data-chatgpt-assistant-response]'));
+      const finals = assistants.filter((n) => n.hasAttribute('data-final-response'));
+      const node = finals[finals.length - 1];
+      if (!node) return { error: 'no-final-response' };
+      const body = node.querySelector('[data-markdown-text-style="assistant-message"]') || node;
+      const turn = node.closest('[data-turn-key]');
+      const user = turn ? turn.querySelector('[data-user-message-bubble]') : null;
+      return {
+        text: body.innerText || '',
+        turnKey: turn ? turn.getAttribute('data-turn-key') : null,
+        messageId: (() => {
+          const idNode = node.querySelector('[data-chatgpt-selection-message-id]');
+          return idNode ? idNode.getAttribute('data-chatgpt-selection-message-id') : null;
+        })(),
+        userText: user ? (user.innerText || '').slice(0, 2000) : null,
+        final: node.hasAttribute('data-final-response'),
+        url: location.href
+      };
+    })()`
+
+    async function post(path, body) {
+      const response = await fetch(BASE + path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return response.json()
+    }
+
+    async function report(id, ok, payload = {}) {
+      try {
+        await post('/done', { id, ok, ...payload })
+      } catch (error) {
+        console.warn('[gpt-bridge] report failed', String(error?.message ?? error))
+      }
+    }
+
+    async function waitForComposer(element, budgetMs) {
+      const until = now() + budgetMs
+      while (now() < until) {
+        const snap = await guest(element, SNAPSHOT)
+        if (snap && snap.challenge) return { error: 'CHALLENGE', snap }
+        if (snap && snap.loginButton && !snap.composerPresent) return { error: 'NOT_LOGGED_IN', snap }
+        if (snap && snap.composerPresent) return { snap }
+        await sleep(800)
+      }
+      return { error: 'COMPOSER_TIMEOUT' }
+    }
+
+    function normalizeText(value) {
+      return String(value ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    }
+
+    // Wait until the conversation stops moving (history painted, no streaming),
+    // so the pre-send baseline cannot be "empty page that paints an old reply".
+    async function settle(element, initial, budgetMs = 12000) {
+      let previousKey = ''
+      let stableFor = 0
+      let snapshot = initial
+      const until = now() + budgetMs
+      while (now() < until) {
+        snapshot = (await guest(element, SNAPSHOT)) || snapshot
+        const key = [snapshot.turns, snapshot.userCount, snapshot.assistantCount, snapshot.finalCount, snapshot.composerTextLength].join('|')
+        stableFor = key === previousKey ? stableFor + 1 : 1
+        previousKey = key
+        if (stableFor >= 2 && snapshot.streamingCount === 0 && snapshot.stopPresent === false) return snapshot
+        await sleep(450)
+      }
+      return snapshot
+    }
+
+    async function runJob(job) {
+      const started = now()
+      const fail = (error, meta) => report(job.id, false, { error, meta })
+      try {
+        let target = pickWebview(job)
+        if (!target) {
+          const opened = openConsole(job.url || 'https://chatgpt.com/')
+          console.info('[gpt-bridge] open console', opened)
+          const until = now() + 30000
+          while (!target && now() < until) {
+            await sleep(700)
+            target = pickWebview(job)
+          }
+          if (!target) return fail('NO_WEBVIEW', { hint: '侧边栏里先打开一次 ChatGPT（Browser 标签）' })
+        }
+
+        const wanted = job.url || (job.conversationId ? 'https://chatgpt.com/c/' + job.conversationId : '')
+        if (wanted && conversationIdOf(target.url) !== job.conversationId) {
+          try {
+            target.element.loadURL(wanted)
+          } catch {
+            await guest(target.element, `location.href = ${JSON.stringify(wanted)}, true`)
+          }
+          await sleep(1200)
+        }
+
+        const ready = await waitForComposer(target.element, 45000)
+        if (ready.error) return fail(ready.error, { snapshot: ready.snap ?? null })
+
+        if (/\[\[scan\]\]/i.test(job.text)) {
+          const scan = await guest(target.element, SCAN)
+          return report(job.id, true, { reply: JSON.stringify(scan, null, 2), meta: { scan: true } })
+        }
+
+        if (/\[\[peek\]\]/i.test(job.text)) {
+          const peek = await guest(target.element, PEEK)
+          return report(job.id, true, { reply: JSON.stringify(peek, null, 2), meta: { peek: true } })
+        }
+
+        // "[[force]]" = the composer may already hold a draft; overwrite it and
+        // record what was replaced.
+        const forced = /^\[\[force\]\]\s*/i.test(job.text)
+        const outgoing = forced ? job.text.replace(/^\[\[force\]\]\s*/i, '') : job.text
+
+        let baseline = await settle(target.element, ready.snap)
+        let draftReplaced = null
+        if (baseline.composerTextLength > 0) {
+          if (!forced) {
+            return fail('DRAFT_PRESENT', {
+              composerTextLength: baseline.composerTextLength,
+              draftText: baseline.composerText,
+              hint: '正文前加 [[force]] 可覆盖输入框里的草稿',
+            })
+          }
+          draftReplaced = { beforeLength: baseline.composerTextLength, beforeText: baseline.composerText }
+        }
+
+        /** Wait for a settled reply; surfaces a context-limit banner instead of timing out. */
+        async function waitReply(base) {
+          const baseFinalKey = base.lastFinalKey || null
+          const baseFinalCount = base.finalCount
+          let stableKey = ''
+          let stableFor = 0
+          let skippedOld = 0
+          while (now() < deadline) {
+            snapshot = await guest(target.element, SNAPSHOT)
+            if (!snapshot) break
+            if (snapshot.contextLimit) {
+              return { contextLimit: snapshot.contextLimit, snapshot }
+            }
+            const newer =
+              (snapshot.lastFinalKey != null && snapshot.lastFinalKey !== baseFinalKey) ||
+              snapshot.finalCount > baseFinalCount ||
+              snapshot.assistantCount > base.assistantCount
+            const idle = snapshot.streamingCount === 0 && snapshot.stopPresent === false
+            if (newer && idle) {
+              const key = [snapshot.assistantCount, snapshot.finalCount, snapshot.turns, snapshot.lastFinalKey].join('|')
+              stableFor = key === stableKey ? stableFor + 1 : 1
+              stableKey = key
+              if (stableFor >= 2) {
+                const candidate = await guest(target.element, EXTRACT_LAST)
+                if (candidate && !candidate.error && candidate.final === true) {
+                  const sameAsBaseline =
+                    baseFinalKey != null && candidate.turnKey != null && candidate.turnKey === baseFinalKey
+                  const answerToUs =
+                    probe.length === 0 ||
+                    !candidate.userText ||
+                    normalizeText(candidate.userText).includes(probe.slice(0, 10))
+                  if (!sameAsBaseline && answerToUs) return { extracted: candidate }
+                  skippedOld += 1
+                }
+              }
+            } else {
+              stableKey = ''
+              stableFor = 0
+            }
+            await sleep(700)
+          }
+          return { timedOut: true, skippedOld, snapshot, baseFinalKey, baseFinalCount }
+        }
+
+        const deadline = now() + Math.min(job.timeoutMs || 180000, 600000)
+        let extracted = null
+        let rollovers = 0
+        let contextInfo = null
+        let sent = null
+        let attempts = []
+        let observed = false
+        let alreadyTyped = false
+        let lastWait = null
+
+        while (extracted === null) {
+          sent = await guest(target.element, SEND(outgoing, forced || rollovers > 0))
+          if (!sent || sent.ok !== true) return fail('SEND_FAILED', { stage: 'send', sent })
+          alreadyTyped = sent.already === true;
+
+          observed = false
+          attempts = []
+          for (let attempt = 1; attempt <= 3 && !observed; attempt++) {
+            const submit = await guest(target.element, SUBMIT)
+            attempts.push(submit)
+            if (submit && submit.method === 'button') {
+              // A real click should be enough; give it a moment.
+            } else {
+              // Synthetic Enter is ignored by this build; escalate to a native key.
+              try {
+                target.element.focus()
+                target.element.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' })
+                target.element.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' })
+                attempts[attempts.length - 1].native = true
+              } catch (error) {
+                attempts[attempts.length - 1].nativeError = String(error?.message ?? error)
+              }
+            }
+            // 这一版 ChatGPT 里最新气泡还没挂 [data-user-message-bubble]，所以按正文 / 轮次 / 回答数三重判断。
+            const verifyUntil = now() + 12000
+            while (now() < verifyUntil) {
+              snapshot = await guest(target.element, SNAPSHOT)
+              if (snapshot) {
+                const echoed = probe.length > 0 && normalizeText(snapshot.lastUserText).includes(probe.slice(0, 10))
+                if (echoed || snapshot.userCount > baseline.userCount || snapshot.assistantCount > baseline.assistantCount) {
+                  observed = true
+                  break
+                }
+              }
+              await sleep(400)
+            }
+          }
+          if (!observed) {
+            return fail('SEND_NOT_OBSERVED', { stage: 'submit', submitAttempts: attempts, sent, baseline, snapshot })
+          }
+
+          lastWait = await waitReply(baseline)
+          if (lastWait.extracted) {
+            extracted = lastWait.extracted
+            break
+          }
+
+          if (lastWait.contextLimit && rollovers < 2) {
+            const oldConversationId = conversationIdOf(target.element.getURL ? target.element.getURL() : target.url)
+            const continued = await guest(target.element, CONTINUE)
+            if (!continued || continued.clicked !== true) {
+              return fail('CONTEXT_LIMIT', {
+                stage: 'rollover',
+                banner: lastWait.contextLimit,
+                continueAttempt: continued ?? null,
+                oldConversationId,
+              })
+            }
+            let newUrl = ''
+            const until = now() + 90000
+            while (now() < until) {
+              await sleep(1000)
+              const fresh = await guest(target.element, SNAPSHOT)
+              if (fresh && fresh.url && conversationIdOf(fresh.url) !== oldConversationId) {
+                newUrl = fresh.url
+                break
+              }
+            }
+            if (newUrl === '') {
+              return fail('CONTEXT_LIMIT', {
+                stage: 'rollover-nav',
+                banner: lastWait.contextLimit,
+                continueAttempt: continued,
+                oldConversationId,
+              })
+            }
+            rollovers += 1
+            const newConversationId = conversationIdOf(newUrl)
+            contextInfo = {
+              detected: true,
+              banner: String(lastWait.contextLimit.text || '').slice(0, 200),
+              continueLabel: continued.label ?? null,
+              oldConversationId,
+              newConversationId,
+              rollovers,
+            }
+            const readyAgain = await waitForComposer(target.element, 45000)
+            if (readyAgain.error) {
+              return fail(readyAgain.error, { stage: 'rollover-ready', contextLimit: contextInfo })
+            }
+            baseline = await settle(target.element, readyAgain.snap)
+            continue
+          }
+
+          if (lastWait.contextLimit) {
+            return fail('CONTEXT_LIMIT', { stage: 'rollover-limit', banner: lastWait.contextLimit, rollovers })
+          }
+
+          return fail('REPLY_TIMEOUT', {
+            stage: 'reply',
+            elapsedMs: now() - started,
+            baselineFinalKey: lastWait.baseFinalKey,
+            baselineFinalCount: lastWait.baseFinalCount,
+            skippedOld: lastWait.skippedOld ?? 0,
+            lastSnapshot: lastWait.snapshot ?? snapshot,
+            contextLimit: snapshot ? snapshot.contextLimit ?? null : null,
+          })
+        }
+
+
+        return report(job.id, true, {
+          reply: extracted.text,
+          meta: {
+            elapsedMs: now() - started,
+            turnKey: extracted.turnKey,
+            messageId: extracted.messageId,
+            url: extracted.url,
+            submitAttempts: attempts,
+            draftReplaced,
+            alreadyTyped,
+            contextLimit: contextInfo,
+            rollovers,
+            conversationId: conversationIdOf(extracted.url || ''),
+            sentTextEcho: extracted.userText ? extracted.userText.slice(0, 120) : null,
+          },
+        })
+      } catch (error) {
+        return fail('EXCEPTION', { message: String(error?.message ?? error), stack: String(error?.stack ?? '').slice(0, 1200) })
+      }
+    }
+
+    let consecutiveFailures = 0
+
+    async function tick() {
+      if (paused || busy) return
+      try {
+        const all = webviews()
+        const count = all.length
+        const currentConv = all.length > 0 ? conversationIdOf(all[0].url) : ''
+        const response = await fetch(
+          `${BASE}/job?client=${encodeURIComponent(CLIENT_ID)}&webviews=${count}&conv=${encodeURIComponent(currentConv)}&v=3`,
+        )
+        if (!response.ok) return
+        const data = await response.json()
+        consecutiveFailures = 0
+        if (!data || !data.job) return
+        busy = true
+        try {
+          await runJob(data.job)
+        } finally {
+          busy = false
+        }
+      } catch (error) {
+        consecutiveFailures += 1
+        if (consecutiveFailures <= 3) console.warn('[gpt-bridge] poll failed', String(error?.message ?? error))
+      }
+    }
+
+    let timer = null
+
+
+      ctxRef = ctx
+      paused = false
+      if (timer !== null) clearInterval(timer)
+      timer = setInterval(tick, POLL_MS)
+      void tick()
+      window.addEventListener('beforeunload', () => {
+        if (timer) clearInterval(timer)
+        timer = null
+        paused = true
+      })
+      console.info('[chatgpt-panel] bridge poller started', CLIENT_ID)
+    }
+
     function apply(ctx) {
+      installBridge(ctx)
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'chatgpt-panel: dictionaries');
       const t = ctx.locale.bind(NS);
       const ChatgptPanel = createChatgptPanel(ctx, t);
