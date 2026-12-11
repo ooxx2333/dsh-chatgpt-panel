@@ -1,17 +1,17 @@
 # DSH → GPT 协作交接包
 
-时间：2026/12/11 22:33:40
+时间：2026/12/12 00:14:38
 仓库：C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
 分支：prototype/v5.2g366-t71r51-b153
-HEAD：61d2e80 test(b156): 恢复脚本 BOM（PS 5.1 按 ANSI 读会乱码）
+HEAD：26239a1 test(b156): 落盘比对改用 EndsWith（reply 末尾换行不写入文件）
 工作区：1 个文件有未提交改动
 
 最近提交：
-- 61d2e80 test(b156): 恢复脚本 BOM（PS 5.1 按 ANSI 读会乱码）
-- e05ab12 test(b156): 验收脚本按 clients 列表取最新 build
-- 98bea03 fix(bridge): b159 任务只发给开目标会话的窗口，多窗口不再抢单空等（1.5.8）
-- 3706cdc fix(bridge): 只把任务交给 b158 渲染器，旧窗口不再抢任务空等（1.5.7）
-- f2f1326 docs(b156): 首轮验收证据（26/28，SEND 截断缺陷）
+- 26239a1 test(b156): 落盘比对改用 EndsWith（reply 末尾换行不写入文件）
+- c88fc9f test(b156): 真实轮次与启动流程一致，[[force]] 覆盖残留草稿
+- acb94a0 feat(bridge): b165 启动自动走代理并覆盖残留草稿（1.5.14）
+- 97561d3 fix(bridge): b160 任务绑定发起窗口，别的窗口不再抢（1.5.9）
+- 5f063b5 docs(b156): 第二轮验收证据（b159，26/28；COM 超时）
 
 未提交改动：
 ```

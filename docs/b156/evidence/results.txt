@@ -1,28 +1,28 @@
 PASS	worktree-base	clean
-PASS	client-code-b159	newest client.code=b159
-PASS	webviews-open	webviews=2
+PASS	client-code-b160	newest client.code=b164
+PASS	webviews-open	webviews=4
 PASS	bridge-idle-before	active=0 activeId=
 PASS	brief-ok	ok=true
 PASS	brief-repo	repo=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
 PASS	brief-branch	branch=prototype/v5.2g366-t71r51-b153
-PASS	brief-head	head=61d2e80 test(b156): 恢复脚本 BOM（PS 5.1 按 ANSI 读会乱码）
+PASS	brief-head	head=26239a1 test(b156): 落盘比对改用 EndsWith（reply 末尾换行不写入文件）
 PASS	brief-recent	recent=5
 PASS	brief-dirty-flag	dirty=True
-PASS	brief-text	chars=697
+PASS	brief-text	chars=699
 PASS	brief-no-secret	no token-like string
-PASS	ask-accepted	job=ask-1775605e-b970-4aa8-ae79-6cf8f0d9185c
-FAIL	round-done	state=failed error=COMPOSER_TIMEOUT elapsedMs=46509
-FAIL	round-reply	replyChars=0
+PASS	ask-accepted	job=ask-4fecc434-34d3-4d50-af5e-80acccdd6bc5
+PASS	round-done	state=done error= elapsedMs=17212
+PASS	round-reply	replyChars=908
 PASS	round-conversation	conversationId=6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d
-PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261211-223429.md
-PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261211-223429.md
+PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-001457.md
+PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-001457.md
 PASS	record-sections	headers present
 PASS	record-brief-kept	brief body kept
-PASS	record-reply-whole	file tail matches reply: 0 chars
-PASS	cancel-ask-accepted	job=ask-48bd5072-4133-4fff-9883-8b5cd5b6ae1a
+PASS	record-reply-whole	file tail matches reply: 908 chars
+PASS	cancel-ask-accepted	job=ask-021d1576-f6c0-4142-a94d-81d9a9053e73
 PASS	cancel-applied	state=canceled already=
 PASS	cancel-frees-bridge	active=0
 PASS	cancel-idempotent	state=canceled
-PASS	replay-duplicate	id=ask-1775605e-b970-4aa8-ae79-6cf8f0d9185c duplicate=True
-PASS	replay-no-new-job	asks 2 -> 2
+PASS	replay-duplicate	id=ask-4fecc434-34d3-4d50-af5e-80acccdd6bc5 duplicate=True
+PASS	replay-no-new-job	asks 8 -> 8
 PASS	worktree-no-prod-change	only docs evidence
