@@ -1,0 +1,57 @@
+﻿[
+    {
+        "check":  "f1-claimed-by-owner",
+        "ok":  true,
+        "detail":  "job=ask-f80f87e5-4c5f-4bb0-84e7-6a379ab8dc87"
+    },
+    {
+        "check":  "f1-claim-lost-after-timeout",
+        "ok":  true,
+        "detail":  "state=failed error=CLAIM_LOST client=c-crash"
+    },
+    {
+        "check":  "f1-bridge-not-locked",
+        "ok":  true,
+        "detail":  "active=0"
+    },
+    {
+        "check":  "f1-next-job-claimable",
+        "ok":  true,
+        "detail":  "job=ask-4178f9f6-dd5f-4334-9fe2-fceffbc2da52"
+    },
+    {
+        "check":  "f1-next-job-cancel",
+        "ok":  true,
+        "detail":  "state=canceled"
+    },
+    {
+        "check":  "f2-failed-recorded",
+        "ok":  true,
+        "detail":  "state=failed error=SEND_OUTCOME_UNKNOWN"
+    },
+    {
+        "check":  "f2-no-auto-resend",
+        "ok":  true,
+        "detail":  "replay=ask-89c25544-b4a4-46c0-89d5-36a5a1510e32 asks 5-\u003e5"
+    },
+    {
+        "check":  "f2-replay-shows-failed",
+        "ok":  true,
+        "detail":  "dup=True state=failed"
+    },
+    {
+        "check":  "f3-duplicate-done",
+        "ok":  true,
+        "detail":  "duplicate=True"
+    },
+    {
+        "check":  "f3-reply-once",
+        "ok":  true,
+        "detail":  "reply=R7.2 唯一回复"
+    },
+    {
+        "check":  "f3-no-extra-jobs",
+        "ok":  true,
+        "detail":  "asks=6 expected=6"
+    }
+]

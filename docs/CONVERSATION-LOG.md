@@ -1,4 +1,4 @@
-﻿# 跟 ChatGPT 的交流记录（对话桥接的“外脑存档”）
+# 跟 ChatGPT 的交流记录（对话桥接的“外脑存档”）
 
 这份文件是**跟侧栏 ChatGPT 来回的正式记录**，按时间倒序或正序追加都行，但每条要能在 git 里查到。目的有三个：
 
@@ -115,3 +115,9 @@
 - 工具脚本统一显式声明（`b156-accept`/`r7.1`/`r6.3`/`collab-run` 用 headless，`b160-bind` 按 owner 自动选）。
 - 回归：`b160-bind` 16/16（新增 s5 拒绝未声明、s6 headless 任意窗口可领、s7 window-bound 落库）；`b156-accept` 在干净工作区 28/28 PASS（真实一轮 1546 字，落盘/取消/幂等全过）。
 - 提交 `47252a3`；b160 由此可以冻结，下一步按 GPT 顺序进 R7.2.2 故障注入。
+## 2026-12-12 01:00 R7.2.2 故障注入（11/11）
+
+- 新增 `tools/r7.2-fault.ps1`：f1 认领后崩溃 / f2 SEND_OUTCOME_UNKNOWN 不重发 / f3 DONE 前崩溃幂等，11 项全过。
+- `bridge-host.js` 加 `finishStaleClaims()` 与 `withSweep()`：任何 bridge 请求先结算过期认领，丢认领判 `CLAIM_LOST` 并释放桥。
+- 说明见 `docs/r7.2/fault-injection.md`，原始结果 `docs/r7.2/fault-results.json`。
+- 版本 1.5.17（仅 host 侧改动，client 仍 b166）。

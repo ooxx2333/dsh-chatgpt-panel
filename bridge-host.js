@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Host half of the ChatGPT bridge, folded into the ChatGPT panel bundle.
  *
  * The sidebar ChatGPT tab is an Electron <webview> inside the DSH renderer. Only
@@ -113,6 +113,39 @@ function fingerprint(text) {
 
 function activeJob() {
   return [...jobs.values()].find((job) => job.state === 'queued' || job.state === 'claimed') ?? null
+}
+
+/**
+ * 认领后失联的窗口（崩溃/关窗）：超过 timeoutMs（至少 30s）还没 /done，判 CLAIM_LOST。
+ * 只失败不重排：这一刻“发没发出去”说不清，自动重发可能让 ChatGPT 重复回答。
+ */
+const CLAIM_GRACE_MS = 30_000
+function finishStaleClaims() {
+  const now = Date.now()
+  for (const job of jobs.values()) {
+    if (job.state !== 'claimed' || !job.claimedAt) continue
+    const limit = Math.max(Number(job.timeoutMs) || 0, CLAIM_GRACE_MS)
+    const age = now - Date.parse(job.claimedAt)
+    if (age <= limit) continue
+    job.state = 'failed'
+    job.finishedAt = new Date().toISOString()
+    job.error = 'CLAIM_LOST'
+    job.meta = { ...(job.meta ?? {}), claimLost: { clientId: job.clientId, claimedAt: job.claimedAt, ageMs: age } }
+    if (job.conversationId) remember(String(job.conversationId), job)
+    log({ event: 'claim-lost', id: job.id, clientId: job.clientId, ageMs: age })
+  }
+}
+
+/**
+ * Every bridge request first finishes claims whose window is gone. The sweep is
+ * cheap, so it is wrapped around the whole route instead of repeated inline:
+ * a read (/jobs, /state) must never report a claim that is already lost.
+ */
+function withSweep(handler) {
+  return (req, res) => {
+    finishStaleClaims()
+    return handler(req, res)
+  }
 }
 
 function ledgerEntry(conversationId) {
@@ -259,6 +292,7 @@ async function askHandler(req, res) {
 
     // Every round, including a hand-typed one, waits for the system proxy to be
     // pointed at the local proxy port. Cached for 60s so back-to-back sends are free.
+    finishStaleClaims()
     const proxy = await ensureSystemProxy()
 
     // Idempotency: the same requestId always answers with the same job.
@@ -364,6 +398,7 @@ async function askHandler(req, res) {
 }
 
 function jobHandler(req, res) {
+  finishStaleClaims()
   const params = new URL(req.url, 'http://127.0.0.1').searchParams
   lastClientSeenAt = new Date().toISOString()
   lastClientId = params.get('client') || null
@@ -462,6 +497,7 @@ function jobsHandler(req, res) {
     requestedConversationId: job.requestedConversationId,
     claimPolicy: job.claimPolicy,
     owner: job.owner,
+    clientId: job.clientId,
     takenOverFrom: job.takenOverFrom,
     reply: job.reply,
     error: job.error,
@@ -597,6 +633,7 @@ function waitHandler(req, res) {
   const id = String(params.get('id') ?? '')
   const timeoutMs = Math.min(Math.max(Number(params.get('timeoutMs') ?? 25_000), 1_000), 120_000)
   const started = Date.now()
+  finishStaleClaims()
   const job = jobs.get(id)
   if (!job) return sendJson(res, 404, { ok: false, error: 'UNKNOWN_JOB' })
   const answer = () => {
@@ -625,6 +662,7 @@ function stateHandler(req, res) {
   if (params.get('full') === '1') {
     for (const job of [...jobs.values()].slice(-10)) include.push({ ...job, text: job.text.slice(0, 200) })
   }
+  finishStaleClaims()
   const lastDone = [...jobs.values()].filter((job) => job.state === 'done').pop() ?? null
   sendJson(res, 200, {
     ok: true,
@@ -661,14 +699,14 @@ export function installBridge(ctx) {
   ctx.inject(['webServer'], (webCtx) => {
     ctx.effect(() => {
       const disposers = [
-        webCtx.webServer.register({ kind: 'exact', path: ROUTES.ask, handler: askHandler }),
-        webCtx.webServer.register({ kind: 'exact', path: ROUTES.job, handler: jobHandler }),
-        webCtx.webServer.register({ kind: 'exact', path: ROUTES.done, handler: doneHandler }),
-        webCtx.webServer.register({ kind: 'exact', path: ROUTES.wait, handler: waitHandler }),
-        webCtx.webServer.register({ kind: 'exact', path: ROUTES.jobs, handler: jobsHandler }),
-        webCtx.webServer.register({ kind: 'exact', path: ROUTES.cancel, handler: cancelHandler }),
-        webCtx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: stateHandler }),
-        webCtx.webServer.register({ kind: 'exact', path: ROUTES.ping, handler: pingHandler }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.ask, handler: withSweep(askHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.job, handler: withSweep(jobHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.done, handler: withSweep(doneHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.wait, handler: withSweep(waitHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.jobs, handler: withSweep(jobsHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.cancel, handler: withSweep(cancelHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: withSweep(stateHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.ping, handler: withSweep(pingHandler) }),
       ]
       return () => {
         for (const dispose of disposers) dispose()
