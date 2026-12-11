@@ -18,16 +18,20 @@
  */
 import { createServer } from 'node:http'
 import { execFile, execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { connect } from 'node:net'
+import { fileURLToPath } from 'node:url'
 
 import { installBridge } from './bridge-host.js'
 
 const REG_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
 const ROUTE = '/plugins/dsh-chatgpt-panel/status'
 const PAC_PATH = '/proxy.pac'
+/** Handoff channel between the panel's 启动 button and the ChatGPT project chat. */
+const COLLAB_ROUTE = '/plugins/dsh-chatgpt-panel/collab'
+const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 
 const STATE_DIR = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'chatgpt-panel')
 const STATE_PATH = join(STATE_DIR, 'state.json')
@@ -77,6 +81,14 @@ const DEFAULTS = {
     'idmsa.apple.com',
     'appleid.apple.com',
   ],
+  /**
+   * Git repo the 启动 button packages. Empty means "walk up from this plugin
+   * until a .git appears", which is right for the linked local checkout; a
+   * copied install can point at its own repo here.
+   */
+  collabRepo: '',
+  /** ChatGPT project conversation the handoff package is delivered to. */
+  collabConversationId: '6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d',
 }
 
 /**
@@ -431,6 +443,152 @@ function createPacServer(config) {
     res.writeHead(404, { 'content-type': 'text/plain' })
     res.end('not found')
   })
+}
+
+/** Trimmed git output; a missing git or repo degrades the brief, never throws. */
+function git(repo, args) {
+  try {
+    return execFileSync('git', args, { cwd: repo, encoding: 'utf8', timeout: 15000, windowsHide: true }).trim()
+  } catch {
+    return ''
+  }
+}
+
+/** Nearest ancestor of `start` that looks like a git work tree (a worktree's `.git` is a file). */
+function findRepo(start) {
+  let dir = start
+  try {
+    dir = realpathSync(start)
+  } catch {
+    dir = start
+  }
+  for (let depth = 0; depth < 12; depth += 1) {
+    try {
+      const marker = statSync(join(dir, '.git'))
+      if (marker.isDirectory() || marker.isFile()) return dir
+    } catch {
+      /* keep walking */
+    }
+    const parent = dirname(dir)
+    if (parent === dir || parent === '') break
+    dir = parent
+  }
+  const top = git(start, ['rev-parse', '--show-toplevel'])
+  return top === '' ? '' : top
+}
+
+function collabRepo(config) {
+  const configured = typeof config.collabRepo === 'string' ? config.collabRepo.trim() : ''
+  if (configured !== '') return configured
+  return findRepo(PLUGIN_DIR) || findRepo(process.cwd())
+}
+
+function stamp() {
+  const now = new Date()
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+}
+
+function readRequestBody(req, limit = 1_000_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks = []
+    req.on('data', (chunk) => {
+      size += chunk.length
+      if (size > limit) {
+        reject(new Error('body too large'))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', reject)
+  })
+}
+
+/**
+ * What the 启动 button hands to GPT: enough state for a review without dumping
+ * the whole workspace — branch, HEAD, recent commits, uncommitted files, and
+ * the repo's own "next task" note when present.
+ */
+function buildBrief(config) {
+  const repo = collabRepo(config)
+  if (repo === '') {
+    return { ok: false, error: '找不到 git 仓库：请在插件配置里设置 collabRepo' }
+  }
+  const branch = git(repo, ['rev-parse', '--abbrev-ref', 'HEAD']) || '(未知分支)'
+  const head = git(repo, ['log', '-1', '--format=%h %s']) || '(没有提交)'
+  const recent = git(repo, ['log', '-5', '--format=- %h %s']).split('\n').filter((line) => line !== '')
+  const status = git(repo, ['status', '--short'])
+  const statusLines = status === '' ? [] : status.split('\n').slice(0, 25)
+  let next = ''
+  try {
+    next = readFileSync(join(repo, 'docs', 'COLLAB-NEXT.md'), 'utf8').trim()
+  } catch {
+    next = ''
+  }
+  const lines = [
+    '# DSH → GPT 协作交接包',
+    '',
+    `时间：${new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}`,
+    `仓库：${repo}`,
+    `分支：${branch}`,
+    `HEAD：${head}`,
+    `工作区：${status === '' ? '干净，没有未提交改动' : statusLines.length + ' 个文件有未提交改动'}`,
+    '',
+    '最近提交：',
+    ...(recent.length > 0 ? recent : ['- （暂无）']),
+  ]
+  if (statusLines.length > 0) {
+    lines.push('', '未提交改动：', '```', ...statusLines, '```')
+  }
+  lines.push('', '当前待办：', next === '' ? '（未填写；要补充就在仓库 docs/COLLAB-NEXT.md 写一段）' : next)
+  lines.push(
+    '',
+    '请基于以上状态回答，不要复述交接包：',
+    '1) 下一步该做什么（按优先级，最多 5 条，每条一句话）；',
+    '2) 每一项的验收标准；',
+    '3) 现在不要做什么、有哪些风险。',
+  )
+  return {
+    ok: true,
+    text: lines.join('\n'),
+    repo,
+    branch,
+    head,
+    dirty: status !== '',
+    conversationId: typeof config.collabConversationId === 'string' ? config.collabConversationId : '',
+  }
+}
+
+/** The newest recorded exchange, so the panel shows the last guidance after a reload. */
+function latestCollab(config) {
+  const repo = collabRepo(config)
+  if (repo === '') return { ok: true, reply: '', at: '' }
+  const dir = join(repo, 'docs', 'collab')
+  let names = []
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith('.md')).sort()
+  } catch {
+    return { ok: true, reply: '', at: '' }
+  }
+  if (names.length === 0) return { ok: true, reply: '', at: '' }
+  const file = names[names.length - 1]
+  let content = ''
+  try {
+    content = readFileSync(join(dir, file), 'utf8')
+  } catch {
+    return { ok: true, reply: '', at: '' }
+  }
+  const marker = '## GPT 指导'
+  const index = content.indexOf(marker)
+  return {
+    ok: true,
+    reply: index === -1 ? '' : content.slice(index + marker.length).trim(),
+    at: file.replace(/\.md$/, ''),
+    file,
+  }
 }
 
 export function apply(ctx, config) {
@@ -800,6 +958,56 @@ export function apply(ctx, config) {
       })
       return () => dispose()
     }, 'chatgpt-panel: status route')
+  })
+
+  // The 启动 button: GET returns the handoff package, POST records the exchange
+  // so the guidance is on disk next to the work it describes.
+  ctx.inject(['webServer'], (webCtx) => {
+    ctx.effect(() => {
+      const dispose = webCtx.webServer.register({
+        kind: 'exact',
+        path: COLLAB_ROUTE,
+        async handler(req, res) {
+          let payload
+          try {
+            if (req.method === 'POST') {
+              const body = JSON.parse((await readRequestBody(req)) || '{}')
+              const repo = collabRepo(resolved)
+              if (repo === '') throw new Error('找不到 git 仓库：请在插件配置里设置 collabRepo')
+              const dir = join(repo, 'docs', 'collab')
+              mkdirSync(dir, { recursive: true })
+              const file = join(dir, `${stamp()}.md`)
+              const text = [
+                `# 协作交接记录 ${stamp()}`,
+                '',
+                `- requestId：${String(body.requestId ?? '')}`,
+                `- 会话：${String(body.conversationId ?? '')}`,
+                '',
+                '## 交接包',
+                '',
+                String(body.brief ?? '').trim(),
+                '',
+                '## GPT 指导',
+                '',
+                String(body.reply ?? '').trim(),
+                '',
+              ].join('\n')
+              writeFileSync(file, text, 'utf8')
+              payload = { ok: true, file }
+            } else {
+              const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+              const action = url.searchParams.get('action') ?? 'brief'
+              payload = action === 'latest' ? latestCollab(resolved) : buildBrief(resolved)
+            }
+          } catch (error) {
+            payload = { ok: false, error: String(error?.message ?? error) }
+          }
+          res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+          res.end(JSON.stringify(payload))
+        },
+      })
+      return () => dispose()
+    }, 'chatgpt-panel: collab route')
   })
 
   ctx.effect(() => () => {

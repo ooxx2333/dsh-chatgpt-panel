@@ -13,6 +13,12 @@ window.__ModuleLoader__.load({
     /** The local smart proxy plugin's own route, read for the current exit node. */
     const PROXY_STATUS = '/plugins/dsh-proxy-router/status';
     const BRIDGE_STATE = '/plugins/dsh-chatgpt-panel/bridge/state';
+    /** Handoff route behind the panel's 启动 button. */
+    const COLLAB = '/plugins/dsh-chatgpt-panel/collab';
+    const BRIDGE_ASK = '/plugins/dsh-chatgpt-panel/bridge/ask';
+    const BRIDGE_JOBS = '/plugins/dsh-chatgpt-panel/bridge/jobs';
+    /** How long 启动 waits for GPT's guidance before giving up. */
+    const COLLAB_TIMEOUT_MS = 8 * 60 * 1000;
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -106,7 +112,14 @@ window.__ModuleLoader__.load({
       bridgeOffline: '渲染进程没响应',
       bridgeLast: '最近一次',
       bridgeNone: '还没有跑过任务。',
-      bridgeRollover: '上一次触发了上下文续接，已自动切到新对话。',    };
+      bridgeRollover: '上一次触发了上下文续接，已自动切到新对话。',
+      collabTitle: '协同启动',
+      collabStart: '启动',
+      collabRunning: '启动中…',
+      collabDone: 'GPT 已回指导',
+      collabFail: '启动失败',
+      collabHint: '点「启动」把当前工作（分支、提交、未提交改动、待办）打包发给项目会话里的 GPT，它的指导意见显示在这里，并记到 docs/collab/ 里。',
+    };
 
     const en = {
       panel: 'ChatGPT',
@@ -197,7 +210,14 @@ window.__ModuleLoader__.load({
       bridgeOffline: 'renderer silent',
       bridgeLast: 'last job',
       bridgeNone: 'No jobs yet.',
-      bridgeRollover: 'The last job hit the context limit and rolled into a new chat.',    };
+      bridgeRollover: 'The last job hit the context limit and rolled into a new chat.',
+      collabTitle: 'Start a round',
+      collabStart: 'Start',
+      collabRunning: 'Starting…',
+      collabDone: 'Guidance received',
+      collabFail: 'Start failed',
+      collabHint: 'Start packages the current work (branch, commits, uncommitted changes, next task) and sends it to GPT in the project chat. Its guidance appears here and is saved under docs/collab/.',
+    };
 
     const ink = 'var(--dsw-alias-text-primary, #1f2328)';
     const dim = 'var(--dsw-alias-text-secondary, #6b7280)';
@@ -356,6 +376,8 @@ window.__ModuleLoader__.load({
         const [probe, setProbe] = React.useState(null);
         const [probing, setProbing] = React.useState(false);
         const [bridge, setBridge] = React.useState(null);
+        /** 启动 button: idle | running | done | error, plus GPT's guidance. */
+        const [collab, setCollab] = React.useState({ state: 'idle', reply: '', error: '', at: '' });
 
         const load = React.useCallback(async () => {
           try {
@@ -381,11 +403,69 @@ window.__ModuleLoader__.load({
           } catch (cause) {
             setBridge(null);
           }
+          try {
+            const latest = await readJson(COLLAB + '?action=latest', 6000);
+            if (latest && latest.ok === true && typeof latest.reply === 'string' && latest.reply !== '') {
+              setCollab({ state: 'done', reply: latest.reply, error: '', at: String(latest.at || '') });
+            }
+          } catch (cause) {
+            /* no previous round is not an error */
+          }
         }, []);
 
         React.useEffect(() => {
           void load();
         }, [load]);
+
+        /**
+         * 启动: package the working tree, hand it to the project chat, wait for
+         * GPT's guidance, then record the exchange under docs/collab/.
+         */
+        const startCollab = React.useCallback(async () => {
+          if (collab.state === 'running') return;
+          setCollab({ state: 'running', reply: '', error: '', at: '' });
+          try {
+            const brief = await readJson(COLLAB + '?action=brief', 20000);
+            if (!brief || brief.ok !== true) throw new Error((brief && brief.error) || '交接包生成失败');
+            const requestId = 'collab-' + new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+            const asked = await fetch(BRIDGE_ASK, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                conversationId: brief.conversationId || undefined,
+                requestId,
+                text: brief.text,
+                timeoutMs: 300000,
+              }),
+            }).then((response) => response.json());
+            if (!asked || asked.ok !== true) throw new Error((asked && asked.error) || '桥接没有受理这次请求');
+            const jobId = String(asked.id || asked.jobId || '');
+            const deadline = Date.now() + COLLAB_TIMEOUT_MS;
+            while (Date.now() < deadline) {
+              await new Promise((resolve) => setTimeout(resolve, 2000));
+              const record = await readJson(BRIDGE_JOBS + '?id=' + encodeURIComponent(jobId), 8000);
+              if (!record || record.ok !== true) continue;
+              if (record.state === 'failed') throw new Error(String(record.error || 'GPT 任务失败'));
+              if (record.state !== 'done') continue;
+              const reply = String(record.reply || '').trim();
+              if (reply === '') throw new Error('GPT 返回了空内容');
+              setCollab({ state: 'done', reply, error: '', at: new Date().toISOString() });
+              try {
+                await fetch(COLLAB, {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ requestId, conversationId: brief.conversationId || '', brief: brief.text, reply }),
+                });
+              } catch (cause) {
+                /* the guidance is already on screen; recording is best-effort */
+              }
+              return;
+            }
+            throw new Error('等待 GPT 指导超时（8 分钟）');
+          } catch (cause) {
+            setCollab({ state: 'error', reply: '', error: String((cause && cause.message) || cause), at: '' });
+          }
+        }, [collab.state]);
 
         const openBrowserTab = React.useCallback((site) => {
           const layout = service(ctx, 'layout');
@@ -835,6 +915,44 @@ window.__ModuleLoader__.load({
               bridge && bridge.rollover
                 ? h('p', { style: { margin: '6px 0 0', fontSize: 11.5, color: warn } }, t('bridgeRollover'))
                 : null),
+
+            h('div', { style: { marginTop: 14, paddingTop: 12, borderTop: '1px solid ' + line } },
+              h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+                h('span', { style: { fontSize: 12.5, fontWeight: 600 } }, t('collabTitle')),
+                collab.state === 'running' ? pill(t('collabRunning'), warn) : null,
+                collab.state === 'done' ? pill(t('collabDone'), good) : null,
+                collab.state === 'error' ? pill(t('collabFail'), bad) : null,
+                h('span', { style: { flex: '1 1 0' } }),
+                button(collab.state === 'running' ? t('collabRunning') : t('collabStart'), startCollab, {
+                  primary: true,
+                  disabled: collab.state === 'running' || busy !== '',
+                })),
+              h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } }, t('collabHint')),
+              collab.state === 'error'
+                ? h('p', { style: { margin: '8px 0 0', fontSize: 12, lineHeight: '18px', color: bad } }, collab.error)
+                : null,
+              collab.state === 'done' && collab.reply !== ''
+                ? h('pre', {
+                    style: {
+                      margin: '10px 0 0',
+                      padding: '10px 12px',
+                      maxHeight: 260,
+                      overflow: 'auto',
+                      borderRadius: 10,
+                      background: sunken,
+                      border: '1px solid ' + line,
+                      fontSize: 12,
+                      lineHeight: '18px',
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      fontFamily: 'inherit',
+                      color: ink,
+                    },
+                  }, collab.reply)
+                : null,
+              collab.state === 'done' && collab.at !== ''
+                ? h('p', { style: { margin: '6px 0 0', fontSize: 11, color: dim } }, 'docs/collab/' + collab.at + '.md')
+                : null),
             h('p', { style: { margin: '16px 0 0', paddingTop: 12, borderTop: '1px solid ' + line, fontSize: 11.5, lineHeight: '17px', color: dim } }, t('loginHint')),
             h('p', { style: { margin: '6px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } }, t('routeHint')),
           ),
@@ -862,7 +980,7 @@ window.__ModuleLoader__.load({
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b155'
+    const BUILD = 'b156'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
