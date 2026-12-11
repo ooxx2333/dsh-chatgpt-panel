@@ -1,9 +1,9 @@
 {
     "ok":  true,
-    "text":  "# DSH → GPT 协作交接包\n\n时间：2026/12/12 00:25:24\n仓库：C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\n分支：prototype/v5.2g366-t71r51-b153\nHEAD：5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）\n工作区：1 个文件有未提交改动\n\n最近提交：\n- 5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）\n- 05d6d7f fix(bridge): b166 任务归属按本次请求的 code/pages 判（1.5.15）\n- cc07a81 test(b156): 28/28 验收通过（b164 客户端，真实一轮 17.2s/908 字）\n- 26239a1 test(b156): 落盘比对改用 EndsWith（reply 末尾换行不写入文件）\n- c88fc9f test(b156): 真实轮次与启动流程一致，[[force]] 覆盖残留草稿\n\n未提交改动：\n```\nM docs/b156/evidence/bridge-state-before.json\n```\n\n当前待办：\n（未填写；要补充就在仓库 docs/COLLAB-NEXT.md 写一段）\n\n请基于以上状态回答，不要复述交接包：\n1) 下一步该做什么（按优先级，最多 5 条，每条一句话）；\n2) 每一项的验收标准；\n3) 现在不要做什么、有哪些风险。",
+    "text":  "# DSH → GPT 协作交接包\n\n时间：2026/12/12 00:32:37\n仓库：C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\n分支：prototype/v5.2g366-t71r51-b153\nHEAD：28f41ab docs(b160): 记录 GPT 对 b156 收口与 b160 冻结意见\n工作区：10 个文件有未提交改动\n\n最近提交：\n- 28f41ab docs(b160): 记录 GPT 对 b156 收口与 b160 冻结意见\n- 3446998 docs(b156/b160/r7.2): 收口报告、diff 审查、失败状态机设计稿\n- 5ed4559 test(b156): b166 下 28/28 复跑通过（真实一轮 940 字）\n- 5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）\n- 05d6d7f fix(bridge): b166 任务归属按本次请求的 code/pages 判（1.5.15）\n\n未提交改动：\n```\nM bridge-host.js\n M client.js\n M docs/b156/evidence/bridge-state-before.json\n M package.json\n M tools/ask.ps1\n M tools/b156-accept.ps1\n M tools/b160-bind.ps1\n M tools/collab-run.ps1\n M tools/r6.3-test.ps1\n M tools/r7.1-test.ps1\n```\n\n当前待办：\n（未填写；要补充就在仓库 docs/COLLAB-NEXT.md 写一段）\n\n请基于以上状态回答，不要复述交接包：\n1) 下一步该做什么（按优先级，最多 5 条，每条一句话）；\n2) 每一项的验收标准；\n3) 现在不要做什么、有哪些风险。",
     "repo":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151",
     "branch":  "prototype/v5.2g366-t71r51-b153",
-    "head":  "5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）",
+    "head":  "28f41ab docs(b160): 记录 GPT 对 b156 收口与 b160 冻结意见",
     "dirty":  true,
     "conversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d"
 }

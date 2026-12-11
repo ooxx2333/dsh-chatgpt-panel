@@ -82,11 +82,11 @@ $baseJobs = if ($conv0) { [int]$conv0.jobs } else { 0 }
 Log "baseline: jobs=$baseJobs lastTurnKey=$($conv0.lastTurnKey)"
 
 # ---- 1) 顺序两轮 ----
-$r1 = BridgePostRaw '/ask' @{ text = 'R7.1 顺序测试 A：只回复「R7.1 A」这几个字，不要别的话。'; conversationId = $ConvId; requestId = "$run-seq-a"; timeoutMs = 180000 }
+$r1 = BridgePostRaw '/ask' @{ text = 'R7.1 顺序测试 A：只回复「R7.1 A」这几个字，不要别的话。'; conversationId = $ConvId; requestId = "$run-seq-a"; claimPolicy = 'headless'; timeoutMs = 180000 }
 $jobA = Wait-Job $r1.body.id
 Log "job A: state=$($jobA.state) turnKey=$($jobA.meta.turnKey) elapsed=$($jobA.meta.elapsedMs)"
 
-$r2 = BridgePostRaw '/ask' @{ text = 'R7.1 顺序测试 B：只回复「R7.1 B」这几个字，不要别的话。'; conversationId = $ConvId; requestId = "$run-seq-b"; timeoutMs = 180000 }
+$r2 = BridgePostRaw '/ask' @{ text = 'R7.1 顺序测试 B：只回复「R7.1 B」这几个字，不要别的话。'; conversationId = $ConvId; requestId = "$run-seq-b"; claimPolicy = 'headless'; timeoutMs = 180000 }
 $jobB = Wait-Job $r2.body.id
 Log "job B: state=$($jobB.state) turnKey=$($jobB.meta.turnKey) elapsed=$($jobB.meta.elapsedMs)"
 
@@ -99,11 +99,11 @@ $results.ledger_last_turnkey = [bool]($conv1 -and $conv1.lastTurnKey -eq $jobB.m
 $results.ledger_has_assistant_count = [bool]($conv1 -and $null -ne $conv1.lastAssistantCount)
 
 # ---- 2) 单会话栅栏 ----
-$c1 = BridgePostRaw '/ask' @{ text = 'R7.1 并发测试 X：请写一段 150 字左右的中文说明，介绍会话上下文管理。'; conversationId = $ConvId; requestId = "$run-conc-x"; timeoutMs = 180000 }
+$c1 = BridgePostRaw '/ask' @{ text = 'R7.1 并发测试 X：请写一段 150 字左右的中文说明，介绍会话上下文管理。'; conversationId = $ConvId; requestId = "$run-conc-x"; claimPolicy = 'headless'; timeoutMs = 180000 }
 Log "concurrent X: status=$($c1.status) id=$($c1.body.id)"
 Start-Sleep -Seconds 1
-$c2 = BridgePostRaw '/ask' @{ text = 'R7.1 并发测试 Y：只回复「Y」。'; conversationId = $ConvId; requestId = "$run-conc-y"; timeoutMs = 60000 }
-$c3 = BridgePostRaw '/ask' @{ text = 'R7.1 跨会话测试 Z：只回复「Z」。'; conversationId = $OtherConvId; requestId = "$run-conc-z"; timeoutMs = 60000 }
+$c2 = BridgePostRaw '/ask' @{ text = 'R7.1 并发测试 Y：只回复「Y」。'; conversationId = $ConvId; requestId = "$run-conc-y"; claimPolicy = 'headless'; timeoutMs = 60000 }
+$c3 = BridgePostRaw '/ask' @{ text = 'R7.1 跨会话测试 Z：只回复「Z」。'; conversationId = $OtherConvId; requestId = "$run-conc-z"; claimPolicy = 'headless'; timeoutMs = 60000 }
 Log "same-conv retry: status=$($c2.status) error=$($c2.body.error)"
 Log "other-conv retry: status=$($c3.status) error=$($c3.body.error) activeConv=$($c3.body.activeConversationId)"
 $results.busy_same_conversation = [bool]($c2.status -eq 409 -and $c2.body.error -eq 'BUSY')
@@ -113,10 +113,10 @@ $jobX = Wait-Job $c1.body.id 300
 Log "job X: state=$($jobX.state) turnKey=$($jobX.meta.turnKey)"
 
 # ---- 3) 幂等重放 ----
-$i1 = BridgePostRaw '/ask' @{ text = 'R7.1 幂等测试：只回复「幂等 OK」这几个字，不要别的话。'; conversationId = $ConvId; requestId = "$run-idem-1"; timeoutMs = 180000 }
+$i1 = BridgePostRaw '/ask' @{ text = 'R7.1 幂等测试：只回复「幂等 OK」这几个字，不要别的话。'; conversationId = $ConvId; requestId = "$run-idem-1"; claimPolicy = 'headless'; timeoutMs = 180000 }
 $jobI = Wait-Job $i1.body.id
 $asksBefore = [int](BridgeGet '/state').asks
-$i2 = BridgePostRaw '/ask' @{ text = 'R7.1 幂等测试：只回复「幂等 OK」这几个字，不要别的话。'; conversationId = $ConvId; requestId = "$run-idem-1"; timeoutMs = 180000 }
+$i2 = BridgePostRaw '/ask' @{ text = 'R7.1 幂等测试：只回复「幂等 OK」这几个字，不要别的话。'; conversationId = $ConvId; requestId = "$run-idem-1"; claimPolicy = 'headless'; timeoutMs = 180000 }
 $asksAfter = [int](BridgeGet '/state').asks
 $results.idempotent_replay = [bool]($i2.body.duplicate -eq $true -and $i2.body.id -eq $i1.body.id -and $asksAfter -eq $asksBefore)
 Log "replay: duplicate=$($i2.body.duplicate) sameId=$($i2.body.id -eq $i1.body.id) asks=$asksBefore->$asksAfter"

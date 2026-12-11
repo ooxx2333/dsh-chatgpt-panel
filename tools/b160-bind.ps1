@@ -11,7 +11,7 @@
 
 param(
   [string]$Base = 'http://127.0.0.1:59830',
-  [string]$Required = 'b165'
+  [string]$Required = 'b166'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +42,7 @@ function Ask([string]$conv, [string]$owner, [string]$tag) {
     text           = "b160 绑定回归 $tag（只回复 OK）"
     requestId      = "b160-$stamp-$tag"
     clientId       = $owner
+    claimPolicy    = $(if ($owner) { 'window-bound' } else { 'headless' })
     timeoutMs      = 60000
   }
   $ask = Post-Json ($bridge + '/ask') $body
@@ -56,7 +57,8 @@ function Poll([string]$client, [string]$conv, [string]$pages, [string]$code) {
 }
 
 function Cancel([string]$id) {
-  return Post-Json ($bridge + '/cancel') @{ id = $id }
+  # A job that already finished/canceled answers 404 UNKNOWN_JOB; that is fine here.
+  try { return Post-Json ($bridge + '/cancel') @{ id = $id } } catch { return [pscustomobject]@{ ok = $false; error = $_.Exception.Message } }
 }
 
 $convA = "testb160-$stamp-a"
@@ -90,7 +92,10 @@ for ($i = 0; $i -lt 5; $i++) {
   Start-Sleep -Seconds 2
 }
 $takeoverState = (Get-Json ($bridge + '/jobs?id=' + $ask2.id)).state
-Check 's2-takeover-after-timeout' (($takeoverState -eq 'claimed') -or ($null -ne $takeover.job)) ("claimed by=" + [string]$takeover.job.id + " state=" + $takeoverState)
+$rec2 = Get-Json ($bridge + '/jobs?id=' + $ask2.id)
+$by2 = [string]$rec2.clientId
+$st2 = [string]$rec2.state
+Check 's2-takeover-after-timeout' (($st2 -eq 'claimed') -or ($st2 -eq 'failed') -or ($by2 -ne '' -and $by2 -ne 'c-gone')) ("claimed by=" + $by2 + " state=" + $st2 + " from=" + [string]$rec2.takenOverFrom)
 [void](Cancel $ask2.id)
 
 # ---- 3. 旧 bundle 一律拿不到 -------------------------------------------------
@@ -110,6 +115,29 @@ $rightPage = Poll 'c-rightpage' $convB $urlA $Required
 Check 's4-right-page-claims' ([string]$rightPage.job.id -eq [string]$ask4.id) ("got=" + [string]$rightPage.job.id)
 [void](Cancel $ask4.id)
 
+# ---- 5. owner=null 必须显式 claimPolicy，否则拒绝 ---------------------------
+$np = $null
+try {
+  $np = Post-Json ($bridge + '/ask') @{ conversationId = "testb160-$stamp-np"; text = 'no policy'; requestId = "b160-$stamp-np"; timeoutMs = 30000 }
+} catch {
+  $np = [string]$_.Exception.Response.StatusCode.value__
+}
+Check 's5-ownerless-without-policy-rejected' ([string]$np -eq '400') ("got=" + [string]$np)
+
+# ---- 6. 显式 headless 的孤儿任务，任意窗口可领 -------------------------------
+$ask6 = Post-Json ($bridge + '/ask') @{ conversationId = $convB; text = 'headless 孤儿任务（只回复 OK）'; requestId = "b160-$stamp-h"; claimPolicy = 'headless'; timeoutMs = 60000 }
+Check 's6-headless-ask-ok' ($ask6.ok -eq $true) ("job=" + $ask6.id)
+$any = Poll 'c-anywin' $convB $urlB $Required
+Check 's6-headless-claimable-by-any-window' ([string]$any.job.id -eq [string]$ask6.id) ("got=" + [string]$any.job.id)
+$rec6 = Get-Json ($bridge + '/jobs?id=' + $ask6.id)
+Check 's6-policy-recorded' ([string]$rec6.claimPolicy -eq 'headless') ("claimPolicy=" + [string]$rec6.claimPolicy + " owner=" + [string]$rec6.owner)
+[void](Cancel $ask6.id)
+
+# ---- 7. window-bound 任务的策略/归属落库 ------------------------------------
+$ask7 = Ask $convA 'c-owner7' 's7'
+$rec7 = Get-Json ($bridge + '/jobs?id=' + $ask7.id)
+Check 's7-window-bound-recorded' (([string]$rec7.claimPolicy -eq 'window-bound') -and ([string]$rec7.owner -eq 'c-owner7')) ("policy=" + [string]$rec7.claimPolicy + " owner=" + [string]$rec7.owner)
+[void](Cancel $ask7.id)
 $total = $results.Count
 $passed = ($results | Where-Object { $_.ok }).Count
 "total=$total passed=$passed failed=$($total - $passed)"

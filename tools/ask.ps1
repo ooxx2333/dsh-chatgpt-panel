@@ -48,9 +48,9 @@ if ($File) { $Text = [System.IO.File]::ReadAllText((Resolve-Path $File), [System
 if (-not $Text) { throw '需要 -Text 或 -File' }
 if ($Force -and -not $Text.StartsWith('[[force]]')) { $Text = '[[force]] ' + $Text }
 
-$payload = @{ text = $Text; timeoutMs = ($TimeoutSeconds * 1000) } | ConvertTo-Json -Depth 3
+$payload = @{ text = $Text; claimPolicy = 'headless'; timeoutMs = ($TimeoutSeconds * 1000) } | ConvertTo-Json -Depth 3
 if ($ConversationId) {
-  $payload = @{ text = $Text; conversationId = $ConversationId; timeoutMs = ($TimeoutSeconds * 1000) } | ConvertTo-Json -Depth 3
+  $payload = @{ text = $Text; conversationId = $ConversationId; claimPolicy = 'headless'; timeoutMs = ($TimeoutSeconds * 1000) } | ConvertTo-Json -Depth 3
 }
 $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
 

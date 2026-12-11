@@ -1,4 +1,4 @@
-# One 启动 round from the command line: brief -> GPT -> record.
+﻿# One 启动 round from the command line: brief -> GPT -> record.
 # Same endpoints the panel button calls, so a PASS here means the button works.
 [CmdletBinding()]
 param(
@@ -33,7 +33,7 @@ Write-Host "repo=$($brief.repo) branch=$($brief.branch) dirty=$($brief.dirty) co
 Write-Host "requestId=$requestId"
 
 $askBody = Join-Path $tmp 'ask.json'
-Write-Utf8 $askBody (@{ conversationId = $brief.conversationId; requestId = $requestId; text = $brief.text; timeoutMs = 300000 } | ConvertTo-Json -Compress)
+Write-Utf8 $askBody (@{ conversationId = $brief.conversationId; requestId = $requestId; text = $brief.text; claimPolicy = 'headless'; timeoutMs = 300000 } | ConvertTo-Json -Compress)
 $asked = Post-Json $askUrl $askBody
 if ($asked.ok -ne $true) { throw "ask failed: $($asked.error)" }
 $jobId = [string]$asked.id

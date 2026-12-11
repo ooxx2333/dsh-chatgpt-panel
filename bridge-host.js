@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Host half of the ChatGPT bridge, folded into the ChatGPT panel bundle.
  *
  * The sidebar ChatGPT tab is an Electron <webview> inside the DSH renderer. Only
@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b165'
+const REQUIRED_CLIENT_CODE = 'b166'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -310,6 +310,17 @@ async function askHandler(req, res) {
     }
 
     const timeoutMs = Math.min(Math.max(Number(body.timeoutMs ?? 180_000), 10_000), 600_000)
+    // 谁能领这个任务：window-bound 只认发起窗口（面板「启动」），headless 允许任意在线窗口（外部脚本）。
+    // 不显式声明就拒绝，别把 owner=null 悄悄解释成“谁都能领”。
+    const rawPolicy = String(body.claimPolicy ?? '').trim()
+    const clientId = String(body.clientId ?? '').trim().slice(0, 64) || ''
+    const claimPolicy = rawPolicy || (clientId ? 'window-bound' : '')
+    if (claimPolicy === '') {
+      return sendJson(res, 400, { ok: false, error: 'CLAIM_POLICY_REQUIRED', hint: 'claimPolicy=window-bound|headless' })
+    }
+    if (claimPolicy !== 'window-bound' && claimPolicy !== 'headless') {
+      return sendJson(res, 400, { ok: false, error: 'CLAIM_POLICY_UNKNOWN', claimPolicy })
+    }
     const job = {
       id: 'ask-' + randomUUID(),
       seq: ++askSeq,
@@ -318,7 +329,8 @@ async function askHandler(req, res) {
       fingerprint: fingerprint(text),
       requestId: requestId === '' ? null : requestId,
       /** 哪个窗口发起的：只有它自己来认领，别的窗口不能抢。 */
-      owner: String(body.clientId ?? '').trim().slice(0, 64) || null,
+      owner: clientId || null,
+      claimPolicy,
       conversationId: target.conversationId,
       /** What the caller explicitly asked for; used to flag a page-side mismatch at /done. */
       requestedConversationId: target.conversationId || '',
@@ -401,8 +413,12 @@ function jobHandler(req, res) {
     if (!rec) return true
     return Date.now() - Date.parse(rec.seenAt) > 15000
   }
-  const job = [...jobs.values()].find((item) => item.state === 'queued' && ownerFree(item) && canServe(item))
+  // 没有声明策略的任务一律不领：owner=null 不等于 owner=any。
+  const policyAllows = (item) => item.claimPolicy === 'headless' || item.claimPolicy === 'window-bound'
+  const job = [...jobs.values()].find((item) => item.state === 'queued' && policyAllows(item) && ownerFree(item) && canServe(item))
   if (!job) return sendJson(res, 200, { ok: true, job: null, seen: lastClientSeenAt, conversationId: lastConversationId })
+  // 接管 = 不是发起窗口自己来领（发起窗口已失联超过 15s）。记下来，便于事后审计。
+  const takeover = Boolean(job.owner) && job.owner !== lastClientId
   job.state = 'claimed'
   job.claimedAt = new Date().toISOString()
   job.clientId = lastClientId
@@ -413,7 +429,11 @@ function jobHandler(req, res) {
     job.conversationMismatchAtClaim = { requested: job.conversationId, page: lastConversationId }
     log({ event: 'claim-conversation-mismatch', id: job.id, requested: job.conversationId, page: lastConversationId })
   }
-  log({ event: 'claim', id: job.id, clientId: job.clientId, conversationId: job.conversationId || null })
+  if (takeover) {
+    job.takenOverFrom = job.owner
+    job.takenOverAt = job.claimedAt
+  }
+  log({ event: 'claim', id: job.id, clientId: job.clientId, claimPolicy: job.claimPolicy, takeover, conversationId: job.conversationId || null })
   sendJson(res, 200, {
     ok: true,
     job: {
@@ -440,6 +460,9 @@ function jobsHandler(req, res) {
     requestId: job.requestId,
     conversationId: job.conversationId,
     requestedConversationId: job.requestedConversationId,
+    claimPolicy: job.claimPolicy,
+    owner: job.owner,
+    takenOverFrom: job.takenOverFrom,
     reply: job.reply,
     error: job.error,
     meta: job.meta,

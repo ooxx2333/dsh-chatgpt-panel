@@ -1,21 +1,30 @@
 # DSH → GPT 协作交接包
 
-时间：2026/12/12 00:25:24
+时间：2026/12/12 00:32:37
 仓库：C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
 分支：prototype/v5.2g366-t71r51-b153
-HEAD：5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）
-工作区：1 个文件有未提交改动
+HEAD：28f41ab docs(b160): 记录 GPT 对 b156 收口与 b160 冻结意见
+工作区：10 个文件有未提交改动
 
 最近提交：
+- 28f41ab docs(b160): 记录 GPT 对 b156 收口与 b160 冻结意见
+- 3446998 docs(b156/b160/r7.2): 收口报告、diff 审查、失败状态机设计稿
+- 5ed4559 test(b156): b166 下 28/28 复跑通过（真实一轮 940 字）
 - 5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）
 - 05d6d7f fix(bridge): b166 任务归属按本次请求的 code/pages 判（1.5.15）
-- cc07a81 test(b156): 28/28 验收通过（b164 客户端，真实一轮 17.2s/908 字）
-- 26239a1 test(b156): 落盘比对改用 EndsWith（reply 末尾换行不写入文件）
-- c88fc9f test(b156): 真实轮次与启动流程一致，[[force]] 覆盖残留草稿
 
 未提交改动：
 ```
-M docs/b156/evidence/bridge-state-before.json
+M bridge-host.js
+ M client.js
+ M docs/b156/evidence/bridge-state-before.json
+ M package.json
+ M tools/ask.ps1
+ M tools/b156-accept.ps1
+ M tools/b160-bind.ps1
+ M tools/collab-run.ps1
+ M tools/r6.3-test.ps1
+ M tools/r7.1-test.ps1
 ```
 
 当前待办：

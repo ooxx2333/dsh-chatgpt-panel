@@ -1,28 +1,36 @@
-PASS	worktree-base	clean
-PASS	client-code-b160	newest client.code=b165
+FAIL	worktree-base	dirty:  M bridge-host.js
+ M client.js
+ M package.json
+ M tools/ask.ps1
+ M tools/b156-accept.ps1
+ M tools/b160-bind.ps1
+ M tools/collab-run.ps1
+ M tools/r6.3-test.ps1
+ M tools/r7.1-test.ps1
+PASS	client-code-b160	newest client.code=b166
 PASS	webviews-open	webviews=1
 PASS	bridge-idle-before	active=0 activeId=
 PASS	brief-ok	ok=true
 PASS	brief-repo	repo=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
 PASS	brief-branch	branch=prototype/v5.2g366-t71r51-b153
-PASS	brief-head	head=5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）
+PASS	brief-head	head=28f41ab docs(b160): 记录 GPT 对 b156 收口与 b160 冻结意见
 PASS	brief-recent	recent=5
 PASS	brief-dirty-flag	dirty=True
-PASS	brief-text	chars=751
+PASS	brief-text	chars=904
 PASS	brief-no-secret	no token-like string
-PASS	ask-accepted	job=ask-11da1556-19dd-4329-bad9-65b8b80ce258
-PASS	round-done	state=done error= elapsedMs=35210
-PASS	round-reply	replyChars=940
+PASS	ask-accepted	job=ask-85f13ef0-c807-4474-8661-acf0b347becf
+PASS	round-done	state=done error= elapsedMs=36303
+PASS	round-reply	replyChars=1546
 PASS	round-conversation	conversationId=6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d
-PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-002601.md
-PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-002601.md
+PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-003317.md
+PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261212-003317.md
 PASS	record-sections	headers present
 PASS	record-brief-kept	brief body kept
-PASS	record-reply-whole	file tail matches reply: 940 chars
-PASS	cancel-ask-accepted	job=ask-c0f98f81-d729-4b26-acde-73d184b8eac4
+PASS	record-reply-whole	file tail matches reply: 1546 chars
+PASS	cancel-ask-accepted	job=ask-4b8a3f8f-4f82-47c9-90b4-6f84598b4c13
 PASS	cancel-applied	state=canceled already=
 PASS	cancel-frees-bridge	active=0
 PASS	cancel-idempotent	state=canceled
-PASS	replay-duplicate	id=ask-11da1556-19dd-4329-bad9-65b8b80ce258 duplicate=True
-PASS	replay-no-new-job	asks 6 -> 6
-PASS	worktree-no-prod-change	only docs evidence
+PASS	replay-duplicate	id=ask-85f13ef0-c807-4474-8661-acf0b347becf duplicate=True
+PASS	replay-no-new-job	asks 12 -> 12
+FAIL	worktree-no-prod-change	unexpected:  M bridge-host.js,  M client.js,  M docs/b160/diff-review.md,  M package.json,  M tools/ask.ps1,  M tools/b156-accept.ps1,  M tools/b160-bind.ps1,  M tools/collab-run.ps1,  M tools/r6.3-test.ps1,  M tools/r7.1-test.ps1

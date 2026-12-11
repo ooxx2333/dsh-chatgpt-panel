@@ -78,6 +78,7 @@ $askA = Post-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/ask') @{
   requestId     = $reqA
   conversationId = [string]$brief.conversationId
   text          = "[[force]]`n" + [string]$brief.text
+  claimPolicy   = 'headless'
   timeoutMs     = $RoundTimeoutSeconds * 1000
 }
 Check 'ask-accepted' ($askA.ok -eq $true) ("job=" + $askA.id)
@@ -120,6 +121,7 @@ $reqB = "accept-$stamp-b"
 $askB = Post-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/ask') @{
   requestId = $reqB
   text      = '[[scan]]'
+  claimPolicy = 'headless'
   timeoutMs = 60000
 }
 Check 'cancel-ask-accepted' ($askB.ok -eq $true) ("job=" + $askB.id)
@@ -142,6 +144,7 @@ $replay = Post-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/ask') @{
   requestId      = $reqA
   conversationId = [string]$brief.conversationId
   text           = [string]$brief.text
+  claimPolicy    = 'headless'
   timeoutMs      = 30000
 }
 $asksAfter = [int](Get-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/state')).asks

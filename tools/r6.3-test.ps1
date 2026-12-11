@@ -104,7 +104,7 @@ $marker = '关联测试 B'
 if (-not $Resume) {
 # ---- 1) 发送前扫描 ----
 Log 'scan 1 (before)...'
-$job = Invoke-BridgePost '/ask' @{ text = '[[scan-turns]]'; conversationId = $ConvId; requestId = ('r63-scan1-' + (Get-Date -Format 'HHmmss')); timeoutMs = 90000 }
+$job = Invoke-BridgePost '/ask' @{ text = '[[scan-turns]]'; conversationId = $ConvId; requestId = ('r63-scan1-' + (Get-Date -Format 'HHmmss')); claimPolicy = 'headless'; timeoutMs = 90000 }
 $scan1 = Wait-BridgeJob $job.id 120
 Log "scan1 state=$($scan1.state)"
 if ($scan1.state -ne 'done') { $scan1 | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $OutDir 'scan-before.json') -Encoding UTF8; throw "scan1 failed: $($scan1.state) $($scan1.error)" }
@@ -115,13 +115,13 @@ Log "scan1 turns=$($before.counts.turns) users=$($before.counts.users) assistant
 # ---- 2) 第二轮真实消息 ----
 $text = "第二轮关联测试：只回复「$marker」这几个字，不要别的话。"
 Log 'send round 2...'
-$job = Invoke-BridgePost '/ask' @{ text = $text; conversationId = $ConvId; requestId = ('r63-b-' + (Get-Date -Format 'HHmmss')); timeoutMs = 180000 }
+$job = Invoke-BridgePost '/ask' @{ text = $text; conversationId = $ConvId; requestId = ('r63-b-' + (Get-Date -Format 'HHmmss')); claimPolicy = 'headless'; timeoutMs = 180000 }
 $round2 = Wait-BridgeJob $job.id 240
 Log "round2 state=$($round2.state) elapsed=$($round2.meta.elapsedMs) turnKey=$($round2.meta.turnKey)"
 $round2 | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $OutDir 'round2-ask.json') -Encoding UTF8
 if ($round2.state -eq 'failed' -and $round2.error -eq 'DRAFT_PRESENT') {
   Log 'DRAFT_PRESENT -> retry with [[force]]'
-  $job = Invoke-BridgePost '/ask' @{ text = "[[force]] $text"; conversationId = $ConvId; requestId = ('r63-b2-' + (Get-Date -Format 'HHmmss')); timeoutMs = 180000 }
+  $job = Invoke-BridgePost '/ask' @{ text = "[[force]] $text"; conversationId = $ConvId; requestId = ('r63-b2-' + (Get-Date -Format 'HHmmss')); claimPolicy = 'headless'; timeoutMs = 180000 }
   $round2 = Wait-BridgeJob $job.id 240
   $round2 | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $OutDir 'round2-ask.json') -Encoding UTF8
   Log "round2(force) state=$($round2.state) elapsed=$($round2.meta.elapsedMs) turnKey=$($round2.meta.turnKey)"
@@ -130,7 +130,7 @@ if ($round2.state -eq 'failed' -and $round2.error -eq 'DRAFT_PRESENT') {
 # ---- 3) 发送后扫描 ----
 Start-Sleep -Seconds 3
 Log 'scan 2 (after)...'
-$job = Invoke-BridgePost '/ask' @{ text = '[[scan-turns]]'; conversationId = $ConvId; requestId = ('r63-scan2-' + (Get-Date -Format 'HHmmss')); timeoutMs = 90000 }
+$job = Invoke-BridgePost '/ask' @{ text = '[[scan-turns]]'; conversationId = $ConvId; requestId = ('r63-scan2-' + (Get-Date -Format 'HHmmss')); claimPolicy = 'headless'; timeoutMs = 90000 }
 $scan2 = Wait-BridgeJob $job.id 120
 Log "scan2 state=$($scan2.state)"
 if ($scan2.state -ne 'done') { $scan2 | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $OutDir 'scan-after.json') -Encoding UTF8; throw "scan2 failed: $($scan2.state) $($scan2.error)" }
@@ -141,7 +141,7 @@ Log "scan2 turns=$($after.counts.turns) users=$($after.counts.users) assistants=
 # ---- 4) 稳定性复扫 ----
 Start-Sleep -Seconds 2
 Log 'scan 3 (stability)...'
-$job = Invoke-BridgePost '/ask' @{ text = '[[scan-turns]]'; conversationId = $ConvId; requestId = ('r63-scan3-' + (Get-Date -Format 'HHmmss')); timeoutMs = 90000 }
+$job = Invoke-BridgePost '/ask' @{ text = '[[scan-turns]]'; conversationId = $ConvId; requestId = ('r63-scan3-' + (Get-Date -Format 'HHmmss')); claimPolicy = 'headless'; timeoutMs = 90000 }
 $scan3 = Wait-BridgeJob $job.id 120
 Log "scan3 state=$($scan3.state)"
 $stable = $null
@@ -274,7 +274,7 @@ $report
 请审查：1) 五项验收是否全部通过；2) 有无重复发送/串轮/错误认领；3) 若通过，给出 R6 收口结论与下一阶段（R7）工作项；若不通过，指出缺口与最小修正。
 "@
   Log 'send report to GPT...'
-  $job = Invoke-BridgePost '/ask' @{ text = $prompt; conversationId = $ConvId; requestId = ('r63-gpt-' + (Get-Date -Format 'HHmmss')); timeoutMs = 240000 }
+  $job = Invoke-BridgePost '/ask' @{ text = $prompt; conversationId = $ConvId; requestId = ('r63-gpt-' + (Get-Date -Format 'HHmmss')); claimPolicy = 'headless'; timeoutMs = 240000 }
   $review = Wait-BridgeJob $job.id 300
   Log "gpt review state=$($review.state)"
   if ($review.reply) {

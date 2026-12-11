@@ -1,4 +1,4 @@
-# b161–b166 改动审查（GPT 要求：逐文件目的 / 影响范围 / 证据）
+﻿# b161–b166 改动审查（GPT 要求：逐文件目的 / 影响范围 / 证据）
 
 范围：`97561d3`（b160，1.5.9）→ `5459bdd`（b166，1.5.15）。只列改动过的生产文件与脚本；纯文档/证据提交不重复列。
 
@@ -33,11 +33,23 @@
 | 文件 | 目的 |
 | --- | --- |
 | `tools/b156-accept.ps1` | 28 项端到端验收：桥接在线、交接包完整、真实一轮、落盘、cancel、幂等重放、工作区干净。真实轮次与「启动」一致（`[[force]]`，`c88fc9f`）；落盘比对用 `EndsWith`（`26239a1`）。当前 28/28 |
-| `tools/b160-bind.ps1` | 11 项多窗口绑定回归：发起窗口优先、孤儿任务 15s 接管、旧 bundle 拒绝、无目标会话窗口拒绝、重复轮询不重发。当前 11/11 |
+| `tools/b160-bind.ps1` | 16 项多窗口绑定回归：发起窗口优先、孤儿任务 15s 接管、旧 bundle 拒绝、无目标会话窗口拒绝、重复轮询不重发、`owner=null` 必须显式 `claimPolicy`（s5 拒绝 400、s6 headless 任意窗口可领、s7 window-bound 策略落库）。当前 16/16 |
 | `tools/ask.ps1` | 手工发一轮用；`-Force` 覆盖草稿，默认不清 |
 
 ## 结论
 
-- b160 的多窗口绑定：由 owner + 15s 心跳 + per-request code 三重约束，回归 11/11。
+- b160 的多窗口绑定：由 owner + 15s 心跳 + per-request code 三重约束，回归 16/16。
 - b156 的收口阻塞项（长文截断、残留草稿、真实一轮）已修，验收 28/28。
 - 两个已知副作用需要用户知情：系统代理被改成 7891；`[[force]]` 顶掉草稿。
+
+## 追加（2026-12-12 00:30）：claimPolicy 显式策略
+
+按 GPT 评审意见补的最后一处：「`owner=null` 不能被解释成 `owner=any`」。
+
+- `/ask` 新增 `claimPolicy`：
+  - `window-bound`：只认发起窗口（`clientId` + 15s 孤儿接管），面板「启动」走这条；
+  - `headless`：外部脚本任务，任意在线窗口可领；
+  - 不声明且无 `clientId` → `400 CLAIM_POLICY_REQUIRED`；未知值 → `400 CLAIM_POLICY_UNKNOWN`。
+- `/job` 只下发策略合法的任务；接管会记 `takenOverFrom`，`/jobs` 返回 `claimPolicy`/`owner`/`takenOverFrom` 供审计。
+- 工具脚本（`ask.ps1`、`b156-accept.ps1`、`r7.1-test.ps1`、`r6.3-test.ps1`、`collab-run.ps1`）统一显式传 `claimPolicy='headless'`；`b160-bind.ps1` 按 owner 自动选。
+- 回归：`b160-bind.ps1` 16/16；`b156-accept.ps1` 复跑见 `docs/b156/report.md`。

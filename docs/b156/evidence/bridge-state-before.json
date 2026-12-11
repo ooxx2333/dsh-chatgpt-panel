@@ -1,122 +1,56 @@
 {
     "ok":  true,
     "pid":  21724,
-    "at":  "2026-12-11T16:25:24.597Z",
-    "asks":  4,
+    "at":  "2026-12-11T16:32:37.540Z",
+    "asks":  10,
     "active":  0,
     "activeId":  null,
     "client":  {
-                   "lastSeenAt":  "2026-12-11T16:25:20.986Z",
-                   "clientId":  "c-rightpage",
+                   "lastSeenAt":  "2026-12-11T16:32:35.090Z",
+                   "clientId":  "c-anywin",
                    "webviews":  1,
-                   "conversationId":  "testb160-002504-b",
-                   "code":  "b165",
+                   "conversationId":  "testb160-003218-b",
+                   "code":  "b166",
                    "clients":  [
                                    {
                                        "id":  "c-other",
-                                       "code":  "b165",
+                                       "code":  "b166",
                                        "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:25:04.826Z"
+                                       "seenAt":  "2026-12-11T16:32:18.787Z"
                                    },
                                    {
                                        "id":  "c-owner",
-                                       "code":  "b165",
+                                       "code":  "b166",
                                        "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:25:04.860Z"
-                                   },
-                                   {
-                                       "id":  "c-other2",
-                                       "code":  "b165",
-                                       "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:25:20.916Z"
+                                       "seenAt":  "2026-12-11T16:32:18.822Z"
                                    },
                                    {
                                        "id":  "c-owner3",
-                                       "code":  "b165",
+                                       "code":  "b166",
                                        "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:25:20.957Z"
+                                       "seenAt":  "2026-12-11T16:32:34.972Z"
                                    },
                                    {
                                        "id":  "c-wrongpage",
-                                       "code":  "b165",
+                                       "code":  "b166",
                                        "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:25:20.979Z"
+                                       "seenAt":  "2026-12-11T16:32:35.019Z"
                                    },
                                    {
                                        "id":  "c-rightpage",
-                                       "code":  "b165",
+                                       "code":  "b166",
                                        "webviews":  1,
-                                       "seenAt":  "2026-12-11T16:25:20.986Z"
+                                       "seenAt":  "2026-12-11T16:32:35.034Z"
+                                   },
+                                   {
+                                       "id":  "c-anywin",
+                                       "code":  "b166",
+                                       "webviews":  1,
+                                       "seenAt":  "2026-12-11T16:32:35.090Z"
                                    }
                                ]
                },
     "conversations":  [
-                          {
-                              "id":  "testb160-001522-b",
-                              "firstSeenAt":  "2026-12-11T16:15:38.461Z",
-                              "lastJobAt":  "2026-12-11T16:15:38.461Z",
-                              "jobs":  1,
-                              "lastTurnKey":  null,
-                              "lastMessageId":  null,
-                              "lastAssistantCount":  null,
-                              "lastDoneAt":  null,
-                              "lastError":  null
-                          },
-                          {
-                              "id":  "testb160-dbg-1",
-                              "firstSeenAt":  "2026-12-11T16:16:10.265Z",
-                              "lastJobAt":  "2026-12-11T16:16:10.265Z",
-                              "jobs":  1,
-                              "lastTurnKey":  null,
-                              "lastMessageId":  null,
-                              "lastAssistantCount":  null,
-                              "lastDoneAt":  null,
-                              "lastError":  null
-                          },
-                          {
-                              "id":  "testb160-001610-a",
-                              "firstSeenAt":  "2026-12-11T16:16:10.621Z",
-                              "lastJobAt":  "2026-12-11T16:16:26.780Z",
-                              "jobs":  3,
-                              "lastTurnKey":  null,
-                              "lastMessageId":  null,
-                              "lastAssistantCount":  null,
-                              "lastDoneAt":  null,
-                              "lastError":  null
-                          },
-                          {
-                              "id":  "testb160-001610-b",
-                              "firstSeenAt":  "2026-12-11T16:16:26.718Z",
-                              "lastJobAt":  "2026-12-11T16:16:26.718Z",
-                              "jobs":  1,
-                              "lastTurnKey":  null,
-                              "lastMessageId":  null,
-                              "lastAssistantCount":  null,
-                              "lastDoneAt":  null,
-                              "lastError":  null
-                          },
-                          {
-                              "id":  "testb160-dbg2-001642",
-                              "firstSeenAt":  "2026-12-11T16:16:59.032Z",
-                              "lastJobAt":  "2026-12-11T16:16:59.032Z",
-                              "jobs":  1,
-                              "lastTurnKey":  null,
-                              "lastMessageId":  null,
-                              "lastAssistantCount":  null,
-                              "lastDoneAt":  null,
-                              "lastError":  null
-                          },
-                          {
-                              "id":  "testb160-dbg3-001712",
-                              "firstSeenAt":  "2026-12-11T16:17:19.461Z",
-                              "lastJobAt":  "2026-12-11T16:17:19.461Z",
-                              "jobs":  1,
-                              "lastTurnKey":  null,
-                              "lastMessageId":  null,
-                              "lastAssistantCount":  null,
-                              "lastDoneAt":  null,
-                              "lastError":  null
-                          },
                           {
                               "id":  "testb160-001815-a",
                               "firstSeenAt":  "2026-12-11T16:18:15.594Z",
@@ -155,6 +89,72 @@
                               "firstSeenAt":  "2026-12-11T16:25:20.964Z",
                               "lastJobAt":  "2026-12-11T16:25:20.964Z",
                               "jobs":  1,
+                              "lastTurnKey":  null,
+                              "lastMessageId":  null,
+                              "lastAssistantCount":  null,
+                              "lastDoneAt":  null,
+                              "lastError":  null
+                          },
+                          {
+                              "id":  "testb160-002946-a",
+                              "firstSeenAt":  "2026-12-11T16:29:46.993Z",
+                              "lastJobAt":  "2026-12-11T16:30:13.246Z",
+                              "jobs":  4,
+                              "lastTurnKey":  null,
+                              "lastMessageId":  null,
+                              "lastAssistantCount":  null,
+                              "lastDoneAt":  null,
+                              "lastError":  null
+                          },
+                          {
+                              "id":  "testb160-002946-b",
+                              "firstSeenAt":  "2026-12-11T16:30:13.155Z",
+                              "lastJobAt":  "2026-12-11T16:30:13.224Z",
+                              "jobs":  2,
+                              "lastTurnKey":  null,
+                              "lastMessageId":  null,
+                              "lastAssistantCount":  null,
+                              "lastDoneAt":  null,
+                              "lastError":  null
+                          },
+                          {
+                              "id":  "testb160-003039-a",
+                              "firstSeenAt":  "2026-12-11T16:30:40.303Z",
+                              "lastJobAt":  "2026-12-11T16:30:47.054Z",
+                              "jobs":  2,
+                              "lastTurnKey":  null,
+                              "lastMessageId":  null,
+                              "lastAssistantCount":  null,
+                              "lastDoneAt":  null,
+                              "lastError":  "SEND_FAILED"
+                          },
+                          {
+                              "id":  "testb160-003137-a",
+                              "firstSeenAt":  "2026-12-11T16:31:37.452Z",
+                              "lastJobAt":  "2026-12-11T16:31:47.061Z",
+                              "jobs":  2,
+                              "lastTurnKey":  null,
+                              "lastMessageId":  null,
+                              "lastAssistantCount":  null,
+                              "lastDoneAt":  null,
+                              "lastError":  "SEND_FAILED"
+                          },
+                          {
+                              "id":  "testb160-003218-a",
+                              "firstSeenAt":  "2026-12-11T16:32:18.838Z",
+                              "lastJobAt":  "2026-12-11T16:32:35.155Z",
+                              "jobs":  4,
+                              "lastTurnKey":  null,
+                              "lastMessageId":  null,
+                              "lastAssistantCount":  null,
+                              "lastDoneAt":  null,
+                              "lastError":  null
+                          },
+                          {
+                              "id":  "testb160-003218-b",
+                              "firstSeenAt":  "2026-12-11T16:32:34.988Z",
+                              "lastJobAt":  "2026-12-11T16:32:35.119Z",
+                              "jobs":  2,
                               "lastTurnKey":  null,
                               "lastMessageId":  null,
                               "lastAssistantCount":  null,
