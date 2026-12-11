@@ -5,24 +5,24 @@ PASS	bridge-idle-before	active=0 activeId=
 PASS	brief-ok	ok=true
 PASS	brief-repo	repo=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151
 PASS	brief-branch	branch=prototype/v5.2g366-t71r51-b153
-PASS	brief-head	head=2563794 fix(b156-test): 修掉 Check 调用里多余的右括号
+PASS	brief-head	head=3706cdc fix(bridge): 只把任务交给 b158 渲染器，旧窗口不再抢任务空等（1.5.7）
 PASS	brief-recent	recent=5
 PASS	brief-dirty-flag	dirty=True
-PASS	brief-text	chars=664
+PASS	brief-text	chars=721
 PASS	brief-no-secret	no token-like string
-PASS	ask-accepted	job=ask-db1252b9-eaf4-4630-b7c4-f42f62e9bdd8
-FAIL	round-done	state=failed error=REPLY_TIMEOUT elapsedMs=301356
+PASS	ask-accepted	job=ask-5afbd96c-30fb-4785-bd87-d16d1d91da0e
+FAIL	round-done	state=failed error=COMPOSER_TIMEOUT elapsedMs=45642
 FAIL	round-reply	replyChars=0
 PASS	round-conversation	conversationId=6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d
-PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261211-222700.md
-PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261211-222700.md
+PASS	record-ok	file=C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261211-223235.md
+PASS	record-file-exists	C:\Users\123\Documents\deepseek-harness\default-workspace\plugins-src\dsh-chatgpt-panel-151\docs\collab\20261211-223235.md
 PASS	record-sections	headers present
 PASS	record-brief-kept	brief body kept
 PASS	record-reply-whole	file tail matches reply: 0 chars
-PASS	cancel-ask-accepted	job=ask-e1062e39-aeda-4fcf-9236-d7b1ae6bc4f0
+PASS	cancel-ask-accepted	job=ask-e3726af9-faff-42a6-a0d0-b9feea4f77a3
 PASS	cancel-applied	state=canceled already=
 PASS	cancel-frees-bridge	active=0
 PASS	cancel-idempotent	state=canceled
-PASS	replay-duplicate	id=ask-db1252b9-eaf4-4630-b7c4-f42f62e9bdd8 duplicate=True
+PASS	replay-duplicate	id=ask-5afbd96c-30fb-4785-bd87-d16d1d91da0e duplicate=True
 PASS	replay-no-new-job	asks 2 -> 2
 PASS	worktree-no-prod-change	only docs evidence

@@ -1060,7 +1060,7 @@
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10)
     const POLL_MS = 2000
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b158'
+    const BUILD = 'b159'
     const GUEST_TIMEOUT_MS = 30000
 
     let busy = false
@@ -1870,7 +1870,7 @@
         const count = all.length
         const currentConv = all.length > 0 ? conversationIdOf(all[0].url) : ''
         const response = await fetch(
-          `${BASE}/job?client=${encodeURIComponent(CLIENT_ID)}&webviews=${count}&conv=${encodeURIComponent(currentConv)}&v=3&code=${BUILD}`,
+          `${BASE}/job?client=${encodeURIComponent(CLIENT_ID)}&webviews=${count}&conv=${encodeURIComponent(currentConv)}&v=3&code=${BUILD}&pages=${encodeURIComponent(all.map((item) => item.url).filter(Boolean).join('|'))}`,
         )
         if (!response.ok) return
         const data = await response.json()

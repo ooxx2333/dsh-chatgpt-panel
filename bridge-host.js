@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Host half of the ChatGPT bridge, folded into the ChatGPT panel bundle.
  *
  * The sidebar ChatGPT tab is an Electron <webview> inside the DSH renderer. Only
@@ -34,7 +34,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b158'
+const REQUIRED_CLIENT_CODE = 'b159'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -306,12 +306,28 @@ function jobHandler(req, res) {
     lastConversationId = conv
   }
 
+  // Which pages this renderer actually has open. A window without the target
+  // chat must not claim: it would sit waiting for a composer that never comes.
+  const pages = String(params.get('pages') ?? '')
+    .split('|')
+    .map((item) => item.trim())
+    .filter(Boolean)
+  const canServe = (item) => {
+    if (pages.length === 0) return true
+    const url = String(item.url ?? '')
+    const cid = String(item.conversationId ?? '')
+    return pages.some((page) => {
+      if (cid && page.includes(cid)) return true
+      if (!url) return false
+      return page === url || (url.includes(cid) && page.includes(cid)) || page.startsWith(url.split('?')[0])
+    })
+  }
   // A stale bundle (old window left open) must not claim: it would type with
   // the old logic and then hang waiting for a page it cannot drive.
   if (REQUIRED_CLIENT_CODE && lastClientCode && lastClientCode !== REQUIRED_CLIENT_CODE) {
     return sendJson(res, 200, { ok: true, job: null, stale: true, required: REQUIRED_CLIENT_CODE, seen: lastClientSeenAt, conversationId: lastConversationId })
   }
-  const job = [...jobs.values()].find((item) => item.state === 'queued')
+  const job = [...jobs.values()].find((item) => item.state === 'queued' && canServe(item))
   if (!job) return sendJson(res, 200, { ok: true, job: null, seen: lastClientSeenAt, conversationId: lastConversationId })
   job.state = 'claimed'
   job.claimedAt = new Date().toISOString()

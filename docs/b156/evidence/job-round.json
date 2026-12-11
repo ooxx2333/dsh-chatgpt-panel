@@ -1,42 +1,16 @@
 {
     "ok":  true,
-    "id":  "ask-db1252b9-eaf4-4630-b7c4-f42f62e9bdd8",
+    "id":  "ask-5afbd96c-30fb-4785-bd87-d16d1d91da0e",
     "state":  "failed",
-    "requestId":  "accept-20261211-222158-a",
+    "requestId":  "accept-20261211-223146-a",
     "conversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
     "requestedConversationId":  "6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
     "reply":  null,
-    "error":  "REPLY_TIMEOUT",
+    "error":  "COMPOSER_TIMEOUT",
     "meta":  {
-                 "stage":  "reply",
-                 "elapsedMs":  300842,
-                 "baselineFinalKey":  "2eb85953-81a3-4c98-87e2-5f6d8c785bd4",
-                 "baselineFinalCount":  2,
-                 "skippedOld":  0,
-                 "lastSnapshot":  {
-                                      "url":  "https://chatgpt.com/g/g-p-6b195c3a003c81919d1930101a377982-dshdui-hua-cha-jian/c/6b1bfcf5-c2cc-83ee-be1b-2c4938b24c6d",
-                                      "title":  "确认工作会话",
-                                      "readyState":  "complete",
-                                      "composerPresent":  true,
-                                      "composerTextLength":  601,
-                                      "composerText":  "# DSH → GPT 协作交接包\n\n\n\n\n时间：2026/12/11 22:21:59\n\n仓库：C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\n\n分支：prototype/v5.2g366-t71r51-b153\n\nHEAD：2563794 fix(b156-test): 修掉 Check 调用里多余的右括号\n\n工作区：1 个文件有未提交改动\n\n\n\n\n最近提交：\n\n- 2563794 fix(b156-test): 修掉 Check 调用里多余的右括号\n\n- adeb4aa test(b156): 启动按钮端到端验收脚本（brief-\u003eGPT-\u003e落盘-\u003e强制关闭-\u003e幂等）\n\n- d7692b6 feat(collab): b157 启动支持粘贴项目/会话链接，新增「强制关闭」取消本轮（1.5.6）\n\n- 51e047f docs(collab): 启动按钮端到端联调一轮（交接包-\u003eGPT 指导-\u003e落盘）\n\n- 97e941b docs(collab): 启动按钮工具脚本与协作日志（1.5.5）\n\n\n\n\n未提交改动：\n\n```\n\n?? docs/b156/\n\n```\n\n\n\n\n当前待办：\n\n（未填写；要补充就在仓库 docs/COLLAB-NEXT.",
-                                      "sendButton":  false,
-                                      "stopPresent":  false,
-                                      "loginButton":  false,
-                                      "challenge":  false,
-                                      "turns":  2,
-                                      "userCount":  2,
-                                      "lastUserText":  "# DSH → GPT 协作交接包 时间：2026/12/11 22:21:59 仓库：C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151 分支：prototype/v5.2g366-t71r51-b153 HEAD：2563794 fix(b156-test): 修掉 Check 调用里多余的右括号 工作区：1 个文件有未提交改动 最近提交： - 2563794 fix(b156-test): 修掉 Check 调用里多余的右括号 - adeb4aa test(b156): 启动按钮端到端验收脚本（brief-\u003eGPT-\u003e落盘-\u003e强制关闭-\u003e幂等） - d7692b6 feat(collab): b157 启动支持粘贴项目/会话链接，新增「强制关闭」取消本轮",
-                                      "assistantCount":  1,
-                                      "finalCount":  1,
-                                      "streamingCount":  0,
-                                      "lastAssistantKey":  "2eb85953-81a3-4c98-87e2-5f6d8c785bd4",
-                                      "lastFinalKey":  "2eb85953-81a3-4c98-87e2-5f6d8c785bd4",
-                                      "contextLimit":  null
-                                  },
-                 "contextLimit":  null
+                 "snapshot":  null
              },
-    "createdAt":  "2026-12-11T14:21:59.194Z",
-    "finishedAt":  "2026-12-11T14:27:00.550Z",
-    "elapsedMs":  301356
+    "createdAt":  "2026-12-11T14:31:47.353Z",
+    "finishedAt":  "2026-12-11T14:32:32.995Z",
+    "elapsedMs":  45642
 }

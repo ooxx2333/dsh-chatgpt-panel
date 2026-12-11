@@ -37,7 +37,7 @@
     {
         "check":  "brief-head",
         "ok":  true,
-        "detail":  "head=2563794 fix(b156-test): 修掉 Check 调用里多余的右括号"
+        "detail":  "head=3706cdc fix(bridge): 只把任务交给 b158 渲染器，旧窗口不再抢任务空等（1.5.7）"
     },
     {
         "check":  "brief-recent",
@@ -52,7 +52,7 @@
     {
         "check":  "brief-text",
         "ok":  true,
-        "detail":  "chars=664"
+        "detail":  "chars=721"
     },
     {
         "check":  "brief-no-secret",
@@ -62,12 +62,12 @@
     {
         "check":  "ask-accepted",
         "ok":  true,
-        "detail":  "job=ask-db1252b9-eaf4-4630-b7c4-f42f62e9bdd8"
+        "detail":  "job=ask-5afbd96c-30fb-4785-bd87-d16d1d91da0e"
     },
     {
         "check":  "round-done",
         "ok":  false,
-        "detail":  "state=failed error=REPLY_TIMEOUT elapsedMs=301356"
+        "detail":  "state=failed error=COMPOSER_TIMEOUT elapsedMs=45642"
     },
     {
         "check":  "round-reply",
@@ -82,12 +82,12 @@
     {
         "check":  "record-ok",
         "ok":  true,
-        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-222700.md"
+        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-223235.md"
     },
     {
         "check":  "record-file-exists",
         "ok":  true,
-        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-222700.md"
+        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261211-223235.md"
     },
     {
         "check":  "record-sections",
@@ -107,7 +107,7 @@
     {
         "check":  "cancel-ask-accepted",
         "ok":  true,
-        "detail":  "job=ask-e1062e39-aeda-4fcf-9236-d7b1ae6bc4f0"
+        "detail":  "job=ask-e3726af9-faff-42a6-a0d0-b9feea4f77a3"
     },
     {
         "check":  "cancel-applied",
@@ -127,7 +127,7 @@
     {
         "check":  "replay-duplicate",
         "ok":  true,
-        "detail":  "id=ask-db1252b9-eaf4-4630-b7c4-f42f62e9bdd8 duplicate=True"
+        "detail":  "id=ask-5afbd96c-30fb-4785-bd87-d16d1d91da0e duplicate=True"
     },
     {
         "check":  "replay-no-new-job",

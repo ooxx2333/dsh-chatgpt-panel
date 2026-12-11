@@ -1,4 +1,4 @@
-﻿<#
+<#
   b156「启动」按钮端到端验收（只读 + 一轮真实交接，不改生产代码）
 
   覆盖：桥接/客户端在线 -> 交接包完整性 -> 一次真实 GPT 指导往返 -> 落盘校验
@@ -52,7 +52,7 @@ Check 'worktree-base' ($dirtyBefore -eq '') ($(if ($dirtyBefore -eq '') { 'clean
 $state = Get-Json ($Base + '/plugins/dsh-chatgpt-panel/bridge/state')
 [void](Save 'bridge-state-before.json' ($state | ConvertTo-Json -Depth 6))
 $code = [string]$state.client.code
-Check 'client-code-b157' ($code -match '^b1(5[7-9]|[6-9][0-9])$') ("client.code=$code")
+Check 'client-code-b159' ($code -match '^b1(59|6[0-9])$') ("client.code=$code")
 Check 'webviews-open' ([int]$state.client.webviews -ge 1) ("webviews=" + $state.client.webviews)
 Check 'bridge-idle-before' ([int]$state.active -eq 0) ("active=" + $state.active + " activeId=" + $state.activeId)
 
