@@ -7,12 +7,12 @@
     {
         "check":  "client-code-b160",
         "ok":  true,
-        "detail":  "newest client.code=b164"
+        "detail":  "newest client.code=b165"
     },
     {
         "check":  "webviews-open",
         "ok":  true,
-        "detail":  "webviews=4"
+        "detail":  "webviews=1"
     },
     {
         "check":  "bridge-idle-before",
@@ -37,7 +37,7 @@
     {
         "check":  "brief-head",
         "ok":  true,
-        "detail":  "head=26239a1 test(b156): 落盘比对改用 EndsWith（reply 末尾换行不写入文件）"
+        "detail":  "head=5459bdd fix(bridge): b166 只保留 per-request code 门（未报 pages 的窗口仍可领任务）"
     },
     {
         "check":  "brief-recent",
@@ -52,7 +52,7 @@
     {
         "check":  "brief-text",
         "ok":  true,
-        "detail":  "chars=699"
+        "detail":  "chars=751"
     },
     {
         "check":  "brief-no-secret",
@@ -62,17 +62,17 @@
     {
         "check":  "ask-accepted",
         "ok":  true,
-        "detail":  "job=ask-4fecc434-34d3-4d50-af5e-80acccdd6bc5"
+        "detail":  "job=ask-11da1556-19dd-4329-bad9-65b8b80ce258"
     },
     {
         "check":  "round-done",
         "ok":  true,
-        "detail":  "state=done error= elapsedMs=17212"
+        "detail":  "state=done error= elapsedMs=35210"
     },
     {
         "check":  "round-reply",
         "ok":  true,
-        "detail":  "replyChars=908"
+        "detail":  "replyChars=940"
     },
     {
         "check":  "round-conversation",
@@ -82,12 +82,12 @@
     {
         "check":  "record-ok",
         "ok":  true,
-        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261212-001457.md"
+        "detail":  "file=C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261212-002601.md"
     },
     {
         "check":  "record-file-exists",
         "ok":  true,
-        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261212-001457.md"
+        "detail":  "C:\\Users\\123\\Documents\\deepseek-harness\\default-workspace\\plugins-src\\dsh-chatgpt-panel-151\\docs\\collab\\20261212-002601.md"
     },
     {
         "check":  "record-sections",
@@ -102,12 +102,12 @@
     {
         "check":  "record-reply-whole",
         "ok":  true,
-        "detail":  "file tail matches reply: 908 chars"
+        "detail":  "file tail matches reply: 940 chars"
     },
     {
         "check":  "cancel-ask-accepted",
         "ok":  true,
-        "detail":  "job=ask-021d1576-f6c0-4142-a94d-81d9a9053e73"
+        "detail":  "job=ask-c0f98f81-d729-4b26-acde-73d184b8eac4"
     },
     {
         "check":  "cancel-applied",
@@ -127,12 +127,12 @@
     {
         "check":  "replay-duplicate",
         "ok":  true,
-        "detail":  "id=ask-4fecc434-34d3-4d50-af5e-80acccdd6bc5 duplicate=True"
+        "detail":  "id=ask-11da1556-19dd-4329-bad9-65b8b80ce258 duplicate=True"
     },
     {
         "check":  "replay-no-new-job",
         "ok":  true,
-        "detail":  "asks 8 -\u003e 8"
+        "detail":  "asks 6 -\u003e 6"
     },
     {
         "check":  "worktree-no-prod-change",
