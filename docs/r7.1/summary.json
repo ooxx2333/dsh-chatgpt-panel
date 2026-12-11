@@ -1,0 +1,62 @@
+﻿{
+    "verdict":  "PASS",
+    "at":  "2026-12-11 21:28:29",
+    "port":  64384,
+    "code":  "b155",
+    "conversationId":  "6b1bfa1f-ca00-83ee-9956-0ca9dff8cfd6",
+    "checks":  {
+                   "seq_both_done":  true,
+                   "seq_turnkeys_distinct":  true,
+                   "ledger_jobs_delta":  true,
+                   "ledger_last_turnkey":  true,
+                   "ledger_has_assistant_count":  true,
+                   "busy_same_conversation":  true,
+                   "conversation_busy_other":  true,
+                   "conversation_busy_reports_target":  true,
+                   "idempotent_replay":  true,
+                   "ledger_file_persisted":  true,
+                   "ledger_file_has_conv":  true,
+                   "code_b155":  true
+               },
+    "jobA":  {
+                 "elapsedMs":  3565,
+                 "turnKey":  "041abf76-a9dd-4357-a532-9ac75d49ff82",
+                 "messageId":  "5c1350b4-583c-4144-b633-81d709ba1ad9",
+                 "state":  "done"
+             },
+    "jobB":  {
+                 "elapsedMs":  4923,
+                 "turnKey":  "3eaa4784-88bf-4063-973e-4f8a2a30c674",
+                 "messageId":  "655a9aa2-5f57-4e5d-b556-ea3e2e708e22",
+                 "state":  "done"
+             },
+    "jobX":  {
+                 "turnKey":  "58a8c783-fcf1-4c28-aca1-d3de67d861d2",
+                 "elapsedMs":  7116,
+                 "state":  "done"
+             },
+    "jobI":  {
+                 "elapsedMs":  4237,
+                 "turnKey":  "55a34700-2bc5-4259-8c26-b9ce1025d30c",
+                 "messageId":  "ef613e87-0169-4206-bda2-48791a001860",
+                 "state":  "done"
+             },
+    "busy":  {
+                 "sameConversation":  {
+                                          "error":  "BUSY",
+                                          "status":  409
+                                      },
+                 "otherConversation":  {
+                                           "status":  409,
+                                           "error":  "CONVERSATION_BUSY",
+                                           "active":  "6b1bfa1f-ca00-83ee-9956-0ca9dff8cfd6",
+                                           "requested":  "6b1bfa1f-ca00-83ee-9956-0ca9dff8cf99"
+                                       }
+             },
+    "ledger":  {
+                   "lastTurnKey":  "3eaa4784-88bf-4063-973e-4f8a2a30c674",
+                   "path":  "C:\\Users\\123\\.dsh\\chatgpt-panel\\bridge\\conversations.json",
+                   "lastAssistantCount":  4,
+                   "jobs":  4
+               }
+}

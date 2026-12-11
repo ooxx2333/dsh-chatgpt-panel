@@ -83,3 +83,12 @@
 2. **`[[force]]` 是草稿闸的钥匙**：输入框里残留同文时它会识别成“已输入”只补提交；残留不同文时它会覆盖并记录 `draftReplaced`。
 3. **桥接是单槽**：同一时刻只允许一个任务，忙时返回 `409 BUSY`；验证脚本串行发，别并行。
 4. **结果永远以 `jobs.ndjson` 的 `event` 序列为准**：`ask → claim → done` 缺一环就是没走完；卡死时先看有没有 `stalled`（b153 起宿主会自动判）。
+
+## 2026-12-11 21:33 R7.1 会话上下文管理（b155 / 1.5.4 验收）
+
+- **做了什么**：跑 `tools/r7.1-test.ps1` 验四件事——顺序两轮 turnKey 不重复、账本 lastTurnKey 跟到最后一轮；单会话栅栏；requestId 幂等重放；`conversations.json` 落盘。
+- **三个坑**：① 原项目会话 `6b1ad9b7-e570-83ec-8229-082f53debb03` 已满，submit 报 `SEND_NOT_OBSERVED`，残留草稿把后两个任务带成 `DRAFT_PRESENT`；② 脚本用固定 requestId，而宿主的幂等记忆在进程内，重跑直接取回上一轮 failed 任务 → 已改成每轮带时间戳；③ `LIMIT_DETECT` 扫整页 `body.innerText`，把评审请求自己的措辞当成续接信号，两次误报 `CONTEXT_LIMIT`（其中一次 GPT 已答完，结果被丢弃）。
+- **验收结果**：换新会话 `6b1bfa1f-ca00-83ee-9956-0ca9dff8cfd6` 后 13 项全 True，**PASS**。turnKey：A `041abf76-a9dd-4357-a532-9ac75d49ff82`、B `3eaa4784-88bf-4063-973e-4f8a2a30c674`；栅栏 `409 BUSY` + `409 CONVERSATION_BUSY`（带 activeConversationId / requestedConversationId）；幂等重放 `duplicate=true`、asks 10→10；账本 `%USERPROFILE%\.dsh\chatgpt-panel\bridge\conversations.json` 含本轮 lastTurnKey / lastAssistantCount。
+- **GPT 结论**：R7.1 可以收口（PASS）；未发现已证实的串会话/幂等漏洞，但“进程重启后的幂等”和“异常退出/并发重试”仍是验证盲区；R7.2 顺序 = 冻结状态集合/合法转换/终态 → 原子状态转换与失败分类 → 超时/取消/重试/恢复 → 故障注入+并发+持久化验收。
+- **证据**：`docs/r7.1/report.md`、`docs/r7.1/summary.json`、`docs/r7.1/gpt-review.txt`（评审会话 `6b1bfba3-9968-83ee-9ce2-e89f1ba215f2`）。
+
