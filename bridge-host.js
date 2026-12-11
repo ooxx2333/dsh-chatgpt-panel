@@ -29,6 +29,12 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 const BASE = '/plugins/dsh-chatgpt-panel/bridge'
+/**
+ * Jobs are only handed to renderers running this build. Old windows stay open
+ * for days and would otherwise claim jobs with their stale bundle (and hang).
+ * Bump together with client.js `BUILD`.
+ */
+const REQUIRED_CLIENT_CODE = 'b158'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -300,6 +306,11 @@ function jobHandler(req, res) {
     lastConversationId = conv
   }
 
+  // A stale bundle (old window left open) must not claim: it would type with
+  // the old logic and then hang waiting for a page it cannot drive.
+  if (REQUIRED_CLIENT_CODE && lastClientCode && lastClientCode !== REQUIRED_CLIENT_CODE) {
+    return sendJson(res, 200, { ok: true, job: null, stale: true, required: REQUIRED_CLIENT_CODE, seen: lastClientSeenAt, conversationId: lastConversationId })
+  }
   const job = [...jobs.values()].find((item) => item.state === 'queued')
   if (!job) return sendJson(res, 200, { ok: true, job: null, seen: lastClientSeenAt, conversationId: lastConversationId })
   job.state = 'claimed'
