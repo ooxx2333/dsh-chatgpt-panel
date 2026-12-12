@@ -1,0 +1,20 @@
+R7.3 宿主持久化与崩溃恢复已完成最小原型，请复核。
+
+设计（docs/r7.3/architecture.md）：
+- taskId=ask-uuid，executionId=taskId#n，attempts 记录每次认领（clientId/at/takeover）。
+- jobs-state.json 原子写（tmp→rename），保留最近 200 条 + byRequest 幂等索引；每次状态迁移和每个响应结束落盘。
+- 启动恢复：queued 保持；claimed → failed/HOST_RESTART_UNKNOWN（meta.restart 记 clientId/claimedAt，绝不重发）；done/failed/canceled 原样保留；byRequest 跨重启命中返回原 taskId。
+- 新增 claimPolicy=refuse（只排队不派发）。
+
+故障模型（docs/r7.3/failure-model.md）：F1–F8 表，含注入方式、重起后状态、恢复动作、是否重发、证据。
+
+验收（docs/r7.3/report.md）：tools/r7.3-recovery.ps1 三阶段 14/14 PASS；用插件重载（disable→enable）等价宿主重新加载；jobs.ndjson 有 host-restart-unknown / jobs-restored 事件；幂等 replay 后 asks 不涨。
+
+边界：未真实强杀 DSH 进程（重启验证是模块级重载）；不承诺 exactly-once；UNKNOWN 一律人工确认。
+
+请回答三点：
+1) R7.3 能否收口？还缺什么（按优先级）？
+2) R7 整体收口报告该包含哪些内容、还缺哪一步？
+3) 有没有必须补的测试，尤其是「发送成功但落盘前崩溃」这条。
+
+commit 282bb27（已推 main）。

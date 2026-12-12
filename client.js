@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b170';
+    const BUILD = 'b171';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -1259,6 +1259,16 @@ window.__ModuleLoader__.load({
       };
     })()`
 
+    // Escape hatch for a page jammed by a broken saved draft ("清空草稿" interstitial):
+    // click the clear-draft control, then reload so the conversation opens normally.
+    const RESET = `(() => {
+      const buttons = Array.from(document.querySelectorAll('button, a, [role="button"]'));
+      const hit = buttons.find((b) => /清空草稿|清除草稿|清空|Clear draft|Start over/i.test(((b.innerText || '') + '|' + (b.getAttribute('aria-label') || ''))));
+      if (!hit) return { ok: false, reason: 'no-clear-draft-button', seen: buttons.slice(0, 40).map((b) => (b.innerText || '').trim().slice(0, 16)).filter(Boolean) };
+      hit.click();
+      return { ok: true, clicked: (hit.innerText || '').trim().slice(0, 20) };
+    })()`
+
     // Diagnostics: what the page actually holds right now (no side effects).
     const PEEK = `(() => {
       ${PICKER}
@@ -1740,6 +1750,15 @@ window.__ModuleLoader__.load({
         if (/\[\[peek\]\]/i.test(job.text)) {
           const peek = await guest(target.element, PEEK)
           return report(job.id, true, { reply: JSON.stringify(peek, null, 2), meta: { peek: true } })
+        }
+
+        // "[[reset]]" = the page is stuck on a broken saved draft; clear it and reload.
+        if (/\[\[reset\]\]/i.test(job.text)) {
+          const reset = await guest(target.element, RESET)
+          if (reset.ok) await guest(target.element, '(() => { setTimeout(() => location.reload(), 50); return true; })()')
+          await new Promise((resolve) => setTimeout(resolve, 4000))
+          const after = await guest(target.element, PEEK)
+          return report(job.id, true, { reply: JSON.stringify({ reset, after }, null, 2), meta: { reset: true } })
         }
 
         // "[[force]]" = the composer may already hold a draft; overwrite it and

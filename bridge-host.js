@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Host half of the ChatGPT bridge, folded into the ChatGPT panel bundle.
  *
  * The sidebar ChatGPT tab is an Electron <webview> inside the DSH renderer. Only
@@ -23,7 +23,7 @@
  *   - rollover bookkeeping: when the client reports a context-limit continuation,
  *     the new conversation id becomes the remembered one.
  */
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, copyFileSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
@@ -93,9 +93,22 @@ function saveJobs() {
   try {
     mkdirSync(DIR, { recursive: true })
     const list = [...jobs.values()].slice(-MAX_JOBS)
-    const payload = { at: new Date().toISOString(), seq: ++saveSeq, jobs: list, byRequest: [...byRequest.entries()].slice(-MAX_JOBS) }
+    // The retention trim must not leave byRequest pointing at dropped jobs, or a
+    // replay would "hit" an index whose task is gone (R7.3 review: dangling index).
+    const keptIds = new Set(list.map((job) => String(job.id)))
+    const index = [...byRequest.entries()]
+      .filter(([, id]) => keptIds.has(String(id)))
+      .slice(-MAX_JOBS)
+    const payload = { at: new Date().toISOString(), seq: ++saveSeq, jobs: list, byRequest: index }
     const tmp = JOBS_FILE + '.tmp'
-    writeFileSync(tmp, JSON.stringify(payload))
+    const data = JSON.stringify(payload)
+    const fd = openSync(tmp, 'w')
+    try {
+      writeSync(fd, data)
+      fsyncSync(fd) // page-level durability before the rename makes it visible
+    } finally {
+      closeSync(fd)
+    }
     renameSync(tmp, JOBS_FILE)
   } catch (error) {
     log({ event: 'persist-failed', error: String(error?.message ?? error) })
@@ -110,7 +123,21 @@ function saveJobs() {
  */
 function loadJobs() {
   let raw
-  try { raw = JSON.parse(readFileSync(JOBS_FILE, 'utf8')) } catch { return }
+  let text
+  try { text = readFileSync(JOBS_FILE, 'utf8') } catch { return }
+  try {
+    raw = JSON.parse(text)
+  } catch (error) {
+    // A corrupt file must not silently become an empty queue: that would lose the
+    // claimed/queued evidence and invite a resend. Keep a copy and say so.
+    let backup = null
+    try {
+      backup = JOBS_FILE + '.corrupt-' + Date.now()
+      copyFileSync(JOBS_FILE, backup)
+    } catch {}
+    log({ event: 'jobs-state-corrupt', backup, bytes: String(text).length, error: String(error?.message ?? error) })
+    return
+  }
   try {
     for (const job of raw.jobs ?? []) { if (job?.id) jobs.set(String(job.id), job) }
     for (const [key, id] of raw.byRequest ?? []) byRequest.set(String(key), String(id))

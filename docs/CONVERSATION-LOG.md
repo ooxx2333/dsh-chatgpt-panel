@@ -160,3 +160,11 @@
 - 脚本 `tools/r7.3-recovery.ps1` 三阶段，**14/14 PASS**；证据 `docs/r7.3/recovery-results.json`。
 - 设计 `docs/r7.3/architecture.md`、故障模型 `docs/r7.3/failure-model.md`、报告 `docs/r7.3/report.md`、路线 `docs/COLLAB-NEXT.md`。
 - 版本 1.5.24；下一步：送 GPT 复核后写 R7 收口报告。
+
+## 2026-12-12 10:55–11:05 R7.3 复盘与 R7 总报告
+
+- GPT 复核（回复 3702 字，`docs/r7.3/gpt-review.txt`）结论：**R7.3 可过最小原型验收，不建议宣布完整收口**；缺 P0「真实进程强杀」与 P0「发送成功但落盘前崩溃（F9）」；要求 R7 总报告区分「已验证/有条件通过/未验证/不支持」。
+- 据此补了两处代码：损坏的 `jobs-state.json` 现在备份成 `.corrupt-<ts>` 并记 `jobs-state-corrupt`（不再静默当空队列）；`byRequest` 索引随 200 条保留策略一起裁掉悬空指针；写入改 `openSync→writeSync→fsyncSync→rename`。
+- 实测第五阶段：写 17 字节坏 JSON → 重载 → `/state` 正常、备份生成、事件落日志 → 还原后正常（`docs/r7.3/corruption-results.md`）；另做一次 refuse+cancel 触发落盘，文件合法、无 `.tmp` 残留。
+- 新增 `docs/r7.3/f9-design.md`（F9-A/B/C 设计，真实接收端 + 强杀，未执行）与 `docs/r7/final-acceptance-report.md`（六段式：总览/职责/状态机/矩阵/边界/结论）。
+- 页面上还遇到一次「草稿损坏」：某对话被 `[object Object]` 草稿卡住，ChatGPT 拒绝打开。加 `[[reset]]` 兜底命令（点「清空草稿」再 reload），b171 / 1.5.25。
