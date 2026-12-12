@@ -26,7 +26,7 @@ indow.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b175';
+    const BUILD = 'b176';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -2059,6 +2059,15 @@ indow.__ModuleLoader__.load({
         if (!response.ok) return
         const data = await response.json()
         consecutiveFailures = 0
+        // A newer bundle is being served: this page will never be given work again,
+        // so heal by reloading once per page load instead of waiting for a manual F5.
+        if (data && data.stale && data.required && data.required !== BUILD) {
+          if (!sessionStorage.getItem('gpt-bridge-stale-reloaded')) {
+            sessionStorage.setItem('gpt-bridge-stale-reloaded', '1')
+            setTimeout(() => location.reload(), 80)
+          }
+          return
+        }
         if (!data || !data.job) return
         busy = true
         // A run that never settles must not freeze the poller forever: the host
