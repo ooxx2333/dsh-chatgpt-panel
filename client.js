@@ -1,4 +1,4 @@
-indow.__ModuleLoader__.load({
+window.__ModuleLoader__.load({
   id: '@local/dsh-chatgpt-panel',
   factory(require) {
     const React = require('react');
@@ -26,7 +26,7 @@ indow.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b176';
+    const BUILD = 'b177';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
