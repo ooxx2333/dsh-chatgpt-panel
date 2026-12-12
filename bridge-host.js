@@ -222,6 +222,28 @@ function activeJob() {
   return [...jobs.values()].find((job) => job.state === 'queued' || job.state === 'claimed') ?? null
 }
 
+/** R8: every turn that is queued or claimed, oldest first. */
+function activeJobs() {
+  return [...jobs.values()].filter((job) => job.state === 'queued' || job.state === 'claimed')
+}
+
+/** R8: turns actually being executed right now. */
+function claimedJobs() {
+  return [...jobs.values()].filter((job) => job.state === 'claimed')
+}
+
+/**
+ * R8: the scheduling slot a job occupies — one per conversation. A job without a
+ * conversation ([[exec]], a throwaway send) gets a private slot so two of them
+ * never block each other.
+ */
+function slotKey(job) {
+  return job.conversationId ? 'c:' + job.conversationId : 'j:' + job.id
+}
+
+/** How many conversations may run at once. Env override is for tests only. */
+const MAX_INFLIGHT = Math.min(Math.max(Number(process.env.DSH_CHATGPT_MAX_INFLIGHT ?? 2) || 2, 1), 4)
+
 /**
  * 认领后失联的窗口（崩溃/关窗）：超过 timeoutMs（至少 30s）还没 /done，判 CLAIM_LOST。
  * 只失败不重排：这一刻“发没发出去”说不清，自动重发可能让 ChatGPT 重复回答。
@@ -418,7 +440,13 @@ async function askHandler(req, res) {
     const target = targetOf(body)
     if (target.error) return sendJson(res, 400, { ok: false, error: target.error })
 
-    const active = activeJob()
+    // R8: turns are serialised per conversation, not globally. Another
+    // conversation being busy no longer blocks this send; it only queues.
+    const requestedConv = target.conversationId || lastConversationId
+    const active = claimedJobs().find((job) => {
+      const conv = job.conversationId || ''
+      return conv !== '' && requestedConv !== '' && conv === requestedConv
+    })
     if (active) {
       // A byte-identical retry that lands while the first copy is still in flight
       // is treated as the same request, not as a second message.
@@ -426,21 +454,14 @@ async function askHandler(req, res) {
         log({ event: 'ask-merged', id: active.id, reason: 'active-identical' })
         return sendJson(res, 200, { ok: true, id: active.id, duplicate: true, state: active.state })
       }
-      // R7.1: one in-flight turn per conversation. A send aimed at a different
-      // conversation is refused instead of being typed into the running thread.
-      const requested = target.conversationId || lastConversationId
-      const current = active.conversationId || lastConversationId
-      if (requested && current && requested !== current) {
-        log({ event: 'ask-conversation-busy', id: active.id, requested, current })
-        return sendJson(res, 409, {
-          ok: false,
-          error: 'CONVERSATION_BUSY',
-          activeId: active.id,
-          activeConversationId: current,
-          requestedConversationId: requested,
-        })
-      }
-      return sendJson(res, 409, { ok: false, error: 'BUSY', activeId: active.id })
+      log({ event: 'ask-conversation-busy', id: active.id, requested: requestedConv, current: active.conversationId })
+      return sendJson(res, 409, {
+        ok: false,
+        error: 'CONVERSATION_BUSY',
+        activeId: active.id,
+        activeConversationId: active.conversationId || null,
+        requestedConversationId: requestedConv || null,
+      })
     }
 
     const recent = [...jobs.values()]
@@ -490,6 +511,7 @@ async function askHandler(req, res) {
     jobs.set(job.id, job)
     if (requestId !== '') byRequest.set(requestId, job.id)
     pruned()
+    const ahead = [...jobs.values()].filter((item) => item !== job && item.state === 'queued' && slotKey(item) === slotKey(job)).length
     log({
       event: 'ask',
       id: job.id,
@@ -499,7 +521,14 @@ async function askHandler(req, res) {
       url: job.url || null,
       urlRequested: String(body.url ?? '').trim() || null,
     })
-    sendJson(res, 200, { ok: true, id: job.id, proxy })
+    sendJson(res, 200, {
+      ok: true,
+      id: job.id,
+      proxy,
+      // R8: 1 = will be picked up next; >1 = someone is ahead in this conversation.
+      position: ahead + 1,
+      queued: ahead > 0,
+    })
   } catch (error) {
     sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
   }
@@ -527,8 +556,8 @@ async function execHandler(req, res) {
     if (script.length < 1 || script.length > 200_000) {
       return sendJson(res, 400, { ok: false, error: 'BAD_SCRIPT_LENGTH', length: script.length })
     }
-    const active = activeJob()
-    if (active) return sendJson(res, 409, { ok: false, error: 'BUSY', activeId: active.id })
+    const busyExec = activeJobs().find((item) => item.id.startsWith('exec-'))
+    if (busyExec) return sendJson(res, 409, { ok: false, error: 'BUSY', activeId: busyExec.id })
     // An old bundle would type "[[exec]] …" into the composer as a message. Only
     // hand the script to a client that knows the verb.
     if (clientCodeNumber(lastClientCode) < 172) {
@@ -622,7 +651,17 @@ function jobHandler(req, res) {
   // 没有声明策略的任务一律不领：owner=null 不等于 owner=any。
   const policyAllows = (item) => item.claimPolicy === 'headless' || item.claimPolicy === 'window-bound'
   const policyRefuses = (item) => item.claimPolicy === 'refuse'
-  const job = [...jobs.values()].find((item) => item.state === 'queued' && policyAllows(item) && !policyRefuses(item) && ownerFree(item) && canServe(item))
+  // R8: one turn per client — a single webview cannot drive two pages at once.
+  const claimed = claimedJobs()
+  if (claimed.some((item) => item.clientId === lastClientId)) {
+    return sendJson(res, 200, { ok: true, job: null, busy: 'client', seen: lastClientSeenAt, conversationId: lastConversationId })
+  }
+  if (claimed.length >= MAX_INFLIGHT) {
+    return sendJson(res, 200, { ok: true, job: null, busy: 'in-flight-limit', inFlight: claimed.length, seen: lastClientSeenAt, conversationId: lastConversationId })
+  }
+  // R8: a conversation that already has a turn in flight must not be entered twice.
+  const busySlots = new Set(claimed.map(slotKey))
+  const job = [...jobs.values()].find((item) => item.state === 'queued' && policyAllows(item) && !policyRefuses(item) && ownerFree(item) && canServe(item) && !busySlots.has(slotKey(item)))
   if (!job) return sendJson(res, 200, { ok: true, job: null, seen: lastClientSeenAt, conversationId: lastConversationId })
   // 接管 = 不是发起窗口自己来领（发起窗口已失联超过 15s）。记下来，便于事后审计。
   const takeover = Boolean(job.owner) && job.owner !== lastClientId
@@ -645,7 +684,7 @@ function jobHandler(req, res) {
     job.takenOverFrom = job.owner
     job.takenOverAt = job.claimedAt
   }
-  log({ event: 'claim', id: job.id, clientId: job.clientId, claimPolicy: job.claimPolicy, takeover, conversationId: job.conversationId || null })
+  log({ event: 'claim', id: job.id, clientId: job.clientId, claimPolicy: job.claimPolicy, takeover, conversationId: job.conversationId || null, inFlight: claimed.length + 1 })
   sendJson(res, 200, {
     ok: true,
     job: {
@@ -703,8 +742,8 @@ async function pingHandler(req, res) {
     }
     seenClients.set(clientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt })
     while (seenClients.size > 6) seenClients.delete(seenClients.keys().next().value)
-    const active = activeJob()
-    sendJson(res, 200, { ok: true, activeId: active?.id ?? null, activeState: active?.state ?? null })
+    const first = activeJobs()[0]
+    sendJson(res, 200, { ok: true, activeId: first?.id ?? null, activeState: first?.state ?? null, inFlight: claimedJobs().length })
   } catch (error) {
     sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
   }
@@ -714,23 +753,23 @@ async function pingHandler(req, res) {
 const STALL_MS = 90_000
 
 function sweepStalls() {
-  const job = activeJob()
-  if (!job || job.state !== 'claimed') return
-  const claimed = job.claimedAt ? Date.parse(job.claimedAt) : Date.now()
-  const last = lastClientSeenAt ? Date.parse(lastClientSeenAt) : claimed
-  const idleMs = Date.now() - Math.max(claimed, last)
-  if (idleMs < STALL_MS) return
-  if (!setState(job, 'failed')) return
-  job.finishedAt = new Date().toISOString()
-  job.error = 'CLIENT_STALLED'
-  job.meta = {
-    idleMs,
-    lastSeenAt: lastClientSeenAt,
-    claimedAt: job.claimedAt,
-    clientHidden: lastClientHidden,
-    hint: '渲染端不再心跳：重开面板或重启 DSH；这一单不会自己恢复（窗口最小化时 Electron 会把轮询节流到约 1 分钟/次）',
+  for (const job of claimedJobs()) {
+    const claimedAt = job.claimedAt ? Date.parse(job.claimedAt) : Date.now()
+    const last = lastClientSeenAt ? Date.parse(lastClientSeenAt) : claimedAt
+    const idleMs = Date.now() - Math.max(claimedAt, last)
+    if (idleMs < STALL_MS) continue
+    if (!setState(job, 'failed')) continue
+    job.finishedAt = new Date().toISOString()
+    job.error = 'CLIENT_STALLED'
+    job.meta = {
+      idleMs,
+      lastSeenAt: lastClientSeenAt,
+      claimedAt: job.claimedAt,
+      clientHidden: lastClientHidden,
+      hint: '渲染端不再心跳：重开面板或重启 DSH；这一单不会自己恢复（窗口最小化时 Electron 会把轮询节流到约 1 分钟/次）',
+    }
+    log({ event: 'stalled', id: job.id, idleMs })
   }
-  log({ event: 'stalled', id: job.id, idleMs })
 }
 
 /**
@@ -742,7 +781,7 @@ function cancelHandler(req, res) {
   try {
     const params = new URL(req.url, 'http://127.0.0.1').searchParams
     const id = String(params.get('id') ?? '')
-    const job = id !== '' ? jobs.get(id) : activeJob()
+    const job = id !== '' ? jobs.get(id) : activeJobs()[0]
     if (!job) return sendJson(res, 404, { ok: false, error: 'UNKNOWN_JOB' })
     if (job.state === 'done' || job.state === 'failed' || job.state === 'canceled') {
       return sendJson(res, 200, { ok: true, id: job.id, state: job.state, already: true })
@@ -851,8 +890,15 @@ function stateHandler(req, res) {
     pid: process.pid,
     at: new Date().toISOString(),
     asks: askSeq,
-    active: activeJob() === null ? 0 : 1,
-    activeId: activeJob()?.id ?? null,
+    active: claimedJobs().length,
+    activeId: claimedJobs()[0]?.id ?? null,
+    maxInflight: MAX_INFLIGHT,
+    inFlight: claimedJobs().map((job) => ({
+      id: job.id,
+      conversationId: job.conversationId || null,
+      clientId: job.clientId,
+      ageMs: job.claimedAt ? Date.now() - Date.parse(job.claimedAt) : null,
+    })),
     client: {
       lastSeenAt: lastClientSeenAt,
       clientId: lastClientId,

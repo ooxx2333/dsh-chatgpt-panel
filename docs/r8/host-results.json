@@ -1,0 +1,62 @@
+﻿[
+    {
+        "name":  "ask-accepted-3-conversations",
+        "ok":  true,
+        "detail":  "A=ask-01972939-41d5-48cf-a2e3-2c61cdfedafa B=ask-9b0ce00f-d057-41da-9b3b-418524584a7b C=ask-afb9b15e-596e-4368-aac5-e798893fa3fb"
+    },
+    {
+        "name":  "client-a-claims-a",
+        "ok":  true,
+        "detail":  "got=ask-01972939-41d5-48cf-a2e3-2c61cdfedafa"
+    },
+    {
+        "name":  "client-b-claims-b",
+        "ok":  true,
+        "detail":  "got=ask-9b0ce00f-d057-41da-9b3b-418524584a7b"
+    },
+    {
+        "name":  "two-in-flight",
+        "ok":  true,
+        "detail":  "active=2 max=2"
+    },
+    {
+        "name":  "inflight-limit-blocks-third",
+        "ok":  true,
+        "detail":  "job= busy=in-flight-limit"
+    },
+    {
+        "name":  "per-client-single-turn",
+        "ok":  true,
+        "detail":  "job= busy=client"
+    },
+    {
+        "name":  "same-conversation-busy",
+        "ok":  true,
+        "detail":  "HTTP=409 {\"ok\":false,\"error\":\"CONVERSATION_BUSY\",\"activeId\":\"ask-01972939-41d5-48cf-a2e3-2c61cdfedafa\",\"activeConversationId\":\"r8-a-111510\",\"requestedConversationId\":\"r8-a-111510\"}"
+    },
+    {
+        "name":  "third-claims-after-free-slot",
+        "ok":  true,
+        "detail":  "got=ask-afb9b15e-596e-4368-aac5-e798893fa3fb"
+    },
+    {
+        "name":  "ask-after-a-done-accepted",
+        "ok":  true,
+        "detail":  "id=ask-d378e654-dd59-47ef-aff8-d423ff7fdd7c position=1"
+    },
+    {
+        "name":  "fifo-position-1",
+        "ok":  true,
+        "detail":  "position=1"
+    },
+    {
+        "name":  "only-one-in-flight-after-done",
+        "ok":  true,
+        "detail":  "active=1"
+    },
+    {
+        "name":  "all-finished",
+        "ok":  true,
+        "detail":  "active=0"
+    }
+]
