@@ -26,7 +26,7 @@ indow.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b173';
+    const BUILD = 'b174';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -2091,9 +2091,13 @@ indow.__ModuleLoader__.load({
     function ping() {
       try {
         const all = webviews()
+        // R8: the webview id is the real lease. Two plugin bundles can share one
+        // page (stale bundle next to a fresh one); the host must not hand both a turn.
+        const view = all.length > 0 ? String(all[0].getWebContentsId?.() ?? '') : ''
         void post('/ping', {
           clientId: CLIENT_ID,
           webviews: all.length,
+          view,
           conv: all.length > 0 ? conversationIdOf(all[0].url) : '',
           code: BUILD,
           hidden: document.visibilityState === 'hidden',

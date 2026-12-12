@@ -33,8 +33,12 @@ function Ask([string]$conv, [string]$text) {
   return Post-Json "$Base/ask" @{ text = $text; conversationId = $conv; claimPolicy = 'headless'; requestId = $req; timeoutMs = 60000 }
 }
 
-function Claim([string]$client, [string]$conv) {
-  return Get-Json ("$Base/job?client=$client&code=b173&webviews=1&conv=$conv&pages=")
+function Claim([string]$client, [string]$conv, [string]$code = 'b173') {
+  return Get-Json ("$Base/job?client=$client&code=$code&webviews=1&conv=$conv&pages=")
+}
+
+function Ping([string]$client, [string]$view) {
+  return Post-Json "$Base/ping" @{ clientId = $client; view = $view; webviews = 1; code = 'b173'; conv = '' }
 }
 
 function Done([string]$id, [string]$reply) {
@@ -46,6 +50,11 @@ $convA = "r8-a-$stamp"
 $convB = "r8-b-$stamp"
 $convC = "r8-c-$stamp"
 
+# 0. clear leftovers from earlier runs so in-flight counts are exact
+$pre = Get-Json "$Base/state"
+foreach ($staleJob in @($pre.inFlight)) {
+  if ($staleJob -and $staleJob.id) { Get-Json ("$Base/cancel?id=" + $staleJob.id) | Out-Null }
+}
 # 1. three conversations queue independently
 $a = Ask $convA 'A1'
 $b = Ask $convB 'B1'
@@ -103,6 +112,23 @@ Start-Sleep -Milliseconds 300
 $state = Get-Json "$Base/state"
 Check 'all-finished' ($state.active -eq 0) "active=$($state.active)"
 
+# 8. an old bundle never claims (version gate)
+$stale = Claim 'c-old' $convC 'b172'
+Check 'stale-client-blocked' ($null -eq $stale.job -and $stale.stale -eq $true) "stale=$($stale.stale)"
+
+# 9. two renderers on the same view cannot both drive a page
+$v1 = "r8-v1-$stamp"
+$v2 = "r8-v2-$stamp"
+Ask $v1 'VA' | Out-Null
+Ask $v2 'VB' | Out-Null
+Ping 'c-view-1' 'view-shared' | Out-Null
+$c1 = Claim 'c-view-1' $v1
+Ping 'c-view-2' 'view-shared' | Out-Null
+$c2 = Claim 'c-view-2' $v2
+Check 'view-lease-blocks-second' ($null -eq $c2.job -and $c2.busy -eq 'view') "job=$($c2.job) busy=$($c2.busy)"
+if ($c1.job) { Done $c1.job.id 'VA-ok' | Out-Null }
+$c2b = Claim 'c-view-2' $v2
+if ($c2b.job) { Done $c2b.job.id 'VB-ok' | Out-Null }
 $pass = ($results | Where-Object { -not $_.ok }).Count -eq 0
 $results | ConvertTo-Json -Depth 4 | Out-File -FilePath (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs\r8\host-results.json') -Encoding utf8
 Write-Output ''

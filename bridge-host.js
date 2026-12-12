@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b169'
+const REQUIRED_CLIENT_CODE = 'b173'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -73,6 +73,7 @@ let lastConversationId = ''
 let lastClientCode = ''
 /** Whether the panel page is hidden (Electron throttles timers on hidden pages to ~1/min). */
 let lastClientHidden = null
+let lastClientView = ''
 /** clientId -> { code, webviews, seenAt } for the last few pollers (stale bundles are visible here). */
 const seenClients = new Map()
 let lastRollover = null
@@ -608,7 +609,7 @@ function jobHandler(req, res) {
   const code = String(params.get('code') ?? '').trim()
   if (code) lastClientCode = code.slice(0, 24)
   if (lastClientId) {
-    seenClients.set(lastClientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt })
+    seenClients.set(lastClientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt, view: seenClients.get(lastClientId)?.view ?? '' })
     while (seenClients.size > 6) seenClients.delete(seenClients.keys().next().value)
   }
   if (conv !== '') {
@@ -655,6 +656,13 @@ function jobHandler(req, res) {
   const claimed = claimedJobs()
   if (claimed.some((item) => item.clientId === lastClientId)) {
     return sendJson(res, 200, { ok: true, job: null, busy: 'client', seen: lastClientSeenAt, conversationId: lastConversationId })
+  }
+  // Two renderers can share one webview (a stale bundle next to a fresh one).
+  // The view is the real lease: never let both drive the same page.
+  const viewOf = (id) => seenClients.get(id)?.view ?? ''
+  const myView = viewOf(lastClientId)
+  if (myView && claimed.some((item) => viewOf(item.clientId) === myView)) {
+    return sendJson(res, 200, { ok: true, job: null, busy: 'view', seen: lastClientSeenAt, conversationId: lastConversationId })
   }
   if (claimed.length >= MAX_INFLIGHT) {
     return sendJson(res, 200, { ok: true, job: null, busy: 'in-flight-limit', inFlight: claimed.length, seen: lastClientSeenAt, conversationId: lastConversationId })
@@ -733,6 +741,7 @@ async function pingHandler(req, res) {
     if (body.webviews !== undefined) lastClientWebviews = Number(body.webviews) || 0
     if (body.code !== undefined) lastClientCode = String(body.code ?? '').slice(0, 16)
     if (body.hidden !== undefined) lastClientHidden = body.hidden === true
+    if (body.view !== undefined) lastClientView = String(body.view ?? '').slice(0, 40)
     if (body.conv !== undefined) {
       const conv = String(body.conv ?? '')
       if (conv !== lastConversationId) {
@@ -740,7 +749,8 @@ async function pingHandler(req, res) {
         lastConversationId = conv
       }
     }
-    seenClients.set(clientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt })
+    const myView = body.view !== undefined ? String(body.view ?? '').slice(0, 40) : (seenClients.get(clientId)?.view ?? '')
+    seenClients.set(clientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt, view: myView })
     while (seenClients.size > 6) seenClients.delete(seenClients.keys().next().value)
     const first = activeJobs()[0]
     sendJson(res, 200, { ok: true, activeId: first?.id ?? null, activeState: first?.state ?? null, inFlight: claimedJobs().length })
@@ -906,6 +916,7 @@ function stateHandler(req, res) {
       conversationId: lastConversationId,
       code: lastClientCode,
       hidden: lastClientHidden,
+      view: lastClientView || null,
       clients: [...seenClients.entries()].map(([id, item]) => ({ id, ...item })),
     },
     conversations: [...conversations.values()].slice(-10),

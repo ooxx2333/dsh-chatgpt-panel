@@ -2,17 +2,17 @@
     {
         "name":  "ask-accepted-3-conversations",
         "ok":  true,
-        "detail":  "A=ask-01972939-41d5-48cf-a2e3-2c61cdfedafa B=ask-9b0ce00f-d057-41da-9b3b-418524584a7b C=ask-afb9b15e-596e-4368-aac5-e798893fa3fb"
+        "detail":  "A=ask-ebedd82b-d360-4f1f-b256-57fba529cc39 B=ask-2f472e92-e9d5-4707-9b66-32a35148871b C=ask-e23c6f18-1b2c-4a52-93bc-7faafd63f698"
     },
     {
         "name":  "client-a-claims-a",
         "ok":  true,
-        "detail":  "got=ask-01972939-41d5-48cf-a2e3-2c61cdfedafa"
+        "detail":  "got=ask-ebedd82b-d360-4f1f-b256-57fba529cc39"
     },
     {
         "name":  "client-b-claims-b",
         "ok":  true,
-        "detail":  "got=ask-9b0ce00f-d057-41da-9b3b-418524584a7b"
+        "detail":  "got=ask-2f472e92-e9d5-4707-9b66-32a35148871b"
     },
     {
         "name":  "two-in-flight",
@@ -32,17 +32,17 @@
     {
         "name":  "same-conversation-busy",
         "ok":  true,
-        "detail":  "HTTP=409 {\"ok\":false,\"error\":\"CONVERSATION_BUSY\",\"activeId\":\"ask-01972939-41d5-48cf-a2e3-2c61cdfedafa\",\"activeConversationId\":\"r8-a-111510\",\"requestedConversationId\":\"r8-a-111510\"}"
+        "detail":  "HTTP=409 {\"ok\":false,\"error\":\"CONVERSATION_BUSY\",\"activeId\":\"ask-ebedd82b-d360-4f1f-b256-57fba529cc39\",\"activeConversationId\":\"r8-a-112411\",\"requestedConversationId\":\"r8-a-112411\"}"
     },
     {
         "name":  "third-claims-after-free-slot",
         "ok":  true,
-        "detail":  "got=ask-afb9b15e-596e-4368-aac5-e798893fa3fb"
+        "detail":  "got=ask-e23c6f18-1b2c-4a52-93bc-7faafd63f698"
     },
     {
         "name":  "ask-after-a-done-accepted",
         "ok":  true,
-        "detail":  "id=ask-d378e654-dd59-47ef-aff8-d423ff7fdd7c position=1"
+        "detail":  "id=ask-bfe2b796-fc1b-4883-b19c-27697abd2683 position=1"
     },
     {
         "name":  "fifo-position-1",
@@ -58,5 +58,15 @@
         "name":  "all-finished",
         "ok":  true,
         "detail":  "active=0"
+    },
+    {
+        "name":  "stale-client-blocked",
+        "ok":  true,
+        "detail":  "stale=True"
+    },
+    {
+        "name":  "view-lease-blocks-second",
+        "ok":  true,
+        "detail":  "job= busy=view"
     }
 ]
