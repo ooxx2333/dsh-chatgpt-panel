@@ -609,7 +609,7 @@ function jobHandler(req, res) {
   const code = String(params.get('code') ?? '').trim()
   if (code) lastClientCode = code.slice(0, 24)
   if (lastClientId) {
-    seenClients.set(lastClientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt, view: seenClients.get(lastClientId)?.view ?? '' })
+    seenClients.set(lastClientId, { ...seenClients.get(lastClientId), code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt, view: seenClients.get(lastClientId)?.view ?? '' })
     while (seenClients.size > 6) seenClients.delete(seenClients.keys().next().value)
   }
   if (conv !== '') {
@@ -623,6 +623,7 @@ function jobHandler(req, res) {
     .split('|')
     .map((item) => item.trim())
     .filter(Boolean)
+  if (lastClientId) seenClients.set(lastClientId, { ...seenClients.get(lastClientId), pages: pages.slice(0, 3) })
   const canServe = (item) => {
     // 没报 pages 的窗口（旧 bundle 或一个 ChatGPT 标签都没开的面板）仍可领任务：
     // 它认领后自己会开标签导航过去。多窗口互抢由 owner + 15s 心跳兜住。
@@ -755,7 +756,7 @@ async function pingHandler(req, res) {
       }
     }
     const myView = body.view !== undefined ? String(body.view ?? '').slice(0, 40) : (seenClients.get(clientId)?.view ?? '')
-    seenClients.set(clientId, { code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt, view: myView })
+    seenClients.set(clientId, { ...seenClients.get(clientId), code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt, view: myView })
     while (seenClients.size > 6) seenClients.delete(seenClients.keys().next().value)
     const first = activeJobs()[0]
     sendJson(res, 200, { ok: true, activeId: first?.id ?? null, activeState: first?.state ?? null, inFlight: claimedJobs().length })
