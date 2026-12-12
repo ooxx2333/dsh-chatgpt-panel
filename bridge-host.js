@@ -23,7 +23,7 @@
  *   - rollover bookkeeping: when the client reports a context-limit continuation,
  *     the new conversation id becomes the remembered one.
  */
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
@@ -52,6 +52,8 @@ const DIR = join(HOME, 'chatgpt-panel', 'bridge')
 const LOG = join(DIR, 'jobs.ndjson')
 /** Durable conversation ledger (R7.1): survives a DSH restart so turn history is not lost. */
 const LEDGER = join(DIR, 'conversations.json')
+/** R7.3: durable job table, so a host restart keeps queued/terminal jobs (and does not resend). */
+const JOBS_FILE = join(DIR, 'jobs-state.json')
 
 const jobs = new Map()
 const MAX_JOBS = 200
@@ -80,6 +82,51 @@ function log(entry) {
     appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n')
   } catch {
     // logging must never break the bridge
+  }
+}
+/**
+ * R7.3: the job table is the host's source of truth, so it is written to disk on
+ * every mutation (atomic tmp+rename). Only the last MAX_JOBS are kept.
+ */
+let saveSeq = 0
+function saveJobs() {
+  try {
+    mkdirSync(DIR, { recursive: true })
+    const list = [...jobs.values()].slice(-MAX_JOBS)
+    const payload = { at: new Date().toISOString(), seq: ++saveSeq, jobs: list, byRequest: [...byRequest.entries()].slice(-MAX_JOBS) }
+    const tmp = JOBS_FILE + '.tmp'
+    writeFileSync(tmp, JSON.stringify(payload))
+    renameSync(tmp, JOBS_FILE)
+  } catch (error) {
+    log({ event: 'persist-failed', error: String(error?.message ?? error) })
+  }
+}
+
+/**
+ * Restore jobs on host start. A `claimed` job means the page was mid-flight when
+ * the host died: whether the message went out is unknowable, so it is failed as
+ * HOST_RESTART_UNKNOWN and never auto-resent (same rule as SEND_OUTCOME_UNKNOWN).
+ * `queued` jobs stay queued; `done`/`failed`/`canceled` stay terminal.
+ */
+function loadJobs() {
+  let raw
+  try { raw = JSON.parse(readFileSync(JOBS_FILE, 'utf8')) } catch { return }
+  try {
+    for (const job of raw.jobs ?? []) { if (job?.id) jobs.set(String(job.id), job) }
+    for (const [key, id] of raw.byRequest ?? []) byRequest.set(String(key), String(id))
+    let recovered = 0
+    for (const job of jobs.values()) {
+      if (job.state !== 'claimed') continue
+      if (!setState(job, 'failed')) continue
+      job.finishedAt = new Date().toISOString()
+      job.error = 'HOST_RESTART_UNKNOWN'
+      job.meta = { ...(job.meta ?? {}), restart: { claimedAt: job.claimedAt ?? null, clientId: job.clientId ?? null, at: job.finishedAt } }
+      recovered += 1
+      log({ event: 'host-restart-unknown', id: job.id, clientId: job.clientId ?? null })
+    }
+    log({ event: 'jobs-restored', count: jobs.size, recovered })
+  } catch (error) {
+    log({ event: 'restore-failed', error: String(error?.message ?? error) })
   }
 }
 
@@ -139,6 +186,7 @@ function setState(job, next, patch = {}) {
   job.state = next
   Object.assign(job, patch)
   log({ event: 'state', id: job.id, from, to: next })
+  saveJobs()
   return true
 }
 
@@ -174,6 +222,7 @@ function finishStaleClaims() {
  */
 function withSweep(handler) {
   return (req, res) => {
+    res.on('finish', saveJobs)
     finishStaleClaims()
     return handler(req, res)
   }
@@ -381,9 +430,9 @@ async function askHandler(req, res) {
     const clientId = String(body.clientId ?? '').trim().slice(0, 64) || ''
     const claimPolicy = rawPolicy || (clientId ? 'window-bound' : '')
     if (claimPolicy === '') {
-      return sendJson(res, 400, { ok: false, error: 'CLAIM_POLICY_REQUIRED', hint: 'claimPolicy=window-bound|headless' })
+      return sendJson(res, 400, { ok: false, error: 'CLAIM_POLICY_REQUIRED', hint: 'claimPolicy=window-bound|headless|refuse' })
     }
-    if (claimPolicy !== 'window-bound' && claimPolicy !== 'headless') {
+    if (claimPolicy !== 'window-bound' && claimPolicy !== 'headless' && claimPolicy !== 'refuse') {
       return sendJson(res, 400, { ok: false, error: 'CLAIM_POLICY_UNKNOWN', claimPolicy })
     }
     const job = {
@@ -481,13 +530,19 @@ function jobHandler(req, res) {
   }
   // 没有声明策略的任务一律不领：owner=null 不等于 owner=any。
   const policyAllows = (item) => item.claimPolicy === 'headless' || item.claimPolicy === 'window-bound'
-  const job = [...jobs.values()].find((item) => item.state === 'queued' && policyAllows(item) && ownerFree(item) && canServe(item))
+  const policyRefuses = (item) => item.claimPolicy === 'refuse'
+  const job = [...jobs.values()].find((item) => item.state === 'queued' && policyAllows(item) && !policyRefuses(item) && ownerFree(item) && canServe(item))
   if (!job) return sendJson(res, 200, { ok: true, job: null, seen: lastClientSeenAt, conversationId: lastConversationId })
   // 接管 = 不是发起窗口自己来领（发起窗口已失联超过 15s）。记下来，便于事后审计。
   const takeover = Boolean(job.owner) && job.owner !== lastClientId
   if (!setState(job, 'claimed')) return sendJson(res, 400, { ok: false, error: 'INVALID_TRANSITION', state: job.state })
   job.claimedAt = new Date().toISOString()
   job.clientId = lastClientId
+  // R7.3: taskId (= job.id) + executionId (= job.id#尝试序号)，一次认领一条执行记录。
+  const attempts = Array.isArray(job.attempts) ? job.attempts : []
+  attempts.push({ executionId: job.id + '#' + (attempts.length + 1), clientId: lastClientId, at: job.claimedAt, takeover })
+  job.attempts = attempts
+  job.executionId = attempts[attempts.length - 1].executionId
   if (!job.conversationId && lastConversationId) {
     job.conversationId = lastConversationId
     job.conversationIdSource = 'page'
@@ -733,6 +788,7 @@ function stateHandler(req, res) {
 }
 
 export function installBridge(ctx) {
+  loadJobs()
   ctx.inject(['webServer'], (webCtx) => {
     ctx.effect(() => {
       const disposers = [

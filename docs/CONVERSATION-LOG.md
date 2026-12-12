@@ -151,3 +151,12 @@
 - 决策记录：D-R72-01/02 收口并冻结；D-R73-01/02/03 归 R7.3（宿主持久化与崩溃恢复、插件报事实宿主定状态）。原文 `docs/r7.2/gpt-review.txt`，摘要 `docs/r7.2/closure.md`。
 - 收口时明确三个已知边界：浏览器进程整体崩溃、发送与落盘之间的原子性（保持 UNKNOWN 不重发）、长时间隐藏/休眠误判。
 - R7.3 验收范围（GPT 给的 7 个宿主崩溃场景）已写入 `docs/r7.2/closure.md`，动手前需要你点头。
+
+## 2026-12-12 10:55 R7.3 宿主持久化与崩溃恢复（最小原型）
+
+- 任务表落盘 `jobs-state.json`（tmp→rename 原子写，最近 200 条 + byRequest 幂等索引），每次状态迁移与响应结束落盘。
+- 启动恢复：queued 保持、claimed → failed/HOST_RESTART_UNKNOWN（不重发）、终态保留；`executionId = taskId#n` + attempts 记录。
+- 新增 `claimPolicy=refuse`（只排队不派发，测试占位）。
+- 脚本 `tools/r7.3-recovery.ps1` 三阶段，**14/14 PASS**；证据 `docs/r7.3/recovery-results.json`。
+- 设计 `docs/r7.3/architecture.md`、故障模型 `docs/r7.3/failure-model.md`、报告 `docs/r7.3/report.md`、路线 `docs/COLLAB-NEXT.md`。
+- 版本 1.5.24；下一步：送 GPT 复核后写 R7 收口报告。

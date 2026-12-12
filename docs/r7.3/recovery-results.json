@@ -1,0 +1,32 @@
+﻿[
+    {
+        "check":  "v2-file-exists",
+        "ok":  true,
+        "detail":  "jobs-state.json"
+    },
+    {
+        "check":  "v2-queued-survives",
+        "ok":  true,
+        "detail":  "q=queued"
+    },
+    {
+        "check":  "v2-done-survives",
+        "ok":  true,
+        "detail":  "d=done reply=OK"
+    },
+    {
+        "check":  "v2-canceled-survives",
+        "ok":  true,
+        "detail":  "i=canceled"
+    },
+    {
+        "check":  "v2-claimed-still-failed",
+        "ok":  true,
+        "detail":  "c=failed"
+    },
+    {
+        "check":  "v2-idempotency-across-restart",
+        "ok":  true,
+        "detail":  "replay=ask-02492ad7-2d6f-4a13-9f6e-fc32f2ccc4d4 asks 4-\u003e4"
+    }
+]
