@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b171';
+    const BUILD = 'b172';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -1759,6 +1759,24 @@ window.__ModuleLoader__.load({
           await new Promise((resolve) => setTimeout(resolve, 4000))
           const after = await guest(target.element, PEEK)
           return report(job.id, true, { reply: JSON.stringify({ reset, after }, null, 2), meta: { reset: true } })
+        }
+
+        // "[[exec]]" = run arbitrary JS inside the sidebar's ChatGPT page. The page
+        // lives in an Electron webview that browser extensions cannot attach to, so
+        // this queue is the only control channel into it.
+        if (/^\[\[exec\]\]/i.test(job.text)) {
+          const script = job.text.replace(/^\[\[exec\]\]\s*/i, '')
+          const began = now()
+          try {
+            const result = await guest(target.element, `(async () => { ${script} })()`, 120000)
+            return report(job.id, true, { reply: JSON.stringify({ ok: true, result: result ?? null, ms: now() - began }), meta: { exec: true } })
+          } catch (error) {
+            return report(job.id, false, {
+              error: 'EXEC_FAILED',
+              reply: JSON.stringify({ ok: false, error: String(error?.message ?? error), ms: now() - began }),
+              meta: { exec: true },
+            })
+          }
         }
 
         // "[[force]]" = the composer may already hold a draft; overwrite it and

@@ -45,6 +45,7 @@ const ROUTES = {
   ping: BASE + '/ping',
   jobs: BASE + '/jobs',
   cancel: BASE + '/cancel',
+  exec: BASE + '/exec',
 }
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
@@ -504,6 +505,69 @@ async function askHandler(req, res) {
   }
 }
 
+/** "b172" -> 172; anything unrecognised counts as 0 (oldest). */
+function clientCodeNumber(code) {
+  const match = /^b(\d+)$/.exec(String(code ?? '').trim())
+  return match ? Number(match[1]) : 0
+}
+
+/**
+ * R7.4: run arbitrary JS inside the sidebar's ChatGPT <webview>. The sidebar page
+ * is an Electron guest, not the user's Chromium, so neither a browser extension
+ * nor CDP can reach it; the only channel is this plugin's own client. The payload
+ * is a job of the same queue, so ownership / timeouts / persistence all apply.
+ *
+ *   POST /exec { script, url?, clientId?, timeoutMs? } -> { id }
+ *   GET  /wait?id=            -> { state, reply:{ ok, result, error } }
+ */
+async function execHandler(req, res) {
+  try {
+    const body = JSON.parse((await readBody(req)) || '{}')
+    const script = String(body.script ?? '')
+    if (script.length < 1 || script.length > 200_000) {
+      return sendJson(res, 400, { ok: false, error: 'BAD_SCRIPT_LENGTH', length: script.length })
+    }
+    const active = activeJob()
+    if (active) return sendJson(res, 409, { ok: false, error: 'BUSY', activeId: active.id })
+    // An old bundle would type "[[exec]] …" into the composer as a message. Only
+    // hand the script to a client that knows the verb.
+    if (clientCodeNumber(lastClientCode) < 172) {
+      return sendJson(res, 409, { ok: false, error: 'CLIENT_TOO_OLD', clientCode: lastClientCode || null, hint: '刷新面板到 b172（或重启 DSH）后再试' })
+    }
+    const clientId = String(body.clientId ?? '').trim().slice(0, 64) || ''
+    const timeoutMs = Math.min(Math.max(Number(body.timeoutMs ?? 120_000), 10_000), 600_000)
+    const job = {
+      id: 'exec-' + randomUUID(),
+      seq: ++askSeq,
+      state: 'queued',
+      text: '[[exec]] ' + script,
+      fingerprint: fingerprint(script),
+      requestId: null,
+      owner: clientId || null,
+      claimPolicy: clientId ? 'window-bound' : 'headless',
+      conversationId: '',
+      requestedConversationId: '',
+      conversationIdSource: null,
+      url: String(body.url ?? '').trim() || '',
+      timeoutMs,
+      createdAt: new Date().toISOString(),
+      claimedAt: null,
+      finishedAt: null,
+      clientId: null,
+      reply: null,
+      error: null,
+      meta: null,
+    }
+    jobs.set(job.id, job)
+    pruned()
+    saveJobs()
+    log({ event: 'exec', id: job.id, chars: script.length, url: job.url || null })
+    sendJson(res, 200, { ok: true, id: job.id })
+  } catch (error) {
+    sendJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+  }
+}
+
 function jobHandler(req, res) {
   finishStaleClaims()
   const params = new URL(req.url, 'http://127.0.0.1').searchParams
@@ -825,6 +889,7 @@ export function installBridge(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.wait, handler: withSweep(waitHandler) }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.jobs, handler: withSweep(jobsHandler) }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.cancel, handler: withSweep(cancelHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.exec, handler: withSweep(execHandler) }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: withSweep(stateHandler) }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.ping, handler: withSweep(pingHandler) }),
       ]
