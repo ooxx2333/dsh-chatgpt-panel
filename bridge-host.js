@@ -676,6 +676,9 @@ function jobHandler(req, res) {
   if (!setState(job, 'claimed')) return sendJson(res, 400, { ok: false, error: 'INVALID_TRANSITION', state: job.state })
   job.claimedAt = new Date().toISOString()
   job.clientId = lastClientId
+  // R8.2: fencing — a later claim supersedes every older renderer for this task.
+  job.leaseEpoch = (Number(job.leaseEpoch) || 0) + 1
+  job.leaseClientId = lastClientId
   // R7.3: taskId (= job.id) + executionId (= job.id#尝试序号)，一次认领一条执行记录。
   const attempts = Array.isArray(job.attempts) ? job.attempts : []
   attempts.push({ executionId: job.id + '#' + (attempts.length + 1), clientId: lastClientId, at: job.claimedAt, takeover })
@@ -722,6 +725,8 @@ function jobsHandler(req, res) {
     claimPolicy: job.claimPolicy,
     owner: job.owner,
     clientId: job.clientId,
+    leaseEpoch: job.leaseEpoch ?? null,
+    leaseClientId: job.leaseClientId ?? null,
     takenOverFrom: job.takenOverFrom,
     reply: job.reply,
     error: job.error,
@@ -814,6 +819,12 @@ async function doneHandler(req, res) {
     const body = JSON.parse((await readBody(req)) || '{}')
     const job = jobs.get(String(body.id ?? ''))
     if (!job) return sendJson(res, 404, { ok: false, error: 'UNKNOWN_JOB' })
+    // R8.2: a claim is a lease. An older renderer that comes back after a takeover
+    // must not be allowed to report into the new lease.
+    const reporter = String(body.clientId ?? '').trim()
+    if (reporter && job.leaseClientId && reporter !== job.leaseClientId) {
+      return sendJson(res, 409, { ok: false, error: 'STALE_LEASE', leaseClientId: job.leaseClientId, reporter })
+    }
     if (job.state === 'done' || job.state === 'failed' || job.state === 'canceled') return sendJson(res, 200, { ok: true, duplicate: true })
     // R7.2.3: /done is only legal from queued/claimed; a terminal task never moves.
     if (!setState(job, body.ok === true ? 'done' : 'failed')) {
