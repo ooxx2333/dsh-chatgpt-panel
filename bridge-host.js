@@ -732,6 +732,7 @@ function jobsHandler(req, res) {
     reply: job.reply,
     error: job.error,
     meta: job.meta,
+    startedAt: job.claimedAt ?? null,
     createdAt: job.createdAt,
     finishedAt: job.finishedAt,
     elapsedMs: job.finishedAt && job.createdAt ? Date.parse(job.finishedAt) - Date.parse(job.createdAt) : null,

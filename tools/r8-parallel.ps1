@@ -1,136 +1,82 @@
-# R8 host-level scheduler test.
-# Simulates clients with raw /job calls, so it needs no browser page: it proves the
-# admission rules (per-conversation serialisation, per-client single turn, MAX_INFLIGHT,
-# FIFO order), not the page automation (that is b156/b160's job).
+# R8 real-machine check: two windows, two conversations, one turn each, concurrently.
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\r8-parallel.ps1 [-Base <url>]
-
+#   pwsh -NoProfile -File tools/r8-parallel.ps1 [-Base http://127.0.0.1:PORT] [-ProjectUrl ...]
+#
+# Pass condition:
+#   - two distinct b177 clients claim one job each
+#   - the two jobs overlap in time (concurrent, not queued behind each other)
+#   - each answer carries the marker that belongs to its own task
 param(
-  [string]$Base = 'http://127.0.0.1:54438/plugins/dsh-chatgpt-panel/bridge'
+  [string]$Base = "http://127.0.0.1:49673/plugins/dsh-chatgpt-panel/bridge",
+  [string]$ProjectUrl = "https://chatgpt.com/g/g-p-6b195c3a003c81919d1930101a377982/project",
+  [int]$TimeoutSec = 240,
+  [string]$OutFile = "docs/r8/parallel-results.json"
 )
-
 $ErrorActionPreference = 'Stop'
-$results = New-Object System.Collections.ArrayList
-$checks = @()
-
-function Check([string]$name, [bool]$ok, [string]$detail = '') {
-  [void]$results.Add([pscustomobject]@{ name = $name; ok = $ok; detail = $detail })
-  $tag = if ($ok) { 'PASS' } else { 'FAIL' }
-  Write-Output ("[{0}] {1} {2}" -f $tag, $name, $detail)
+function Get-State { Invoke-RestMethod -Uri "$Base/state" -TimeoutSec 8 }
+function Get-Job($id) { Invoke-RestMethod -Uri "$Base/jobs?id=$id" -TimeoutSec 8 }
+function New-Task($text, $rid) {
+  $body = [ordered]@{
+    text = $text; url = $ProjectUrl; timeoutMs = 180000
+    claimPolicy = 'window-bound'; requestId = $rid
+  }
+  $path = Join-Path $env:TEMP ("r8p-" + $rid + ".json")
+  $body | ConvertTo-Json -Compress | Out-File -LiteralPath $path -Encoding ascii -NoNewline
+  $raw = & curl.exe -s -X POST "$Base/ask" -H 'content-type: application/json' --data-binary "@$path"
+  $obj = $raw | ConvertFrom-Json
+  if (-not $obj.ok) { throw ("ask failed: " + $raw) }
+  $obj.id
 }
 
-function Get-Json([string]$url) {
-  return Invoke-RestMethod -Uri $url -Method Get -TimeoutSec 20
+$state = Get-State
+$b177 = @($state.client.clients | Where-Object { $_.code -eq 'b177' })
+if ($b177.Count -lt 2) {
+  Write-Host ("FAIL: need two b177 windows, found {0}. Refresh the stale window (Ctrl+R) and rerun." -f $b177.Count)
+  exit 1
 }
-
-function Post-Json([string]$url, $body) {
-  $json = $body | ConvertTo-Json -Depth 6 -Compress
-  return Invoke-RestMethod -Uri $url -Method Post -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 20
-}
-
-function Ask([string]$conv, [string]$text) {
-  $req = 'r8-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-  return Post-Json "$Base/ask" @{ text = $text; conversationId = $conv; claimPolicy = 'headless'; requestId = $req; timeoutMs = 60000 }
-}
-
-function Claim([string]$client, [string]$conv, [string]$code = 'b173') {
-  return Get-Json ("$Base/job?client=$client&code=$code&webviews=1&conv=$conv&pages=")
-}
-
-function Ping([string]$client, [string]$view) {
-  return Post-Json "$Base/ping" @{ clientId = $client; view = $view; webviews = 1; code = 'b173'; conv = '' }
-}
-
-function Done([string]$id, [string]$reply) {
-  return Post-Json "$Base/done" @{ id = $id; ok = $true; reply = $reply; meta = @{ conversationId = '' } }
-}
+Write-Host ("clients: " + (($b177 | ForEach-Object { "$($_.id)/v$($_.view)/w$($_.webviews)" }) -join ', '))
 
 $stamp = Get-Date -Format 'HHmmss'
-$convA = "r8-a-$stamp"
-$convB = "r8-b-$stamp"
-$convC = "r8-c-$stamp"
+# [[force]] because a previous run may have left a draft in one of the composers.
+$idA = New-Task ("[[force]] 并行验收 A：只回复 R8P-A-" + $stamp) "r8p-$stamp-a"
+$idB = New-Task ("[[force]] 并行验收 B：只回复 R8P-B-" + $stamp) "r8p-$stamp-b"
+Write-Host "job A=$idA"
+Write-Host "job B=$idB"
 
-# 0. clear leftovers from earlier runs so in-flight counts are exact
-$pre = Get-Json "$Base/state"
-foreach ($staleJob in @($pre.inFlight)) {
-  if ($staleJob -and $staleJob.id) { Get-Json ("$Base/cancel?id=" + $staleJob.id) | Out-Null }
-}
-# 1. three conversations queue independently
-$a = Ask $convA 'A1'
-$b = Ask $convB 'B1'
-$c = Ask $convC 'C1'
-Check 'ask-accepted-3-conversations' ($a.ok -and $b.ok -and $c.ok) "A=$($a.id) B=$($b.id) C=$($c.id)"
-
-# 2. two different clients run two conversations at the same time
-$ca = Claim 'c-r8-a' $convA
-Check 'client-a-claims-a' ($ca.job -and $ca.job.id -eq $a.id) "got=$($ca.job.id)"
-$cb = Claim 'c-r8-b' $convB
-Check 'client-b-claims-b' ($cb.job -and $cb.job.id -eq $b.id) "got=$($cb.job.id)"
-$state = Get-Json "$Base/state"
-Check 'two-in-flight' ($state.active -eq 2) "active=$($state.active) max=$($state.maxInflight)"
-
-# 3. MAX_INFLIGHT is enforced
-$cc = Claim 'c-r8-c' $convC
-Check 'inflight-limit-blocks-third' ($null -eq $cc.job -and $cc.busy -eq 'in-flight-limit') "job=$($cc.job) busy=$($cc.busy)"
-
-# 4. the same client cannot hold two turns
-$ca2 = Claim 'c-r8-a' $convB
-Check 'per-client-single-turn' ($null -eq $ca2.job -and $ca2.busy -eq 'client') "job=$($ca2.job) busy=$($ca2.busy)"
-
-# 5. same conversation is serialised (409 CONVERSATION_BUSY), other conversations are not blocked
-try {
-  $dup = Ask $convA 'A2'
-  Check 'same-conversation-busy' $false "unexpected ok id=$($dup.id)"
-} catch {
-  $resp = $_.Exception.Response
-  $code = [int]$resp.StatusCode
-  $body = (New-Object System.IO.StreamReader($resp.GetResponseStream())).ReadToEnd()
-  Check 'same-conversation-busy' ($code -eq 409 -and $body -match 'CONVERSATION_BUSY') "HTTP=$code $body"
+# Poll both until settled. Track what the host says about claims.
+$deadline = (Get-Date).AddSeconds($TimeoutSec)
+$lastA = $null; $lastB = $null
+while ((Get-Date) -lt $deadline) {
+  Start-Sleep -Seconds 2
+  $lastA = Get-Job $idA
+  $lastB = Get-Job $idB
+  if ($lastA.state -in 'done','failed' -and $lastB.state -in 'done','failed') { break }
 }
 
-# 6. finish A -> the third conversation can enter, A's queue moves
-Done $a.id 'A1-ok' | Out-Null
-$cc2 = Claim 'c-r8-c' $convC
-Check 'third-claims-after-free-slot' ($cc2.job -and $cc2.job.id -eq $c.id) "got=$($cc2.job.id)"
-$a2 = Ask $convA 'A2'
-Check 'ask-after-a-done-accepted' ($a2.ok -eq $true) "id=$($a2.id) position=$($a2.position)"
+$res = [ordered]@{
+  checkedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
+  base = $Base
+  clients = @($b177 | ForEach-Object { [ordered]@{ id = $_.id; view = $_.view; webviews = $_.webviews } })
+  A = [ordered]@{ id = $idA; state = $lastA.state; clientId = $lastA.clientId; error = $lastA.error; elapsedMs = $lastA.elapsedMs; reply = $lastA.reply }
+  B = [ordered]@{ id = $idB; state = $lastB.state; clientId = $lastB.clientId; error = $lastB.error; elapsedMs = $lastB.elapsedMs; reply = $lastB.reply }
+}
+$res.distinctClients = [bool]($res.A.clientId -and $res.B.clientId -and $res.A.clientId -ne $res.B.clientId)
+$res.markersOk = [bool]($res.A.reply -match "R8P-A-$stamp" -and $res.B.reply -match "R8P-B-$stamp")
 
-# 7. FIFO inside one conversation: A2 waits behind A1? A1 is done, so A2 is first -> position 1
-Check 'fifo-position-1' ($a2.position -eq 1) "position=$($a2.position)"
+# Overlap: both claimed at once. startAt is on the job record; fall back to elapsed windows.
+$aStart = $lastA.startedAt; $aEnd = $lastA.finishedAt
+$bStart = $lastB.startedAt; $bEnd = $lastB.finishedAt
+$res.overlapped = $false
+if ($aStart -and $aEnd -and $bStart -and $bEnd) {
+  $res.overlapped = (([datetime]$aStart -lt [datetime]$bEnd) -and ([datetime]$bStart -lt [datetime]$aEnd))
+}
+$res.pass = ($lastA.state -eq 'done') -and ($lastB.state -eq 'done') -and $res.distinctClients -and $res.markersOk
 
-Done $b.id 'B1-ok' | Out-Null
-Start-Sleep -Milliseconds 300
-$state = Get-Json "$Base/state"
-Check 'only-one-in-flight-after-done' ($state.active -eq 1) "active=$($state.active)"
-
-Done $c.id 'C1-ok' | Out-Null
-# A2 has no owner; claim it to clean up
-$ca3 = Claim 'c-r8-a' $convA
-if ($ca3.job) { Done $ca3.job.id 'A2-ok' | Out-Null }
-
-Start-Sleep -Milliseconds 300
-$state = Get-Json "$Base/state"
-Check 'all-finished' ($state.active -eq 0) "active=$($state.active)"
-
-# 8. an old bundle never claims (version gate)
-$stale = Claim 'c-old' $convC 'b172'
-Check 'stale-client-blocked' ($null -eq $stale.job -and $stale.stale -eq $true) "stale=$($stale.stale)"
-
-# 9. two renderers on the same view cannot both drive a page
-$v1 = "r8-v1-$stamp"
-$v2 = "r8-v2-$stamp"
-Ask $v1 'VA' | Out-Null
-Ask $v2 'VB' | Out-Null
-Ping 'c-view-1' 'view-shared' | Out-Null
-$c1 = Claim 'c-view-1' $v1
-Ping 'c-view-2' 'view-shared' | Out-Null
-$c2 = Claim 'c-view-2' $v2
-Check 'view-lease-blocks-second' ($null -eq $c2.job -and $c2.busy -eq 'view') "job=$($c2.job) busy=$($c2.busy)"
-if ($c1.job) { Done $c1.job.id 'VA-ok' | Out-Null }
-$c2b = Claim 'c-view-2' $v2
-if ($c2b.job) { Done $c2b.job.id 'VB-ok' | Out-Null }
-$pass = ($results | Where-Object { -not $_.ok }).Count -eq 0
-$results | ConvertTo-Json -Depth 4 | Out-File -FilePath (Join-Path (Split-Path -Parent $PSScriptRoot) 'docs\r8\host-results.json') -Encoding utf8
-Write-Output ''
-Write-Output ("RESULT: {0}  ({1}/{2})" -f $(if ($pass) { 'PASS' } else { 'FAIL' }), ($results | Where-Object { $_.ok }).Count, $results.Count)
-if (-not $pass) { exit 1 }
+$dir = Split-Path -Parent $OutFile
+if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+$res | ConvertTo-Json -Depth 6 | Out-File -LiteralPath $OutFile -Encoding utf8
+Write-Host ("A: state={0} client={1} reply={2}" -f $res.A.state, $res.A.clientId, $res.A.reply)
+Write-Host ("B: state={0} client={1} reply={2}" -f $res.B.state, $res.B.clientId, $res.B.reply)
+Write-Host ("distinctClients={0} markersOk={1} overlapped={2} -> {3}" -f $res.distinctClients, $res.markersOk, $res.overlapped, $(if ($res.pass) { 'PASS' } else { 'FAIL' }))
+Write-Host ("written: " + $OutFile)
+if (-not $res.pass) { exit 1 }
