@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b179';
+    const BUILD = 'b180';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -977,8 +977,8 @@ window.__ModuleLoader__.load({
                 bridge && bridge.client && bridge.client.lastSeenAt
                   ? pill(t('bridgeOnline') + ' ' + secondsAgo(bridge.client.lastSeenAt) + 's', dim)
                   : pill(t('bridgeOffline'), bad),
-                typeof bridge?.inFlight === 'number'
-                  ? pill(t('bridgeParallel') + ' ' + bridge.inFlight + '/' + (bridge.maxInflight ?? '?'), dim)
+                typeof bridge?.active === 'number'
+                  ? pill(t('bridgeParallel') + ' ' + bridge.active + '/' + (bridge.maxInflight ?? '?'), dim)
                   : null),
               bridge && bridge.lastJob
                 ? h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
