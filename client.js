@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b177';
+    const BUILD = 'b178';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -1633,11 +1633,13 @@ window.__ModuleLoader__.load({
       return snapshot
     }
 
-    async function runJob(job) {
+    async function runJob(job, assigned) {
       const started = now()
       const fail = (error, meta) => report(job.id, false, { error, meta })
       try {
-        let target = pickWebview(job)
+        let target = assigned
+          ? { element: assigned, url: tabUrl(assigned), matched: 'assigned' }
+          : pickWebview(job)
         if (!target) {
           const opened = openConsole(job.url || 'https://chatgpt.com/')
           console.info('[gpt-bridge] open console', opened)
@@ -2047,49 +2049,76 @@ window.__ModuleLoader__.load({
 
     let consecutiveFailures = 0
 
-    async function tick() {
-      if (paused || busy) return
+    // R8.2: one window can hold several sidebars. Each sidebar is its own webview
+    // and may run its own turn, so the poller keeps a per-webview table instead
+    // of one global `busy` flag.
+    const localTurns = new Map()
+    const pendingClaims = new Set()
+    const MAX_LOCAL_TURNS = 2
+
+    function viewIdOf(element) {
       try {
-        const all = webviews()
-        const count = all.length
-        const currentConv = all.length > 0 ? conversationIdOf(all[0].url) : ''
-        const response = await fetch(
-          `${BASE}/job?client=${encodeURIComponent(CLIENT_ID)}&webviews=${count}&conv=${encodeURIComponent(currentConv)}&v=3&code=${BUILD}&pages=${encodeURIComponent(all.map((item) => item.url).filter(Boolean).join('|'))}`,
+        return String(element.getWebContentsId?.() ?? '')
+      } catch {
+        return ''
+      }
+    }
+
+    async function claimAndRun(element) {
+      const view = viewIdOf(element)
+      const pageUrl = tabUrl(element)
+      const conv = pageUrl ? conversationIdOf(pageUrl) : ''
+      let response
+      try {
+        response = await fetch(
+          `${BASE}/job?client=${encodeURIComponent(CLIENT_ID)}&webviews=${webviews().length}&view=${encodeURIComponent(view)}&conv=${encodeURIComponent(conv)}&v=3&code=${BUILD}&pages=${encodeURIComponent(pageUrl || '')}`,
         )
-        if (!response.ok) return
-        const data = await response.json()
-        consecutiveFailures = 0
-        // A newer bundle is being served: this page will never be given work again,
-        // so heal by reloading once per page load instead of waiting for a manual F5.
-        if (data && data.stale && data.required && data.required !== BUILD) {
-          if (!sessionStorage.getItem('gpt-bridge-stale-reloaded')) {
-            sessionStorage.setItem('gpt-bridge-stale-reloaded', '1')
-            setTimeout(() => location.reload(), 80)
-          }
-          return
-        }
-        if (!data || !data.job) return
-        busy = true
-        // A run that never settles must not freeze the poller forever: the host
-        // marks a silent job CLIENT_STALLED, and this is the local belt-and-braces.
-        const budgetMs = Math.max(60_000, Math.min(Number(data.job.timeoutMs || 180_000), 600_000)) + 45_000
-        let guardTimer = null
-        const guard = new Promise((resolve) => {
-          guardTimer = setTimeout(() => resolve('budget'), budgetMs)
-        })
-        try {
-          const outcome = await Promise.race([runJob(data.job).then(() => 'finished'), guard])
-          if (outcome === 'budget') {
-            console.warn('[gpt-bridge] job budget exceeded', data.job.id, budgetMs)
-            await report(data.job.id, false, { error: 'CLIENT_TIMEOUT', meta: { budgetMs } })
-          }
-        } finally {
-          clearTimeout(guardTimer)
-          busy = false
-        }
       } catch (error) {
         consecutiveFailures += 1
         if (consecutiveFailures <= 3) console.warn('[gpt-bridge] poll failed', String(error?.message ?? error))
+        return
+      }
+      if (!response.ok) return
+      const data = await response.json()
+      consecutiveFailures = 0
+      // A newer bundle is being served: this page will never be given work again,
+      // so heal by reloading once per page load instead of waiting for a manual F5.
+      if (data && data.stale && data.required && data.required !== BUILD) {
+        if (!sessionStorage.getItem('gpt-bridge-stale-reloaded')) {
+          sessionStorage.setItem('gpt-bridge-stale-reloaded', '1')
+          setTimeout(() => location.reload(), 80)
+        }
+        return
+      }
+      if (!data || !data.job) return
+      localTurns.set(element, data.job.id)
+      // A run that never settles must not freeze this sidebar forever: the host
+      // marks a silent job CLIENT_STALLED, and this is the local belt-and-braces.
+      const budgetMs = Math.max(60_000, Math.min(Number(data.job.timeoutMs || 180_000), 600_000)) + 45_000
+      let guardTimer = null
+      const guard = new Promise((resolve) => {
+        guardTimer = setTimeout(() => resolve('budget'), budgetMs)
+      })
+      try {
+        const outcome = await Promise.race([runJob(data.job, element).then(() => 'finished'), guard])
+        if (outcome === 'budget') {
+          console.warn('[gpt-bridge] job budget exceeded', data.job.id, budgetMs)
+          await report(data.job.id, false, { error: 'CLIENT_TIMEOUT', meta: { budgetMs } })
+        }
+      } finally {
+        clearTimeout(guardTimer)
+        localTurns.delete(element)
+      }
+    }
+
+    async function tick() {
+      if (paused) return
+      if (localTurns.size + pendingClaims.size >= MAX_LOCAL_TURNS) return
+      const free = webviews().filter((element) => !localTurns.has(element) && !pendingClaims.has(element))
+      for (const element of free) {
+        if (localTurns.size + pendingClaims.size >= MAX_LOCAL_TURNS) break
+        pendingClaims.add(element)
+        void claimAndRun(element).finally(() => pendingClaims.delete(element))
       }
     }
 

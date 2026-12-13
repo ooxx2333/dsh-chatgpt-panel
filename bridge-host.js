@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b177'
+const REQUIRED_CLIENT_CODE = 'b178'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -653,16 +653,12 @@ function jobHandler(req, res) {
   // 没有声明策略的任务一律不领：owner=null 不等于 owner=any。
   const policyAllows = (item) => item.claimPolicy === 'headless' || item.claimPolicy === 'window-bound'
   const policyRefuses = (item) => item.claimPolicy === 'refuse'
-  // R8: one turn per client — a single webview cannot drive two pages at once.
+  // R8.2: the renderer names the webview it is about to drive. The lease is per
+  // webview, not per client: one window can hold several sidebars (one webview
+  // each) and they may run different conversations at the same time.
+  const claimView = String(params.get('view') ?? '').trim().slice(0, 40)
   const claimed = claimedJobs()
-  if (claimed.some((item) => item.clientId === lastClientId)) {
-    return sendJson(res, 200, { ok: true, job: null, busy: 'client', seen: lastClientSeenAt, conversationId: lastConversationId })
-  }
-  // Two renderers can share one webview (a stale bundle next to a fresh one).
-  // The view is the real lease: never let both drive the same page.
-  const viewOf = (id) => seenClients.get(id)?.view ?? ''
-  const myView = viewOf(lastClientId)
-  if (myView && claimed.some((item) => viewOf(item.clientId) === myView)) {
+  if (claimView && claimed.some((item) => String(item.view ?? '') === claimView)) {
     return sendJson(res, 200, { ok: true, job: null, busy: 'view', seen: lastClientSeenAt, conversationId: lastConversationId })
   }
   if (claimed.length >= MAX_INFLIGHT) {
@@ -677,6 +673,7 @@ function jobHandler(req, res) {
   if (!setState(job, 'claimed')) return sendJson(res, 400, { ok: false, error: 'INVALID_TRANSITION', state: job.state })
   job.claimedAt = new Date().toISOString()
   job.clientId = lastClientId
+  job.view = claimView || null
   // R8.2: fencing — a later claim supersedes every older renderer for this task.
   job.leaseEpoch = (Number(job.leaseEpoch) || 0) + 1
   job.leaseClientId = lastClientId
@@ -726,6 +723,7 @@ function jobsHandler(req, res) {
     claimPolicy: job.claimPolicy,
     owner: job.owner,
     clientId: job.clientId,
+    view: job.view ?? null,
     leaseEpoch: job.leaseEpoch ?? null,
     leaseClientId: job.leaseClientId ?? null,
     takenOverFrom: job.takenOverFrom,

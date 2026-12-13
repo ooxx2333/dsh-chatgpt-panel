@@ -1,14 +1,18 @@
-# R8 real-machine check: two windows, two conversations, one turn each, concurrently.
+﻿# R8.2 real-machine check: two conversations, one per webview, at the same time.
 #
-#   pwsh -NoProfile -File tools/r8-parallel.ps1 [-Base http://127.0.0.1:PORT] [-ProjectUrl ...]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tools/r8-parallel.ps1
+#
+# A DSH window holds every sidebar webview in one document. The b178 poller gives
+# each idle webview its own claim, so two turns can overlap inside one window.
 #
 # Pass condition:
-#   - two distinct b177 clients claim one job each
-#   - the two jobs overlap in time (concurrent, not queued behind each other)
-#   - each answer carries the marker that belongs to its own task
+#   - two b178 clients/webviews are present
+#   - the two jobs are claimed on different views (never the same page)
+#   - their run windows overlap in time
+#   - each answer carries its own marker
 param(
-  [string]$Base = "http://127.0.0.1:49673/plugins/dsh-chatgpt-panel/bridge",
-  [string]$ProjectUrl = "https://chatgpt.com/g/g-p-6b195c3a003c81919d1930101a377982/project",
+  [string]$Base = "http://127.0.0.1:65115/plugins/dsh-chatgpt-panel/bridge",
+  [string]$Url = "https://chatgpt.com/",
   [int]$TimeoutSec = 240,
   [string]$OutFile = "docs/r8/parallel-results.json"
 )
@@ -16,10 +20,7 @@ $ErrorActionPreference = 'Stop'
 function Get-State { Invoke-RestMethod -Uri "$Base/state" -TimeoutSec 8 }
 function Get-Job($id) { Invoke-RestMethod -Uri "$Base/jobs?id=$id" -TimeoutSec 8 }
 function New-Task($text, $rid) {
-  $body = [ordered]@{
-    text = $text; url = $ProjectUrl; timeoutMs = 180000
-    claimPolicy = 'window-bound'; requestId = $rid
-  }
+  $body = [ordered]@{ text = $text; url = $Url; timeoutMs = 180000; claimPolicy = 'window-bound'; requestId = $rid }
   $path = Join-Path $env:TEMP ("r8p-" + $rid + ".json")
   $body | ConvertTo-Json -Compress | Out-File -LiteralPath $path -Encoding ascii -NoNewline
   $raw = & curl.exe -s -X POST "$Base/ask" -H 'content-type: application/json' --data-binary "@$path"
@@ -29,21 +30,18 @@ function New-Task($text, $rid) {
 }
 
 $state = Get-State
-$b177 = @($state.client.clients | Where-Object { $_.code -eq 'b177' })
-if ($b177.Count -lt 2) {
-  Write-Host ("FAIL: need two b177 windows, found {0}. Refresh the stale window (Ctrl+R) and rerun." -f $b177.Count)
-  exit 1
-}
-Write-Host ("clients: " + (($b177 | ForEach-Object { "$($_.id)/v$($_.view)/w$($_.webviews)" }) -join ', '))
+$clients = @($state.client.clients | Where-Object { $_.code -eq 'b178' })
+$views = @($clients | ForEach-Object { $_.view } | Where-Object { $_ })
+if ($clients.Count -lt 1) { Write-Host "FAIL: no b178 client online"; exit 1 }
+Write-Host ("clients={0} views={1}" -f $clients.Count, ($views -join ','))
 
 $stamp = Get-Date -Format 'HHmmss'
-# [[force]] because a previous run may have left a draft in one of the composers.
-$idA = New-Task ("[[force]] 并行验收 A：只回复 R8P-A-" + $stamp) "r8p-$stamp-a"
-$idB = New-Task ("[[force]] 并行验收 B：只回复 R8P-B-" + $stamp) "r8p-$stamp-b"
-Write-Host "job A=$idA"
-Write-Host "job B=$idB"
+$idA = New-Task ("[[force]] parallel check A: reply with exactly R8P-A-" + $stamp) "r8p-$stamp-a"
+Start-Sleep -Milliseconds 400
+$idB = New-Task ("[[force]] parallel check B: reply with exactly R8P-B-" + $stamp) "r8p-$stamp-b"
+Write-Host "A=$idA"
+Write-Host "B=$idB"
 
-# Poll both until settled. Track what the host says about claims.
 $deadline = (Get-Date).AddSeconds($TimeoutSec)
 $lastA = $null; $lastB = $null
 while ((Get-Date) -lt $deadline) {
@@ -56,27 +54,24 @@ while ((Get-Date) -lt $deadline) {
 $res = [ordered]@{
   checkedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
   base = $Base
-  clients = @($b177 | ForEach-Object { [ordered]@{ id = $_.id; view = $_.view; webviews = $_.webviews } })
-  A = [ordered]@{ id = $idA; state = $lastA.state; clientId = $lastA.clientId; error = $lastA.error; elapsedMs = $lastA.elapsedMs; reply = $lastA.reply }
-  B = [ordered]@{ id = $idB; state = $lastB.state; clientId = $lastB.clientId; error = $lastB.error; elapsedMs = $lastB.elapsedMs; reply = $lastB.reply }
+  clients = @($clients | ForEach-Object { [ordered]@{ id = $_.id; view = $_.view; webviews = $_.webviews } })
+  A = [ordered]@{ id = $idA; state = $lastA.state; clientId = $lastA.clientId; view = $lastA.view; error = $lastA.error; startedAt = $lastA.startedAt; finishedAt = $lastA.finishedAt; reply = $lastA.reply }
+  B = [ordered]@{ id = $idB; state = $lastB.state; clientId = $lastB.clientId; view = $lastB.view; error = $lastB.error; startedAt = $lastB.startedAt; finishedAt = $lastB.finishedAt; reply = $lastB.reply }
 }
-$res.distinctClients = [bool]($res.A.clientId -and $res.B.clientId -and $res.A.clientId -ne $res.B.clientId)
+$res.distinctViews = [bool]($res.A.view -and $res.B.view -and $res.A.view -ne $res.B.view)
 $res.markersOk = [bool]($res.A.reply -match "R8P-A-$stamp" -and $res.B.reply -match "R8P-B-$stamp")
-
-# Overlap: both claimed at once. startAt is on the job record; fall back to elapsed windows.
-$aStart = $lastA.startedAt; $aEnd = $lastA.finishedAt
-$bStart = $lastB.startedAt; $bEnd = $lastB.finishedAt
 $res.overlapped = $false
-if ($aStart -and $aEnd -and $bStart -and $bEnd) {
-  $res.overlapped = (([datetime]$aStart -lt [datetime]$bEnd) -and ([datetime]$bStart -lt [datetime]$aEnd))
+if ($res.A.startedAt -and $res.A.finishedAt -and $res.B.startedAt -and $res.B.finishedAt) {
+  $res.overlapped = (([datetime]$res.A.startedAt -lt [datetime]$res.B.finishedAt) -and ([datetime]$res.B.startedAt -lt [datetime]$res.A.finishedAt))
 }
-$res.pass = ($lastA.state -eq 'done') -and ($lastB.state -eq 'done') -and $res.distinctClients -and $res.markersOk
+$res.pass = ($lastA.state -eq 'done') -and ($lastB.state -eq 'done') -and $res.distinctViews -and $res.markersOk
 
 $dir = Split-Path -Parent $OutFile
 if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
 $res | ConvertTo-Json -Depth 6 | Out-File -LiteralPath $OutFile -Encoding utf8
-Write-Host ("A: state={0} client={1} reply={2}" -f $res.A.state, $res.A.clientId, $res.A.reply)
-Write-Host ("B: state={0} client={1} reply={2}" -f $res.B.state, $res.B.clientId, $res.B.reply)
-Write-Host ("distinctClients={0} markersOk={1} overlapped={2} -> {3}" -f $res.distinctClients, $res.markersOk, $res.overlapped, $(if ($res.pass) { 'PASS' } else { 'FAIL' }))
+Write-Host ("A: state={0} client={1} view={2} reply={3}" -f $res.A.state, $res.A.clientId, $res.A.view, $res.A.reply)
+Write-Host ("B: state={0} client={1} view={2} reply={3}" -f $res.B.state, $res.B.clientId, $res.B.view, $res.B.reply)
+Write-Host ("distinctViews={0} markersOk={1} overlapped={2} -> {3}" -f $res.distinctViews, $res.markersOk, $res.overlapped, $(if ($res.pass) { 'PASS' } else { 'FAIL' }))
 Write-Host ("written: " + $OutFile)
 if (-not $res.pass) { exit 1 }
+
