@@ -1,0 +1,27 @@
+{
+  "stamp": "044027",
+  "a": {
+    "ok": true,
+    "id": "ask-3694ffd9-1076-4231-b2e1-c198d7cc9a51",
+    "proxy": {
+      "checkedAt": 1797136827678,
+      "applied": true,
+      "server": "127.0.0.1:7891",
+      "note": "changed enable=;server="
+    },
+    "position": 1,
+    "queued": false
+  },
+  "b": {
+    "ok": true,
+    "id": "ask-a5793c2f-906e-4edb-912a-1e1eb472c540",
+    "proxy": {
+      "checkedAt": 1797136827678,
+      "applied": true,
+      "server": "127.0.0.1:7891",
+      "note": "changed enable=;server="
+    },
+    "position": 1,
+    "queued": false
+  }
+}

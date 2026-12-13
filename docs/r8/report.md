@@ -124,3 +124,11 @@ webview 各领一个 turn（`MAX_LOCAL_TURNS=2`，宿主 `MAX_INFLIGHT=2`）。�
 
 结论：R8 的调度与真机并行已经闭环；唯一未取的现场是「跑到一半关侧边栏」，
 其代码路径与模拟覆盖一致（`kill-client` / `stale-client`），不影响本机日常使用。
+
+## 8. 生命周期：执行中关闭侧边栏（真机 PASS）
+
+- 两条不同会话的任务分别落在 view=5 / view=7；
+- 关掉 view=7 的侧边栏后：B 在 3.5s 以 `EXCEPTION`（WebView must be attached to the DOM）失败，A 继续跑到 39.9s 完成，回复 marker 正确；
+- 被关的 view 不再持租约（`/state.active` 回 0），B 没有自动重发，也没有错误回复；
+- b181 把该异常归为 `WEBVIEW_GONE`（`meta.turnLost=true`）；
+- 证据：`docs/r8/kill-view-results.md`、`tools/_r8k2_result.json`。

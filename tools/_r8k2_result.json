@@ -1,0 +1,62 @@
+{
+  "stamp": "044027",
+  "ask-3694ffd9-1076-4231-b2e1-c198d7cc9a51": {
+    "state": "done",
+    "error": null,
+    "view": "5",
+    "clientId": "c-3t08ot12",
+    "createdAt": "2026-12-13T04:40:27.679Z",
+    "startedAt": "2026-12-13T04:40:28.953Z",
+    "finishedAt": "2026-12-13T04:40:39.939Z",
+    "reply": "one active execution per webview, with independent execution across different webviews. This provides concurrency without compromising isolation.\n\nR8K2-A-044027"
+  },
+  "ask-a5793c2f-906e-4edb-912a-1e1eb472c540": {
+    "state": "failed",
+    "error": "EXCEPTION",
+    "view": "7",
+    "clientId": "c-3t08ot12",
+    "createdAt": "2026-12-13T04:40:27.692Z",
+    "startedAt": "2026-12-13T04:40:28.957Z",
+    "finishedAt": "2026-12-13T04:40:32.502Z",
+    "reply": ""
+  },
+  "_active": 0,
+  "_clients": [
+    {
+      "id": "c-tbl3sp93",
+      "code": "b179",
+      "wv": 1,
+      "view": "5"
+    },
+    {
+      "id": "c-6z9t7128",
+      "code": "b179",
+      "wv": 1,
+      "view": "5"
+    },
+    {
+      "id": "c-m2zzagb6",
+      "code": "b178",
+      "wv": 1,
+      "view": ""
+    },
+    {
+      "id": "c-tionudnz",
+      "code": "b178",
+      "wv": 1,
+      "view": ""
+    },
+    {
+      "id": "c-sicrrlne",
+      "code": "b178",
+      "wv": 1,
+      "view": ""
+    },
+    {
+      "id": "c-2hmoautj",
+      "code": "b178",
+      "wv": 1,
+      "view": "5"
+    }
+  ]
+}

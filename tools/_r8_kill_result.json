@@ -1,0 +1,72 @@
+{
+  "ask-faccf9f0-9584-411b-93f4-9c48b028e102": {
+    "state": "failed",
+    "error": "SEND_NOT_OBSERVED",
+    "view": "5",
+    "clientId": "c-3t08ot12",
+    "startedAt": "2026-12-13T04:40:02.938Z",
+    "finishedAt": "2026-12-13T04:40:11.274Z",
+    "reply": ""
+  },
+  "ask-e1bce213-9cee-4297-8d5f-6fad70b0c129": {
+    "state": "done",
+    "error": null,
+    "view": "6",
+    "clientId": "c-3t08ot12",
+    "startedAt": "2026-12-13T04:40:02.944Z",
+    "finishedAt": "2026-12-13T04:40:11.847Z",
+    "reply": "Per-webview leases provide stronger execution isolation than per-client leases in a browser automation bridge because a single client may manage multiple independent browser views.\n\nA per-client lease treats the entire client as one ownership unit. This creates unnecessary contention: when one webview is busy, unrelated webviews belonging to the same client may also become blocked. More importantl"
+  },
+  "_asks_for_this_run": 0,
+  "_state_inflight": 0,
+  "_clients": [
+    {
+      "id": "c-sicrrlne",
+      "code": "b178",
+      "view": "5",
+      "pages": [
+        "https://chatgpt.com/c/6b1e1c3d-e21c-83ee-ae01-448795086168"
+      ]
+    },
+    {
+      "id": "c-2hmoautj",
+      "code": "b178",
+      "view": "5",
+      "pages": [
+        "https://chatgpt.com/c/6b1e1c3d-e21c-83ee-ae01-448795086168"
+      ]
+    },
+    {
+      "id": "c-3t08ot12",
+      "code": "b180",
+      "view": "5",
+      "pages": [
+        "https://chatgpt.com/c/6b1e1c3d-e21c-83ee-ae01-448795086168"
+      ]
+    },
+    {
+      "id": "c-tbl3sp93",
+      "code": "b179",
+      "view": "",
+      "pages": [
+        "https://chatgpt.com/c/6b1e1c3d-e21c-83ee-ae01-448795086168"
+      ]
+    },
+    {
+      "id": "c-6z9t7128",
+      "code": "b179",
+      "view": "",
+      "pages": [
+        "https://chatgpt.com/c/6b1e1c3d-e21c-83ee-ae01-448795086168"
+      ]
+    },
+    {
+      "id": "c-m2zzagb6",
+      "code": "b178",
+      "view": "",
+      "pages": [
+        "https://chatgpt.com/c/6b1e1c3d-e21c-83ee-ae01-448795086168"
+      ]
+    }
+  ]
+}
