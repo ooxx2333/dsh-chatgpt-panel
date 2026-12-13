@@ -625,6 +625,8 @@ function jobHandler(req, res) {
     .filter(Boolean)
   if (lastClientId) seenClients.set(lastClientId, { ...seenClients.get(lastClientId), pages: pages.slice(0, 3) })
   const canServe = (item) => {
+    // headless 的语义就是「任何窗口都行，认领后自己导航过去」：不校验 pages。
+    if (item.claimPolicy === 'headless') return true
     // 没报 pages 的窗口（旧 bundle 或一个 ChatGPT 标签都没开的面板）仍可领任务：
     // 它认领后自己会开标签导航过去。多窗口互抢由 owner + 15s 心跳兜住。
     if (pages.length === 0) return true

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+﻿import { readFileSync } from 'node:fs'
 
 const BASE = 'http://127.0.0.1:65115/plugins/dsh-chatgpt-panel/bridge'
 const text = readFileSync(new URL('./_r8_review_text.txt', import.meta.url), 'utf8')
@@ -7,7 +7,7 @@ const body = {
   text,
   conversationId: '6b1e18db-33b0-83ec-924c-ec28d2d94e2c',
   timeoutMs: 300000,
-  claimPolicy: 'window-bound',
+  claimPolicy: 'headless',
   requestId,
 }
 const askRes = await fetch(`${BASE}/ask`, {
@@ -32,3 +32,4 @@ if (job?.state === 'done') {
   const { writeFileSync } = await import('node:fs')
   writeFileSync(new URL('./_r8_review_reply.txt', import.meta.url), String(job.reply ?? ''), 'utf8')
 }
+
