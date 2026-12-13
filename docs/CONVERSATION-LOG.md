@@ -168,3 +168,14 @@
 - 实测第五阶段：写 17 字节坏 JSON → 重载 → `/state` 正常、备份生成、事件落日志 → 还原后正常（`docs/r7.3/corruption-results.md`）；另做一次 refuse+cancel 触发落盘，文件合法、无 `.tmp` 残留。
 - 新增 `docs/r7.3/f9-design.md`（F9-A/B/C 设计，真实接收端 + 强杀，未执行）与 `docs/r7/final-acceptance-report.md`（六段式：总览/职责/状态机/矩阵/边界/结论）。
 - 页面上还遇到一次「草稿损坏」：某对话被 `[object Object]` 草稿卡住，ChatGPT 拒绝打开。加 `[[reset]]` 兜底命令（点「清空草稿」再 reload），b171 / 1.5.25。
+
+## 2026-12-13 12:00–12:20 R8 多会话并行：从 client 租约改到 webview 租约
+
+- 背景：R8.1 的 `busy: client` 在多侧边栏场景下过粗——一个页面文档里可以同时有多个 webview，全被当成一个 client 串起来。
+- b178：`/job?view=<webContentsId>`，宿主按 view 去重（`busy: view`），渲染端每个空闲 webview 各领一个 turn（`MAX_LOCAL_TURNS=2`）。
+- 真机并行 PASS：同一窗口两个 webview、两个会话（`6b1e1acb` / `6b1e1c3d`），相隔 4 ms 开始、窗口重叠、回复各自 marker 正确。
+- 同会话真机：第二条排队（position 2），第一条结束后 1.3 s 才开跑，无交错。
+- R8.3：桥接卡片显示「并行 n/2」；b179 误读 `inFlight` 数组 → b180 改读 `active`。
+- 事故：`Set-Content -Encoding UTF8` 给 `client.js` 加 BOM（并再次吞掉首字节）→ 侧边栏消失；已加 `tools/check-bundle.js` 在发布前校验 `window.__ModuleLoader__.load({` 首行 + BUILD，并约定本仓库写文件不用 PowerShell。
+- 提交：`4561236`(b178)、`8fc2766`(b179)、`05f08ca`(b180)；证据 `docs/r8/parallel-results.json`、`docs/r8/report.md` §3.4/§7。
+- 剩余：真机「跑到一半关一个侧边栏」未取证（代码路径已有 kill-client/stale-client 模拟）。
