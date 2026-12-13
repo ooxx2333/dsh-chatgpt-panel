@@ -23,7 +23,7 @@
  *   - rollover bookkeeping: when the client reports a context-limit continuation,
  *     the new conversation id becomes the remembered one.
  */
-import { appendFileSync, closeSync, copyFileSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs'
+import { appendFileSync, closeSync, copyFileSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b181'
+const REQUIRED_CLIENT_CODE = 'b182'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -46,6 +46,7 @@ const ROUTES = {
   jobs: BASE + '/jobs',
   cancel: BASE + '/cancel',
   exec: BASE + '/exec',
+  projects: BASE + '/projects',
 }
 
 const HOME = process.env.DSH_HOME ?? join(homedir(), '.dsh')
@@ -55,6 +56,37 @@ const LOG = join(DIR, 'jobs.ndjson')
 const LEDGER = join(DIR, 'conversations.json')
 /** R7.3: durable job table, so a host restart keeps queued/terminal jobs (and does not resend). */
 const JOBS_FILE = join(DIR, 'jobs-state.json')
+/** R9: projects — name + repo + one ChatGPT conversation each, edited from the panel. */
+const PROJECTS_FILE = join(DIR, 'projects.json')
+
+/**
+ * A project is the unit the user works in: { id, name, repo, conversationId, url }.
+ * One project = one repo + one dedicated ChatGPT conversation, so contexts never mix.
+ */
+function readProjects() {
+  try {
+    const parsed = JSON.parse(readFileSync(PROJECTS_FILE, 'utf8'))
+    const list = Array.isArray(parsed) ? parsed : parsed?.projects
+    if (!Array.isArray(list)) return []
+    return list
+      .filter((item) => item && typeof item === 'object')
+      .map((item) => ({
+        id: String(item.id ?? '').slice(0, 60),
+        name: String(item.name ?? '').slice(0, 80),
+        repo: String(item.repo ?? '').slice(0, 500),
+        conversationId: String(item.conversationId ?? '').slice(0, 80),
+        url: String(item.url ?? '').slice(0, 400),
+      }))
+      .filter((item) => item.id !== '' && item.name !== '')
+  } catch {
+    return []
+  }
+}
+
+function writeProjects(list) {
+  mkdirSync(DIR, { recursive: true })
+  writeFileSync(PROJECTS_FILE, JSON.stringify({ projects: list }, null, 2), 'utf8')
+}
 
 const jobs = new Map()
 const MAX_JOBS = 200
@@ -496,6 +528,8 @@ async function askHandler(req, res) {
       owner: clientId || null,
       claimPolicy,
       conversationId: target.conversationId,
+      /** R9: which project this job belongs to (UI groups running counts per project). */
+      projectId: String(body.projectId ?? '').trim().slice(0, 60) || null,
       /** What the caller explicitly asked for; used to flag a page-side mismatch at /done. */
       requestedConversationId: target.conversationId || '',
       conversationIdSource: target.conversationId ? 'request' : null,
@@ -757,7 +791,8 @@ async function pingHandler(req, res) {
       }
     }
     const myView = body.view !== undefined ? String(body.view ?? '').slice(0, 40) : (seenClients.get(clientId)?.view ?? '')
-    seenClients.set(clientId, { ...seenClients.get(clientId), code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt, view: myView })
+    const probe = body.probe !== undefined ? String(body.probe ?? '').slice(0, 800) : undefined
+    seenClients.set(clientId, { ...seenClients.get(clientId), code: lastClientCode, webviews: lastClientWebviews, seenAt: lastClientSeenAt, view: myView, ...(probe !== undefined ? { probe } : {}) })
     while (seenClients.size > 6) seenClients.delete(seenClients.keys().next().value)
     const first = activeJobs()[0]
     sendJson(res, 200, { ok: true, activeId: first?.id ?? null, activeState: first?.state ?? null, inFlight: claimedJobs().length })
@@ -948,6 +983,37 @@ function stateHandler(req, res) {
   })
 }
 
+/** R9: project CRUD. GET lists, POST upserts, DELETE (?id=) removes. */
+async function projectsHandler(req, res) {
+  try {
+    const url = new URL(req.url ?? '', 'http://127.0.0.1')
+    if (req.method === 'GET') return sendJson(res, 200, { ok: true, projects: readProjects() })
+    if (req.method === 'DELETE' || url.searchParams.get('action') === 'delete') {
+      const id = String(url.searchParams.get('id') ?? '').trim()
+      const list = readProjects().filter((item) => item.id !== id)
+      writeProjects(list)
+      return sendJson(res, 200, { ok: true, deleted: id, projects: list })
+    }
+    const body = JSON.parse((await readBody(req)) || '{}')
+    const name = String(body.name ?? '').trim().slice(0, 80)
+    if (name === '') return sendJson(res, 400, { ok: false, error: 'NAME_REQUIRED' })
+    const repo = String(body.repo ?? '').trim().slice(0, 500)
+    const conversationId = String(body.conversationId ?? '').trim().slice(0, 80)
+    const url2 = String(body.url ?? '').trim().slice(0, 400)
+    const id = String(body.id ?? '').trim() || 'p-' + randomUUID().slice(0, 8)
+    const list = readProjects()
+    const index = list.findIndex((item) => item.id === id)
+    const project = { id, name, repo, conversationId, url: url2 }
+    if (index >= 0) list[index] = project
+    else list.push(project)
+    writeProjects(list)
+    log({ event: 'project-upsert', id, name, repo: repo.slice(-60), conversationId })
+    return sendJson(res, 200, { ok: true, project, projects: list })
+  } catch (error) {
+    return sendJson(res, 500, { ok: false, error: 'PROJECTS_FAILED', detail: String(error?.message ?? error).slice(0, 300) })
+  }
+}
+
 export function installBridge(ctx) {
   loadJobs()
   ctx.inject(['webServer'], (webCtx) => {
@@ -962,6 +1028,7 @@ export function installBridge(ctx) {
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.exec, handler: withSweep(execHandler) }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.state, handler: withSweep(stateHandler) }),
         webCtx.webServer.register({ kind: 'exact', path: ROUTES.ping, handler: withSweep(pingHandler) }),
+        webCtx.webServer.register({ kind: 'exact', path: ROUTES.projects, handler: projectsHandler }),
       ]
       return () => {
         for (const dispose of disposers) dispose()

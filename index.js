@@ -997,7 +997,25 @@ export function apply(ctx, config) {
             } else {
               const url = new URL(req.url ?? '/', 'http://127.0.0.1')
               const action = url.searchParams.get('action') ?? 'brief'
-              payload = action === 'latest' ? latestCollab(resolved) : buildBrief(resolved)
+              const withProject = (() => {
+                const projectId = String(url.searchParams.get('project') ?? '').trim()
+                if (projectId === '') return resolved
+                try {
+                  const file = join(STATE_DIR, 'bridge', 'projects.json')
+                  const parsed = JSON.parse(readFileSync(file, 'utf8'))
+                  const list = Array.isArray(parsed) ? parsed : parsed?.projects ?? []
+                  const project = list.find((item) => item && item.id === projectId)
+                  if (!project) return resolved
+                  return {
+                    ...resolved,
+                    collabRepo: project.repo || resolved.collabRepo,
+                    collabConversationId: project.conversationId || resolved.collabConversationId,
+                  }
+                } catch {
+                  return resolved
+                }
+              })()
+              payload = action === 'latest' ? latestCollab(withProject) : buildBrief(withProject)
             }
           } catch (error) {
             payload = { ok: false, error: String(error?.message ?? error) }

@@ -17,6 +17,8 @@ window.__ModuleLoader__.load({
     const COLLAB = '/plugins/dsh-chatgpt-panel/collab';
     const BRIDGE_ASK = '/plugins/dsh-chatgpt-panel/bridge/ask';
     const BRIDGE_JOBS = '/plugins/dsh-chatgpt-panel/bridge/jobs';
+    /** R9: project store (name + repo + the ChatGPT conversation that belongs to it). */
+    const PROJECTS = '/plugins/dsh-chatgpt-panel/bridge/projects';
     /** Force-close route: one click drops the waiting round instead of hanging 8 minutes. */
     const BRIDGE_CANCEL = '/plugins/dsh-chatgpt-panel/bridge/cancel';
     /** Where the panel remembers the GPT project/chat the user pasted. */
@@ -26,7 +28,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b181';
+    const BUILD = 'b182';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -132,6 +134,16 @@ window.__ModuleLoader__.load({
       collabTargetHint: '粘贴项目链接（/g/g-p-…/project）就发给该项目里的默认对话；粘贴 /c/… 链接就发给那个会话；留空则用插件配置里的会话。每个项目不一样就换一次。',
       collabStop: '强制关闭',
       collabCanceled: '已强制关闭：面板不再等这一轮（GPT 那边可能仍会把答案写完）。',
+      collabCopyId: '复制会话 ID',
+      collabCopied: '已复制',
+      collabNewProject: '+ 项目',
+      collabProjectName: '项目名（如 量化）',
+      collabProjectRepo: '仓库绝对路径（留空 = 本插件仓库）',
+      collabProjectChat: 'ChatGPT 会话链接或 ID（/c/… 或 g-p-…/c/…）',
+      collabSave: '保存',
+      collabDelete: '删除',
+      collabCancel: '取消',
+      collabUnbound: ' ·未绑定会话',
     };
 
     const en = {
@@ -235,6 +247,16 @@ window.__ModuleLoader__.load({
       collabTargetHint: 'A project link (/g/g-p-…/project) goes to that project\'s default chat; a /c/… link goes to that chat; empty uses the chat from the plugin config.',
       collabStop: 'Force close',
       collabCanceled: 'Force-closed: this round is no longer waited on (GPT may still finish the answer).',
+      collabCopyId: 'Copy chat ID',
+      collabCopied: 'Copied',
+      collabNewProject: '+ Project',
+      collabProjectName: 'Project name (e.g. quant)',
+      collabProjectRepo: 'Repo absolute path (empty = this plugin repo)',
+      collabProjectChat: 'ChatGPT link or ID (/c/… or g-p-…/c/…)',
+      collabSave: 'Save',
+      collabDelete: 'Delete',
+      collabCancel: 'Cancel',
+      collabUnbound: ' · no chat bound',
     };
 
     const ink = 'var(--dsw-alias-text-primary, #1f2328)';
@@ -407,6 +429,12 @@ window.__ModuleLoader__.load({
         /** Bumped by 强制关闭 so an in-flight round stops talking to the page. */
         const collabToken = React.useRef(0);
         const collabJobId = React.useRef('');
+        /** R9: projects — each is one repo + one dedicated ChatGPT conversation. */
+        const [projects, setProjects] = React.useState([]);
+        const [activeProject, setActiveProject] = React.useState('');
+        /** null = form closed; otherwise the draft being edited (id '' means new). */
+        const [projectForm, setProjectForm] = React.useState(null);
+        const [copied, setCopied] = React.useState('');
         const saveTarget = React.useCallback((value) => {
           setCollabTarget(value);
           try {
@@ -448,6 +476,14 @@ window.__ModuleLoader__.load({
           } catch (cause) {
             /* no previous round is not an error */
           }
+          try {
+            const store = await readJson(PROJECTS, 6000);
+            const list = store && store.ok === true && Array.isArray(store.projects) ? store.projects : [];
+            setProjects(list);
+            setActiveProject((current) => (list.some((item) => item.id === current) ? current : list[0] ? list[0].id : ''));
+          } catch (cause) {
+            /* an empty project list is fine: 启动 still works on the single configured conversation */
+          }
         }, []);
 
         React.useEffect(() => {
@@ -465,7 +501,8 @@ window.__ModuleLoader__.load({
           collabJobId.current = '';
           setCollab({ state: 'running', reply: '', error: '', at: '' });
           try {
-            const brief = await readJson(COLLAB + '?action=brief', 20000);
+            const project = projects.find((item) => item.id === activeProject) || null;
+            const brief = await readJson(COLLAB + '?action=brief' + (project ? '&project=' + encodeURIComponent(project.id) : ''), 20000);
             if (!brief || brief.ok !== true) throw new Error((brief && brief.error) || '交接包生成失败');
             const pasted = String(collabTarget || '').trim();
             const chatMatch = /chatgpt\.com\/c\/([0-9a-zA-Z_-]{8,})/.exec(pasted);
@@ -473,7 +510,10 @@ window.__ModuleLoader__.load({
             // "[[force]]" lets 启动 overwrite whatever draft a previous failed attempt
             // left in the composer instead of dying with DRAFT_PRESENT.
             const payload = { requestId, text: '[[force]]\n' + brief.text, timeoutMs: 300000, clientId: CLIENT_ID };
-            if (chatMatch) payload.conversationId = chatMatch[1];
+            if (project && project.id) payload.projectId = project.id;
+            // A project owns its conversation: nothing else may redirect 启动 away from it.
+            if (project && project.conversationId) payload.conversationId = project.conversationId;
+            else if (chatMatch) payload.conversationId = chatMatch[1];
             else if (/^https:\/\/chatgpt\.com\//.test(pasted)) payload.url = pasted;
             else if (brief.conversationId) payload.conversationId = brief.conversationId;
             const asked = await fetch(BRIDGE_ASK, {
@@ -520,7 +560,68 @@ window.__ModuleLoader__.load({
           } finally {
             if (collabToken.current === token) collabJobId.current = '';
           }
-        }, [collab.state, collabTarget, t]);
+        }, [collab.state, collabTarget, projects, activeProject, t]);
+
+        /** R9: persist the project list after a create/edit/delete. */
+        const refreshProjects = React.useCallback(async (preferId) => {
+          try {
+            const store = await readJson(PROJECTS, 6000);
+            const list = store && store.ok === true && Array.isArray(store.projects) ? store.projects : [];
+            setProjects(list);
+            setActiveProject((current) => {
+              if (preferId && list.some((item) => item.id === preferId)) return preferId;
+              if (list.some((item) => item.id === current)) return current;
+              return list[0] ? list[0].id : '';
+            });
+          } catch (cause) {
+            /* keep the last known list */
+          }
+        }, []);
+
+        const saveProject = React.useCallback(async () => {
+          if (!projectForm) return;
+          const draft = projectForm;
+          try {
+            const saved = await fetch(PROJECTS, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(draft),
+            }).then((response) => response.json());
+            if (!saved || saved.ok !== true) throw new Error((saved && saved.error) || '保存失败');
+            setProjectForm(null);
+            await refreshProjects(saved.project ? saved.project.id : '');
+          } catch (cause) {
+            setFail(String((cause && cause.message) || cause));
+          }
+        }, [projectForm, refreshProjects]);
+
+        const removeProject = React.useCallback(async (id) => {
+          try {
+            await fetch(PROJECTS + '?id=' + encodeURIComponent(id), { method: 'DELETE' }).then((response) => response.json());
+            await refreshProjects('');
+            setProjectForm(null);
+          } catch (cause) {
+            setFail(String((cause && cause.message) || cause));
+          }
+        }, [refreshProjects]);
+
+        /** Copy the project's ChatGPT conversation id, so another chat can continue from it. */
+        const copyConversationId = React.useCallback(async () => {
+          const project = projects.find((item) => item.id === activeProject);
+          const value = String((project && project.conversationId) || '').trim();
+          if (value === '') {
+            setFail('这个项目还没绑定会话：粘贴链接后点保存');
+            return;
+          }
+          try {
+            await window.navigator.clipboard.writeText(value);
+            setCopied(value);
+            window.setTimeout(() => setCopied(''), 1600);
+          } catch (cause) {
+            setFail(String((cause && cause.message) || cause));
+          }
+        }, [projects, activeProject]);
+
 
         /**
          * 强制关闭: stop waiting for this round immediately, and tell the bridge to
@@ -996,11 +1097,71 @@ window.__ModuleLoader__.load({
                 collab.state === 'error' ? pill(t('collabFail'), bad) : null,
                 h('span', { style: { flex: '1 1 0' } }),
                 collab.state === 'running' ? button(t('collabStop'), stopCollab, {}) : null,
+                button(t('collabCopyId'), copyConversationId, {}),
                 button(collab.state === 'running' ? t('collabRunning') : t('collabStart'), startCollab, {
                   primary: true,
                   disabled: collab.state === 'running' || busy !== '',
                 })),
-              h('div', { style: { display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' } },
+              h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 } },
+                projects.map((project) => {
+                  const active = project.id === activeProject;
+                  return h('button', {
+                    key: project.id,
+                    onClick: () => {
+                      if (project.id === activeProject) setProjectForm({ ...project });
+                      else setActiveProject(project.id);
+                    },
+                    title: project.repo || '',
+                    style: {
+                      padding: '4px 10px',
+                      fontSize: 12,
+                      borderRadius: 999,
+                      border: '1px solid ' + (active ? accent : line),
+                      background: active ? accent : raised,
+                      color: active ? '#fff' : ink,
+                      cursor: 'pointer',
+                    },
+                  }, project.name + (project.conversationId ? '' : t('collabUnbound')));
+                }),
+                h('button', {
+                  onClick: () => setProjectForm({ id: '', name: '', repo: '', conversationId: '' }),
+                  title: t('collabNewProject'),
+                  style: {
+                    padding: '4px 10px',
+                    fontSize: 12,
+                    borderRadius: 999,
+                    border: '1px dashed ' + line,
+                    background: 'transparent',
+                    color: dim,
+                    cursor: 'pointer',
+                  },
+                }, t('collabNewProject'))),
+              copied !== ''
+                ? h('p', { style: { margin: '6px 0 0', fontSize: 11.5, color: good } }, t('collabCopied') + '：' + copied)
+                : null,
+              projectForm
+                ? h('div', { style: { marginTop: 8, padding: 10, border: '1px solid ' + line, borderRadius: 10, background: sunken, display: 'grid', gap: 6 } },
+                    ['name', 'repo', 'conversationId'].map((field) =>
+                      h('input', {
+                        key: field,
+                        value: projectForm[field],
+                        placeholder: t(field === 'name' ? 'collabProjectName' : field === 'repo' ? 'collabProjectRepo' : 'collabProjectChat'),
+                        spellCheck: false,
+                        onChange: (event) => setProjectForm({ ...projectForm, [field]: event.target.value }),
+                        style: {
+                          padding: '6px 9px',
+                          fontSize: 12,
+                          borderRadius: 8,
+                          border: '1px solid ' + line,
+                          background: raised,
+                          color: ink,
+                        },
+                      })),
+                    h('div', { style: { display: 'flex', gap: 8 } },
+                      button(t('collabSave'), saveProject, { primary: true }),
+                      projectForm.id !== '' ? button(t('collabDelete'), () => removeProject(projectForm.id), {}) : null,
+                      button(t('collabCancel'), () => setProjectForm(null), {})))
+                : null,              h('div', { style: { display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' } },
                 h('input', {
                   value: collabTarget,
                   onChange: (event) => saveTarget(event.target.value),
@@ -2136,6 +2297,7 @@ window.__ModuleLoader__.load({
 
     let timer = null
     let pingTimer = null
+    let probeSent = false
 
     /** Independent heartbeat: keeps /state honest even while a slow job owns `busy`. */
     function ping() {
