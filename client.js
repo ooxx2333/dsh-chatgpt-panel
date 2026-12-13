@@ -28,7 +28,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b182';
+    const BUILD = 'b183';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -144,6 +144,9 @@ window.__ModuleLoader__.load({
       collabDelete: '删除',
       collabCancel: '取消',
       collabUnbound: ' ·未绑定会话',
+      collabInUse: '运行中',
+      collabCloseRun: '关闭',
+      collabTabNow: '当前页签会话：',
     };
 
     const en = {
@@ -257,6 +260,9 @@ window.__ModuleLoader__.load({
       collabDelete: 'Delete',
       collabCancel: 'Cancel',
       collabUnbound: ' · no chat bound',
+      collabInUse: 'running',
+      collabCloseRun: 'Close',
+      collabTabNow: 'Current tab chat: ', 
     };
 
     const ink = 'var(--dsw-alias-text-primary, #1f2328)';
@@ -490,6 +496,20 @@ window.__ModuleLoader__.load({
           void load();
         }, [load]);
 
+        /** Cheap heartbeat for the running-sessions strip (5s, independent of the full reload). */
+        const refreshBridge = React.useCallback(async () => {
+          try {
+            setBridge(await readJson(BRIDGE_STATE, 4000));
+          } catch (cause) {
+            /* keep the last snapshot */
+          }
+        }, []);
+
+        React.useEffect(() => {
+          const id = window.setInterval(() => void refreshBridge(), 5000);
+          return () => window.clearInterval(id);
+        }, [refreshBridge]);
+
         /**
          * 启动: package the working tree, hand it to the project chat, wait for
          * GPT's guidance, then record the exchange under docs/collab/.
@@ -636,6 +656,21 @@ window.__ModuleLoader__.load({
             fetch(BRIDGE_CANCEL + '?id=' + encodeURIComponent(jobId), { method: 'GET' }).catch(() => {});
           }
         }, []);
+
+        /** R9: close one running turn from the session strip (cancel + refresh). */
+        const cancelRun = React.useCallback(async (jobId) => {
+          try {
+            await fetch(BRIDGE_CANCEL + '?id=' + encodeURIComponent(jobId), { method: 'GET' }).then((response) => response.json());
+            if (collabJobId.current === jobId) {
+              collabToken.current += 1;
+              collabJobId.current = '';
+              setCollab({ state: 'idle', reply: '', error: '', at: '' });
+            }
+            await refreshBridge();
+          } catch (cause) {
+            setFail(String((cause && cause.message) || cause));
+          }
+        }, [refreshBridge]);
 
         const openBrowserTab = React.useCallback((site) => {
           const layout = service(ctx, 'layout');
@@ -1136,6 +1171,21 @@ window.__ModuleLoader__.load({
                     cursor: 'pointer',
                   },
                 }, t('collabNewProject'))),
+              bridge && Array.isArray(bridge.inFlight) && bridge.inFlight.length > 0
+                ? h('div', { style: { marginTop: 8, display: 'grid', gap: 4 } },
+                    bridge.inFlight.map((job) => {
+                      const owner = projects.find((item) => (job.projectId && item.id === job.projectId) || (job.conversationId && item.conversationId === job.conversationId));
+                      const label = owner ? owner.name : job.conversationId ? '会话 ' + String(job.conversationId).slice(0, 8) : '未绑定会话';
+                      return h('div', { key: job.id, style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 } },
+                        h('span', { style: { color: good, fontSize: 10 } }, '●'),
+                        h('span', { style: { flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: ink } },
+                          label + ' · ' + secondsAgo(job.claimedAt) + 's'),
+                        button(t('collabCloseRun'), () => cancelRun(job.id), {}));
+                    }))
+                : null,
+              bridge && bridge.client && bridge.client.conversationId
+                ? h('p', { style: { margin: '6px 0 0', fontSize: 11, color: dim } }, t('collabTabNow') + String(bridge.client.conversationId).slice(0, 8))
+                : null,
               copied !== ''
                 ? h('p', { style: { margin: '6px 0 0', fontSize: 11.5, color: good } }, t('collabCopied') + '：' + copied)
                 : null,

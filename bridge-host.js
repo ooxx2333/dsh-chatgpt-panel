@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b182'
+const REQUIRED_CLIENT_CODE = 'b183'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',
@@ -954,7 +954,11 @@ function stateHandler(req, res) {
     inFlight: claimedJobs().map((job) => ({
       id: job.id,
       conversationId: job.conversationId || null,
+      projectId: job.projectId || null,
       clientId: job.clientId,
+      view: job.view || null,
+      state: job.state,
+      claimedAt: job.claimedAt,
       ageMs: job.claimedAt ? Date.now() - Date.parse(job.claimedAt) : null,
     })),
     client: {
