@@ -35,7 +35,7 @@ const BASE = '/plugins/dsh-chatgpt-panel/bridge'
  * for days and would otherwise claim jobs with their stale bundle (and hang).
  * Bump together with client.js `BUILD`.
  */
-const REQUIRED_CLIENT_CODE = 'b178'
+const REQUIRED_CLIENT_CODE = 'b179'
 const ROUTES = {
   ask: BASE + '/ask',
   job: BASE + '/job',

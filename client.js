@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     /** This renderer's id: claims bridge jobs and binds a 启动 round to the window that started it. */
     const CLIENT_ID = 'c-' + Math.random().toString(36).slice(2, 10);
     /** Bumped whenever this file changes, so /state can prove which code the renderer loaded. */
-    const BUILD = 'b178';
+    const BUILD = 'b179';
     /** How long the Browser tab may take to attach after the conversation returns. */
     const ATTACH_RETRY_MS = 150;
     const ATTACH_ATTEMPTS = 8;
@@ -116,6 +116,7 @@ window.__ModuleLoader__.load({
       bridgeTitle: '对话桥接',
       bridgeIdle: '空闲',
       bridgeBusy: '有任务在跑',
+      bridgeParallel: '并行',
       bridgeOnline: '心跳',
       bridgeOffline: '渲染进程没响应',
       bridgeLast: '最近一次',
@@ -218,6 +219,7 @@ window.__ModuleLoader__.load({
       bridgeTitle: 'Chat bridge',
       bridgeIdle: 'idle',
       bridgeBusy: 'running a job',
+      bridgeParallel: 'parallel',
       bridgeOnline: 'heartbeat',
       bridgeOffline: 'renderer silent',
       bridgeLast: 'last job',
@@ -974,7 +976,10 @@ window.__ModuleLoader__.load({
                 bridge && bridge.active > 0 ? pill(t('bridgeBusy'), warn) : pill(t('bridgeIdle'), good),
                 bridge && bridge.client && bridge.client.lastSeenAt
                   ? pill(t('bridgeOnline') + ' ' + secondsAgo(bridge.client.lastSeenAt) + 's', dim)
-                  : pill(t('bridgeOffline'), bad)),
+                  : pill(t('bridgeOffline'), bad),
+                typeof bridge?.inFlight === 'number'
+                  ? pill(t('bridgeParallel') + ' ' + bridge.inFlight + '/' + (bridge.maxInflight ?? '?'), dim)
+                  : null),
               bridge && bridge.lastJob
                 ? h('p', { style: { margin: '8px 0 0', fontSize: 11.5, lineHeight: '17px', color: dim } },
                     t('bridgeLast') + ' ' + (bridge.lastJob.error || bridge.lastJob.head || '') )

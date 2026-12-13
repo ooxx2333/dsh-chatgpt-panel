@@ -1,12 +1,7 @@
 ﻿{
-    "checkedAt":  "2026-12-13T12:11:45",
+    "checkedAt":  "2026-12-13T12:17:22",
     "base":  "http://127.0.0.1:65115/plugins/dsh-chatgpt-panel/bridge",
     "clients":  [
-                    {
-                        "id":  "c-va8z7ms5",
-                        "view":  "2",
-                        "webviews":  3
-                    },
                     {
                         "id":  "c-7ribst22",
                         "view":  "",
@@ -15,31 +10,31 @@
                     {
                         "id":  "c-m2zzagb6",
                         "view":  "5",
-                        "webviews":  1
+                        "webviews":  2
                     }
                 ],
     "A":  {
-              "id":  "ask-e05e3da5-4992-451a-b68a-689d7d2ec0de",
+              "id":  "ask-c5f5c92c-1784-4afa-abea-3f2ed2653268",
               "state":  "done",
               "clientId":  "c-m2zzagb6",
               "view":  "5",
               "error":  null,
-              "startedAt":  "2026-12-13T04:11:33.854Z",
-              "finishedAt":  "2026-12-13T04:11:39.345Z",
-              "reply":  "R8P-A-121132"
+              "startedAt":  "2026-12-13T04:17:15.854Z",
+              "finishedAt":  "2026-12-13T04:17:22.665Z",
+              "reply":  "R8P-A-121714"
           },
     "B":  {
-              "id":  "ask-76f08c5e-bccb-4adb-abdb-270f836a1bd1",
+              "id":  "ask-ba624250-6576-4a14-8103-7a6ba048f0a6",
               "state":  "done",
               "clientId":  "c-m2zzagb6",
-              "view":  "5",
+              "view":  "6",
               "error":  null,
-              "startedAt":  "2026-12-13T04:11:39.893Z",
-              "finishedAt":  "2026-12-13T04:11:44.691Z",
-              "reply":  "R8P-B-121132"
+              "startedAt":  "2026-12-13T04:17:15.858Z",
+              "finishedAt":  "2026-12-13T04:17:20.656Z",
+              "reply":  "R8P-B-121714"
           },
-    "distinctViews":  false,
+    "distinctViews":  true,
     "markersOk":  true,
-    "overlapped":  false,
-    "pass":  false
+    "overlapped":  true,
+    "pass":  true
 }
